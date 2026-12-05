@@ -191,7 +191,7 @@ export function PosPage() {
         </section>
 
         {/* Carrito */}
-        <section aria-label="Venta actual" className="flex flex-col lg:sticky lg:top-20 lg:max-h-[calc(100dvh-7rem)]">
+        <section id="venta-actual" aria-label="Venta actual" className="scroll-mt-20 flex flex-col lg:sticky lg:top-20 lg:max-h-[calc(100dvh-7rem)]">
           <Card className="flex min-h-0 flex-1 flex-col">
             <div className="space-y-3 border-b border-line p-4">
               <div className="flex items-center justify-between">
@@ -256,15 +256,27 @@ export function PosPage() {
                 <span className="text-3xl font-bold tabular">{formatMoney(totals.total, sym)}</span>
               </div>
               <Button size="lg" className="mt-2 w-full" disabled={!canCheckout} onClick={() => { sale.reset(); setPaying(true) }}>
-                Cobrar (F2)
+                Cobrar {formatMoney(totals.total, sym)} <span className="hidden font-normal opacity-70 lg:inline">(F2)</span>
               </Button>
             </div>
           </Card>
         </section>
       </div>
 
+      {/* Barra inferior en celulares: total y cobro siempre a mano */}
+      {cart.lines.length > 0 && (
+        <div className="sticky bottom-0 z-20 flex items-center gap-3 border-t border-line bg-white px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:hidden">
+          <a href="#venta-actual" className="min-w-0 flex-1">
+            <span className="block text-xs text-gray-500">{cart.lines.length} {cart.lines.length === 1 ? 'producto' : 'productos'} · ver venta</span>
+            <span className="block text-xl font-bold tabular">{formatMoney(totals.total, sym)}</span>
+          </a>
+          <Button size="lg" disabled={!canCheckout} onClick={() => { sale.reset(); setPaying(true) }}>Cobrar</Button>
+        </div>
+      )}
+
       {paying && (
-        <PaymentDialog total={totals.total} currency={sym} customer={cart.customer} defaultDueDate={null} busy={sale.isPending} error={sale.error}
+        <PaymentDialog storeId={store.store_id} total={totals.total} currency={sym} customer={cart.customer}
+          onCustomerChange={(customer) => setCart((c) => ({ ...c, customer }))} busy={sale.isPending} error={sale.error}
           onConfirm={(d) => sale.mutate(d)} onClose={() => setPaying(false)} />
       )}
       {done && (

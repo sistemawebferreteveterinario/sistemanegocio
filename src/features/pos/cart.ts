@@ -120,3 +120,53 @@ export function paymentSummary(total: number, payments: PaymentInput[], cashRece
   else if (cash > 0 && received < cash) error = 'El efectivo recibido es menor que el monto en efectivo.'
   return { paid, cash, credit: Math.max(credit, 0), change: Math.max(change, 0), error }
 }
+
+/** Formas de cobro que ve el cajero. «Mixto» combina medios; «crédito» admite un abono inicial en efectivo. */
+export type PayMode = 'cash' | 'card' | 'transfer' | 'mixed' | 'credit'
+
+export interface PayInputs {
+  /** Efectivo recibido del cliente (cobro en efectivo o mixto). Vacío = monto exacto. */
+  received: number | null
+  cardRef: string
+  transferRef: string
+  mixedCash: number
+  mixedCard: number
+  mixedTransfer: number
+  /** Abono inicial en efectivo de una venta al crédito. */
+  downPayment: number
+}
+
+/** Traduce la forma de cobro elegida a la lista de pagos que recibe el servidor. */
+export function buildPayments(mode: PayMode, total: number, i: PayInputs): { payments: PaymentInput[]; cashReceived: number | null } {
+  switch (mode) {
+    case 'cash':
+      return { payments: [{ method: 'cash', amount: round2(total) }], cashReceived: i.received ?? round2(total) }
+    case 'card':
+      return { payments: [{ method: 'card', amount: round2(total), reference: i.cardRef.trim() }], cashReceived: null }
+    case 'transfer':
+      return { payments: [{ method: 'transfer', amount: round2(total), reference: i.transferRef.trim() }], cashReceived: null }
+    case 'mixed': {
+      const payments: PaymentInput[] = [
+        { method: 'cash', amount: round2(i.mixedCash) },
+        { method: 'card', amount: round2(i.mixedCard), reference: i.cardRef.trim() },
+        { method: 'transfer', amount: round2(i.mixedTransfer), reference: i.transferRef.trim() },
+      ].filter((p) => p.amount > 0) as PaymentInput[]
+      return { payments, cashReceived: i.mixedCash > 0 ? (i.received ?? round2(i.mixedCash)) : null }
+    }
+    case 'credit':
+      return i.downPayment > 0
+        ? { payments: [{ method: 'cash', amount: round2(i.downPayment) }], cashReceived: round2(i.downPayment) }
+        : { payments: [], cashReceived: null }
+  }
+}
+
+/** Montos sugeridos para «¿con cuánto paga?»: billetes redondos por encima del total. */
+export function cashSuggestions(total: number, max = 4): number[] {
+  if (!(total > 0)) return []
+  const set = new Set<number>()
+  for (const step of [10, 50, 100, 200, 500, 1000]) {
+    const v = Math.ceil(total / step) * step
+    if (v > total + 1e-9) set.add(v)
+  }
+  return [...set].sort((a, b) => a - b).slice(0, max)
+}

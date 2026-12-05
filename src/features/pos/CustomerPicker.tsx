@@ -42,7 +42,7 @@ export function CustomerPicker({ storeId, currency, value, onChange }: Props) {
         </div>
       ) : (
         <Button variant="secondary" className="w-full justify-start" icon={<UserRound className="size-4" />} onClick={() => setOpen(true)}>
-          Cliente: consumidor final
+          Cliente: consumidor final <span className="ml-auto text-xs font-normal text-gray-500">cambiar</span>
         </Button>
       )}
       {open && (

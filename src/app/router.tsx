@@ -30,6 +30,9 @@ import { PurchaseDetailPage } from '@/features/purchases/PurchaseDetailPage'
 import { CashPage } from '@/features/cash/CashPage'
 import { CashSessionPage } from '@/features/cash/CashSessionPage'
 import { CashReportPage } from '@/features/cash/CashReportPage'
+import { ReportsPage } from '@/features/reports/ReportsPage'
+import { AuditPage } from '@/features/audit/AuditPage'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 import { HomeRoute } from './HomeRedirect'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -112,6 +115,9 @@ export const router = createBrowserRouter([
                   </RequirePermission>
                 ),
               },
+              { path: 'reportes', element: <RequirePermission need="reports.view"><ReportsPage /></RequirePermission> },
+              { path: 'auditoria', element: <RequirePermission need="audit.view"><AuditPage /></RequirePermission> },
+              { path: 'configuracion', element: <RequirePermission need="settings.manage"><SettingsPage /></RequirePermission> },
               {
                 path: 'usuarios',
                 element: (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cartTotals, lineBaseQty, paymentSummary, validateLines, type CartLine } from './cart'
+import { buildPayments, cartTotals, cashSuggestions, lineBaseQty, paymentSummary, validateLines, type CartLine } from './cart'
 
 const presentations = [
   { id: 'lb', name: 'Libra', factor: 1, price: 18, allowsFraction: true, isBase: true },
@@ -49,5 +49,33 @@ describe('pagos', () => {
   it('errores de pago', () => {
     expect(paymentSummary(100, [{ method: 'card', amount: 150 }], null).error).toMatch(/superan/)
     expect(paymentSummary(100, [{ method: 'cash', amount: 100 }], 50).error).toMatch(/menor/)
+  })
+})
+
+describe('formas de cobro', () => {
+  const base = { received: null, cardRef: '', transferRef: '', mixedCash: 0, mixedCard: 0, mixedTransfer: 0, downPayment: 0 }
+  it('efectivo exacto y con vuelto', () => {
+    expect(buildPayments('cash', 350, base)).toEqual({ payments: [{ method: 'cash', amount: 350 }], cashReceived: 350 })
+    const r = buildPayments('cash', 350, { ...base, received: 500 })
+    expect(paymentSummary(350, r.payments, r.cashReceived)).toMatchObject({ credit: 0, change: 150, error: null })
+  })
+  it('tarjeta y transferencia cubren el total', () => {
+    expect(buildPayments('card', 120.5, { ...base, cardRef: ' 4411 ' }).payments).toEqual([{ method: 'card', amount: 120.5, reference: '4411' }])
+    expect(buildPayments('transfer', 80, base).cashReceived).toBeNull()
+  })
+  it('mixto omite medios en cero', () => {
+    const r = buildPayments('mixed', 300, { ...base, mixedCash: 100, mixedCard: 200 })
+    expect(r.payments.map((p) => p.method)).toEqual(['cash', 'card'])
+    expect(paymentSummary(300, r.payments, r.cashReceived).credit).toBe(0)
+  })
+  it('crédito con y sin abono inicial', () => {
+    expect(buildPayments('credit', 500, base)).toEqual({ payments: [], cashReceived: null })
+    const r = buildPayments('credit', 500, { ...base, downPayment: 100 })
+    expect(paymentSummary(500, r.payments, r.cashReceived)).toMatchObject({ paid: 100, credit: 400 })
+  })
+  it('sugerencias de billetes', () => {
+    expect(cashSuggestions(347)).toEqual([350, 400, 500, 1000])
+    expect(cashSuggestions(1000)).toEqual([])
+    expect(cashSuggestions(0)).toEqual([])
   })
 })

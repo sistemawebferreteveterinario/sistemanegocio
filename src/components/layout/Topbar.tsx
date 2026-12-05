@@ -25,7 +25,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   }, [open])
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-white/90 px-4 backdrop-blur sm:px-6">
+    <header className="sticky top-0 z-30 print:hidden flex h-14 items-center gap-3 border-b border-line bg-white/90 px-4 backdrop-blur sm:px-6">
       <button type="button" onClick={onOpenMenu} className="-ml-1 rounded-lg p-2 text-graphite hover:bg-mist lg:hidden" aria-label="Abrir menú">
         <Menu className="size-5" />
       </button>

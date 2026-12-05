@@ -1,5 +1,5 @@
 import { useDeferredValue, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, ClipboardList, Search, ShoppingCart } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -9,82 +9,107 @@ import { Badge } from '@/components/ui/Badge'
 import { Alert } from '@/components/ui/Alert'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { DataTable } from '@/components/ui/DataTable'
 import { SelectField, TextField } from '@/components/ui/Field'
-import { Table, TableWrap, Td, Th, Tr } from '@/components/ui/Table'
 import { useAuth, useStore } from '@/features/auth/useAuth'
+import { todayIn } from '@/features/customers/shared'
+import { Metric, RangeFilter, type DateRange } from '@/features/reports/components'
+import { rangeFor } from '@/features/reports/range'
+import { fetchSalesTotals } from '@/features/reports/reports.service'
 import { toUserMessage } from '@/lib/errors'
 import { formatDateTime, formatMoney } from '@/lib/format'
-import { fetchSales, TYPE_LABEL, type SaleFilters } from './sales.service'
+import { cn } from '@/lib/cn'
+import { fetchSales, type SaleFilters } from './sales.service'
 
 const PAGE_SIZE = 25
+const TYPES: Array<{ key: SaleFilters['type']; label: string }> = [
+  { key: 'all', label: 'Todas' },
+  { key: 'cash', label: 'De contado' },
+  { key: 'credit', label: 'Al crédito' },
+  { key: 'mixed', label: 'Abono + crédito' },
+]
 
 export function SalesPage() {
   const store = useStore()
   const { can } = useAuth()
   const navigate = useNavigate()
+  const today = todayIn(store.timezone)
+  const [range, setRange] = useState<DateRange>({ key: 'today', ...rangeFor('today', today) })
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<SaleFilters['status']>('all')
   const [type, setType] = useState<SaleFilters['type']>('all')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
   const [page, setPage] = useState(0)
   const deferred = useDeferredValue(search)
-  const filters: SaleFilters = { search: deferred, status, type, from, to, page, pageSize: PAGE_SIZE }
+  const filters: SaleFilters = { search: deferred, status, type, from: range.from, to: range.to, page, pageSize: PAGE_SIZE }
   const sales = useQuery({
     queryKey: ['sales', store.store_id, filters],
     queryFn: () => fetchSales(store.store_id, filters, store.timezone),
+    placeholderData: keepPreviousData,
+  })
+  const totals = useQuery({
+    queryKey: ['sales', store.store_id, 'totals', range.from, range.to],
+    queryFn: () => fetchSalesTotals(store.store_id, range.from, range.to),
     placeholderData: keepPreviousData,
   })
   const total = sales.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const reset = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setPage(0) }
   const sym = store.currency_symbol
+  const t = totals.data
 
   return (
     <>
       <PageHeader
         title="Ventas"
-        description={can('sales.view_all') ? 'Todas las ventas del establecimiento.' : 'Sus ventas registradas.'}
+        description={can('sales.view_all') ? 'Todas las ventas del negocio: de contado y al crédito.' : 'Sus ventas registradas.'}
         actions={can('sales.create') && <Button icon={<ShoppingCart className="size-4" />} onClick={() => navigate('/pos')}>Nueva venta</Button>}
       />
-      <Card className="mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="mb-4"><RangeFilter value={range} today={today} onChange={reset(setRange)} /></div>
+
+      {totals.error ? <Alert tone="error" className="mb-4">{toUserMessage(totals.error)}</Alert> : (
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Metric tone="dark" label="Total vendido" value={t ? formatMoney(t.total, sym) : '…'} hint={t ? `${t.count} ${t.count === 1 ? 'venta' : 'ventas'}` : undefined} />
+          <Metric label="De contado" value={t ? formatMoney(t.cash_total, sym) : '…'} hint={t ? `${t.cash_count} pagadas completas` : undefined} />
+          <Metric label="Quedó al crédito" value={t ? formatMoney(t.credit, sym) : '…'} tone={t && t.credit > 0 ? 'warn' : undefined} hint={t ? `${t.credit_count} con saldo pendiente` : undefined} />
+          <Metric label="Cobrado por medio" value={t ? formatMoney(t.paid, sym) : '…'}
+            hint={t ? `Efectivo ${formatMoney(t.by_method.cash, sym)} · Tarjeta ${formatMoney(t.by_method.card, sym)} · Transf. ${formatMoney(t.by_method.transfer, sym)}` : undefined} />
+        </div>
+      )}
+
+      <div className="mb-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Tipo de venta">
+        {TYPES.map((x) => (
+          <button key={x.key} type="button" aria-pressed={type === x.key} onClick={() => reset(setType)(x.key)}
+            className={cn('shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium', type === x.key ? 'border-brand bg-brand text-ink' : 'border-line bg-white text-graphite hover:border-gray-400')}>
+            {x.label}
+          </button>
+        ))}
+      </div>
+      <Card className="mb-4 grid gap-3 p-4 sm:grid-cols-2">
         <div className="relative">
-          <TextField label="Factura" type="search" value={search} onChange={(e) => reset(setSearch)(e.target.value)} placeholder="Código" className="pl-9" />
+          <TextField label="N.º de factura" type="search" value={search} onChange={(e) => reset(setSearch)(e.target.value)} placeholder="Código" className="pl-9" />
           <Search className="pointer-events-none absolute bottom-3 left-3 size-4 text-gray-400" aria-hidden="true" />
         </div>
         <SelectField label="Estado" value={status} onChange={(e) => reset(setStatus)(e.target.value as SaleFilters['status'])}>
           <option value="all">Todas</option><option value="completed">Completadas</option><option value="voided">Anuladas</option>
         </SelectField>
-        <SelectField label="Tipo" value={type} onChange={(e) => reset(setType)(e.target.value as SaleFilters['type'])}>
-          <option value="all">Todos</option><option value="cash">Contado</option><option value="credit">Crédito</option><option value="mixed">Mixta</option>
-        </SelectField>
-        <TextField label="Desde" type="date" value={from} onChange={(e) => reset(setFrom)(e.target.value)} />
-        <TextField label="Hasta" type="date" value={to} onChange={(e) => reset(setTo)(e.target.value)} />
       </Card>
       <Card>
         {sales.isLoading ? <Spinner className="m-6" /> : sales.error ? <Alert tone="error" className="m-4">{toUserMessage(sales.error)}</Alert> : total === 0 ? (
           <EmptyState icon={ClipboardList} title="Sin ventas" description="No hay ventas con estos filtros." />
         ) : (
           <>
-            <TableWrap>
-              <Table>
-                <thead><tr><Th>Factura</Th><Th>Fecha</Th><Th>Cliente</Th><Th>Vendedor</Th><Th>Tipo</Th><Th className="text-right">Total</Th><Th className="text-right">Crédito</Th><Th>Estado</Th></tr></thead>
-                <tbody>
-                  {sales.data?.rows.map((s) => (
-                    <Tr key={s.id} className="cursor-pointer" onClick={() => navigate(`/ventas/${s.id}`)}>
-                      <Td className="font-medium"><Link to={`/ventas/${s.id}`} onClick={(e) => e.stopPropagation()} className="hover:underline">{s.invoice_code}</Link></Td>
-                      <Td className="whitespace-nowrap text-gray-600">{formatDateTime(s.created_at, store.timezone)}</Td>
-                      <Td>{s.customer_name ?? <span className="text-gray-400">Consumidor final</span>}</Td>
-                      <Td className="text-gray-600">{s.seller_name}</Td>
-                      <Td>{TYPE_LABEL[s.sale_type] ?? s.sale_type}</Td>
-                      <Td className="text-right tabular font-medium">{formatMoney(s.total, sym)}</Td>
-                      <Td className="text-right tabular">{Number(s.credit_amount) > 0 ? formatMoney(s.credit_amount, sym) : '—'}</Td>
-                      <Td>{s.status === 'voided' ? <Badge tone="danger">Anulada</Badge> : <Badge tone="success">Completada</Badge>}</Td>
-                    </Tr>
-                  ))}
-                </tbody>
-              </Table>
-            </TableWrap>
+            <DataTable rows={sales.data?.rows ?? []} rowKey={(s) => s.id} onRowClick={(s) => navigate(`/ventas/${s.id}`)}
+              rowClassName={(s) => (s.status === 'voided' ? 'opacity-60' : undefined)}
+              columns={[
+                { header: 'Factura', cell: (s) => <span className="font-medium">{s.invoice_code}</span>, mobile: 'title' },
+                { header: 'Fecha', cell: (s) => <span className="whitespace-nowrap text-gray-600">{formatDateTime(s.created_at, store.timezone)}</span> },
+                { header: 'Cliente', cell: (s) => s.customer_name ?? <span className="text-gray-400">Consumidor final</span> },
+                { header: 'Vendedor', cell: (s) => <span className="text-gray-600">{s.seller_name}</span> },
+                { header: 'Pago', cell: (s) => <TypeBadge type={s.sale_type} /> },
+                { header: 'Total', cell: (s) => <span className="font-medium">{formatMoney(s.total, sym)}</span>, align: 'right', mobile: 'value' },
+                { header: 'Saldo crédito', cell: (s) => (Number(s.credit_amount) > 0 ? formatMoney(s.credit_amount, sym) : '—'), align: 'right' },
+                { header: 'Estado', cell: (s) => (s.status === 'voided' ? <Badge tone="danger">Anulada</Badge> : <Badge tone="success">Completada</Badge>) },
+              ]} />
             <div className="flex items-center justify-between border-t border-line px-4 py-3 text-sm text-gray-600">
               <span>{total} ventas</span>
               <div className="flex items-center gap-2">
@@ -98,4 +123,10 @@ export function SalesPage() {
       </Card>
     </>
   )
+}
+
+function TypeBadge({ type }: { type: string }) {
+  if (type === 'cash') return <Badge tone="success">Contado</Badge>
+  if (type === 'credit') return <Badge tone="warning">Crédito</Badge>
+  return <Badge tone="brand">Abono + crédito</Badge>
 }

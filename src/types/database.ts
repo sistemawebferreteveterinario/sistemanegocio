@@ -1844,6 +1844,7 @@ export type Database = {
       create_purchase: { Args: { p_store_id: string; p_client_op_id: string; p_items: Json; p_supplier_id?: string; p_document_number?: string; p_purchase_date?: string; p_notes?: string; p_paid_from_cash?: boolean }; Returns: Json }
       create_sale: { Args: { p_store_id: string; p_client_op_id: string; p_items: Json; p_payments?: Json; p_customer_id?: string; p_global_discount?: number; p_cash_received?: number; p_due_date?: string; p_notes?: string; p_credit_override?: boolean }; Returns: Json }
       dashboard_summary: { Args: { p_store_id: string }; Returns: Json }
+      get_audit_log: { Args: { p_store_id: string; p_from: string; p_to: string; p_user_id?: string; p_entity?: string; p_search?: string; p_limit?: number; p_offset?: number }; Returns: Json }
       get_cash_session: { Args: { p_session_id: string }; Returns: Json }
       get_inventory_movements: { Args: { p_store_id: string; p_product_id?: string; p_type?: string; p_from?: string; p_to?: string; p_limit?: number; p_offset?: number }; Returns: Json }
       get_my_cash_session: { Args: { p_store_id: string }; Returns: Json }
@@ -1853,6 +1854,13 @@ export type Database = {
       provision_store: { Args: { p_store_name: string; p_admin_user_id: string; p_admin_full_name?: string }; Returns: string }
       register_cash_movement: { Args: { p_store_id: string; p_type: string; p_amount: number; p_description: string }; Returns: number }
       register_customer_payment: { Args: { p_store_id: string; p_client_op_id: string; p_customer_id: string; p_amount: number; p_method: string; p_reference?: string; p_notes?: string; p_allocations?: Json }; Returns: Json }
+      report_cash: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
+      report_inventory: { Args: { p_store_id: string }; Returns: Json }
+      report_products: { Args: { p_store_id: string; p_from: string; p_to: string; p_limit?: number }; Returns: Json }
+      report_purchases: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
+      report_receivables: { Args: { p_store_id: string }; Returns: Json }
+      report_sales: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
+      sales_totals: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
       save_role: { Args: { p_store_id: string; p_role_id: string; p_code: string; p_name: string; p_description: string; p_permissions: string[] }; Returns: string }
       svc_add_store_member: { Args: { p_store: string; p_user: string; p_role: string; p_actor: string; p_full_name?: string }; Returns: string }
       svc_find_user_by_email: { Args: { p_email: string }; Returns: string }

@@ -15,14 +15,14 @@ export interface NavItem {
 export interface NavSection { title: string; items: NavItem[] }
 
 /** Fase actualmente desplegada. Ítems con availableInPhase mayor se muestran como "Próximamente". */
-export const CURRENT_PHASE = 5
+export const CURRENT_PHASE = 6
 
 export const NAVIGATION: NavSection[] = [
   {
     title: 'Operación',
     items: [
       { label: 'Panel', to: '/', icon: LayoutDashboard, need: 'dashboard.view' },
-      { label: 'Punto de venta', to: '/pos', icon: ShoppingCart, need: 'sales.create', availableInPhase: 3 },
+      { label: 'Vender (punto de venta)', to: '/pos', icon: ShoppingCart, need: 'sales.create', availableInPhase: 3 },
       { label: 'Ventas', to: '/ventas', icon: ClipboardList, need: { anyOf: ['sales.create', 'sales.view_all'] }, availableInPhase: 3 },
       { label: 'Caja', to: '/caja', icon: Wallet, need: { anyOf: ['cash.operate', 'cash.manage'] }, availableInPhase: 5 },
     ],
