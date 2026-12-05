@@ -9,7 +9,9 @@ import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { fetchSale, fetchTicketStore, PAYMENT_LABEL } from './sales.service'
 
-const WIDTH: Record<string, string> = { '58mm': '58mm', '80mm': '80mm', letter: '190mm' }
+// Ancho del papel y área imprimible real del cabezal térmico (80 mm → 72 mm; 58 mm → 48 mm).
+const PAPER: Record<string, string> = { '58mm': '58mm', '80mm': '80mm', letter: 'letter' }
+const WIDTH: Record<string, string> = { '58mm': '48mm', '80mm': '72mm', letter: '190mm' }
 
 /**
  * Ticket imprimible. Por ahora se imprime con el diálogo del navegador (sirve para
@@ -38,12 +40,13 @@ export function TicketPage() {
   const s = sale.data
   const st = info.data
   const sym = st.currency_symbol
-  const width = WIDTH[st.ticket_paper_width] ?? '80mm'
+  const width = WIDTH[st.ticket_paper_width] ?? '72mm'
+  const paper = PAPER[st.ticket_paper_width] ?? '80mm'
   const small = st.ticket_paper_width === '58mm'
 
   return (
     <div className="min-h-dvh bg-mist py-6 print:bg-white print:py-0">
-      <style>{`@page { size: ${st.ticket_paper_width === 'letter' ? 'letter' : `${width} auto`}; margin: ${st.ticket_paper_width === 'letter' ? '12mm' : '2mm'}; }`}</style>
+      <style>{`@page { size: ${st.ticket_paper_width === 'letter' ? 'letter' : `${paper} auto`}; margin: ${st.ticket_paper_width === 'letter' ? '12mm' : '0'}; } @media print { article { margin-left: auto; margin-right: auto; } }`}</style>
       <div className="mx-auto mb-4 flex justify-center gap-2 print:hidden">
         <Button icon={<Printer className="size-4" />} onClick={() => window.print()}>Imprimir</Button>
         <Button variant="secondary" onClick={() => window.close()}>Cerrar</Button>
