@@ -84,8 +84,8 @@ export async function fetchSessions(storeId: string, f: SessionFilters, timeZone
   }
 }
 
-export async function registerCashMovement(storeId: string, type: 'income' | 'expense', amount: number, description: string) {
-  const { error } = await getSupabase().rpc('register_cash_movement', { p_store_id: storeId, p_type: type, p_amount: amount, p_description: description })
+export async function registerCashMovement(storeId: string, type: 'income' | 'expense', amount: number, description: string, clientOpId: string) {
+  const { error } = await getSupabase().rpc('register_cash_movement', { p_store_id: storeId, p_type: type, p_amount: amount, p_description: description, p_client_op_id: clientOpId })
   if (error) throw error
 }
 

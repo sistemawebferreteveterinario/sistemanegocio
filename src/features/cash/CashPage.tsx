@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { ArrowDownCircle, ArrowUpCircle, ChevronLeft, ChevronRight, LockKeyhole, Pencil, Plus, Save, Unlock, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
@@ -19,7 +20,7 @@ import { cashKey } from '@/features/pos/shared'
 import { fetchMyCashSession } from '@/features/pos/pos.service'
 import { toUserMessage } from '@/lib/errors'
 import { formatDateTime, formatMoney } from '@/lib/format'
-import { isValidAmount, parseDecimal } from '@/lib/numbers'
+import { isValidAmount, newOpId, parseDecimal } from '@/lib/numbers'
 import { cn } from '@/lib/cn'
 import { fetchAllRegisters, fetchSessions, registerCashMovement, saveRegister, type SessionFilters } from './cash.service'
 
@@ -86,9 +87,10 @@ function CashMovementDialog({ storeId, type, available, currency, onClose }: { s
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [opId] = useState(newOpId)
   const a = parseDecimal(amount)
-  const m = useMutation({
-    mutationFn: () => registerCashMovement(storeId, type, a as number, description.trim()),
+  const m = useSafeMutation({
+    mutationFn: () => registerCashMovement(storeId, type, a as number, description.trim(), opId),
     onSuccess: () => {
       toast.success(type === 'income' ? 'Ingreso registrado.' : 'Egreso registrado.')
       void qc.invalidateQueries({ queryKey: cashKey(storeId) })
@@ -220,7 +222,7 @@ function RegisterDialog({ storeId, initial, onClose }: { storeId: string; initia
   const [name, setName] = useState(initial.name)
   const [active, setActive] = useState(initial.active)
   const [error, setError] = useState<string | null>(null)
-  const m = useMutation({
+  const m = useSafeMutation({
     mutationFn: () => saveRegister(storeId, initial.id, name, active),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['cash-registers-all', storeId] })

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { ArrowLeft, Ban } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
@@ -80,7 +81,7 @@ function VoidPurchaseDialog({ storeId, id, code, paidFromCash, onClose }: { stor
   const toast = useToast()
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const m = useMutation({
+  const m = useSafeMutation({
     mutationFn: () => voidPurchase(storeId, id, reason.trim()),
     onSuccess: () => {
       toast.success(`Compra ${code} anulada.`)

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { CornerDownRight, FolderTree, Pencil, Plus, Save } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeader } from '@/components/ui/Card'
@@ -102,7 +103,7 @@ function CategoryDialog({ editing, parents, hasChildren, storeId, onClose }: { e
   const [active, setActive] = useState(category?.active ?? true)
   const [error, setError] = useState<string | null>(null)
 
-  const save = useMutation({
+  const save = useSafeMutation({
     mutationFn: (input: CategoryInput) => (category ? updateCategory(category.id, input) : createCategory(storeId, input)),
     onSuccess: () => {
       toast.success(category ? 'Categoría actualizada.' : 'Categoría creada.')

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { Save } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
@@ -32,7 +33,7 @@ export function RoleEditorDialog({ role, onClose, storeId, catalog }: Props) {
     return [...m.entries()]
   }, [catalog])
 
-  const mutation = useMutation({
+  const mutation = useSafeMutation({
     mutationFn: () => {
       if (name.trim().length < 2) throw new AppError('Ingrese el nombre del rol.')
       if (!role && !/^[a-z][a-z0-9_]{1,39}$/.test(code)) throw new AppError('El código debe iniciar con letra y usar solo minúsculas, números o guion bajo.')

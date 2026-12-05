@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { Lock, Pencil, Plus, Ruler, Save } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeader } from '@/components/ui/Card'
@@ -102,7 +103,7 @@ function UnitDialog({ unit, units, storeId, onClose }: { unit: UnitRow | null; u
   const candidates = units.filter((u) => u.id !== unit?.id && u.active && !(unit && dependsOn(units, u.id, unit.id)))
   const ref = units.find((u) => u.id === refUnit)
 
-  const save = useMutation({
+  const save = useSafeMutation({
     mutationFn: (input: UnitInput) => (unit ? updateUnit(unit.id, input) : createUnit(storeId, input)),
     onSuccess: () => {
       toast.success(unit ? 'Unidad actualizada.' : 'Unidad creada.')

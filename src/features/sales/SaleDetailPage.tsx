@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { ArrowLeft, Ban, Printer } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
@@ -114,7 +115,7 @@ function VoidDialog({ storeId, saleId, invoice, hasCash, onClose }: { storeId: s
   const toast = useToast()
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const mutation = useMutation({
+  const mutation = useSafeMutation({
     mutationFn: () => voidSale(storeId, saleId, reason.trim()),
     onSuccess: () => {
       toast.success(`Venta ${invoice} anulada.`)

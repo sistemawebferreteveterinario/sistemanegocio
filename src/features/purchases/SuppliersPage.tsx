@@ -1,6 +1,7 @@
 import { useDeferredValue, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { Building2, Pencil, Plus, Save, Search } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
@@ -80,7 +81,7 @@ export function SupplierDialog({ storeId, supplier, onClose, onSaved }: { storeI
   })
   const [error, setError] = useState<string | null>(null)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }))
-  const save = useMutation({
+  const save = useSafeMutation({
     mutationFn: () => saveSupplier(storeId, supplier?.id ?? null, f),
     onSuccess: (id) => {
       toast.success(supplier ? 'Proveedor actualizado.' : 'Proveedor registrado.')

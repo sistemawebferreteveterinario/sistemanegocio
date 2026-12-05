@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
@@ -52,7 +53,7 @@ export function ProductFormPage() {
   const baseUnit = unitList.find((u) => u.id === baseUnitId)
   const effectiveBaseFraction = baseFraction ?? baseUnit?.allows_fraction ?? false
 
-  const save = useMutation({
+  const save = useSafeMutation({
     mutationFn: createProduct.bind(null, store.store_id),
     onSuccess: (id) => {
       toast.success('Producto registrado.')
@@ -128,8 +129,8 @@ export function ProductFormPage() {
       />
       {save.error && <Alert tone="error" className="mb-4">{toUserMessage(save.error)}</Alert>}
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
-        <div className="space-y-6">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader title="Información general" />
             <CardBody className="grid gap-4 sm:grid-cols-2">

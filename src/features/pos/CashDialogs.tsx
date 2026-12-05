@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { LockKeyhole, Unlock } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
@@ -25,7 +26,7 @@ export function OpenCashDialog({ storeId, onClose }: { storeId: string; onClose:
   const [error, setError] = useState<string | null>(null)
   const selected = registerId || registers.data?.[0]?.id || ''
 
-  const open = useMutation({
+  const open = useSafeMutation({
     mutationFn: () => openCashSession(storeId, selected, parseDecimal(amount) ?? 0, notes),
     onSuccess: () => {
       toast.success('Caja abierta.')
@@ -70,7 +71,7 @@ export function CloseCashDialog({ storeId, session, currency, timeZone, onClose 
   const c = parseDecimal(counted)
   const diff = c !== null && !Number.isNaN(c) ? Math.round((c - session.expected_amount) * 100) / 100 : null
 
-  const close = useMutation({
+  const close = useSafeMutation({
     mutationFn: () => closeCashSession(session.session_id, c as number, notes),
     onSuccess: (r) => {
       setResult(r)

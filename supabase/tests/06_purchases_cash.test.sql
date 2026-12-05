@@ -68,7 +68,7 @@ select tests.throws(format($$update public.purchases set total = 1 where id = %L
 -- ---------------------------------------------------------------------
 -- Caja: ingresos, egresos, compra pagada con caja
 -- ---------------------------------------------------------------------
-select tests.throws(format($$select public.register_cash_movement(%L, 'income', 10, 'Cambio')$$, :'st'), 'CASH_SESSION_REQUIRED', 'sin caja no hay movimientos');
+select tests.throws(format($$select public.register_cash_movement(%L, 'income', 10, 'Cambio', null)$$, :'st'), 'CASH_SESSION_REQUIRED', 'sin caja no hay movimientos');
 select tests.throws(format($$select public.create_purchase(%L, gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_unit_id', %L, 'quantity', 1, 'unit_cost', 10)), null, null, null, null, true)$$, :'st', :'pu_lb'),
   'CASH_SESSION_REQUIRED', 'pagar con caja exige caja abierta');
 select public.open_cash_session(:'st', :'reg', 1000) as ses \gset

@@ -25,6 +25,7 @@ Orden (carpeta `supabase/migrations/`):
 9. `20261205203956_customer_credit.sql` (Fase 4)
 10. `20261205210543_purchases_cash.sql` (Fase 5)
 11. `20261205215740_reports_audit.sql` (Fase 6)
+12. `20261205221340_hardening.sql` (auditoría de seguridad: privilegios internos, caja idempotente)
 
 Opción A — Supabase CLI:
 ```bash
@@ -53,6 +54,7 @@ npx supabase secrets set ALLOWED_ORIGINS=https://pos.sudominio.com
   ```html
   <a href="{{ .SiteURL }}/restablecer-contrasena?token_hash={{ .TokenHash }}&type=recovery">Restablecer contraseña</a>
   ```
+- **Leaked password protection** (Attack Protection / Password security): activarla para rechazar contraseñas que aparecen en filtraciones públicas (HaveIBeenPwned).
 - **Password strength:** mínimo 10 caracteres, con minúsculas, mayúsculas y dígitos (coincide con la política del frontend).
 - **SMTP:** configurar un proveedor propio para producción (el SMTP de prueba de Supabase tiene límites bajos).
 
@@ -82,3 +84,9 @@ npx supabase gen types typescript --project-id <project-ref> > src/types/databas
 - URL resultante: `https://<usuario>.github.io/<repo>/`. La ruta base se toma del nombre del repositorio (`BASE_PATH`).
 - `404.html` es una copia de `index.html` para que las rutas internas (`/ingresar`, `/usuarios`…) funcionen al recargar.
 - En Supabase → **Authentication → URL Configuration**: *Site URL* = la URL de Pages y agregar `https://<usuario>.github.io/<repo>/**` en *Redirect URLs*.
+
+## Medidas de seguridad activas (auditoría)
+- **Base de datos:** RLS en todas las tablas, limitada por permiso y por establecimiento; sin privilegios para `anon`; las funciones internas (`private.*`) no son invocables por anónimos; documentos (ventas, compras, abonos, cierres, bitácora) inmutables desde la API.
+- **Doble clic / reintentos:** ventas, abonos, compras, ajustes de inventario, productos y movimientos de caja llevan un `client_op_id`; el servidor devuelve la operación ya registrada si llega dos veces. En el navegador, `useSafeMutation` descarta un segundo envío mientras el primero está en curso.
+- **Concurrencia:** bloqueos de fila (`FOR UPDATE`) en caja, saldos de clientes, anulaciones y existencias; índices únicos impiden dos cajas abiertas por usuario o por caja física.
+- **Navegador:** Content-Security-Policy (solo el propio sitio y el proyecto de Supabase), `referrer` restringido, sin `innerHTML`, y la app rechaza arrancar si detecta una clave secreta o `service_role`.

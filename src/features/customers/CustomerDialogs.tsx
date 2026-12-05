@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { Ban, HandCoins, Save } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
@@ -47,7 +48,7 @@ export function CustomerFormDialog({ storeId, customer, onClose, onSaved }: { st
   const [blocked, setBlocked] = useState(customer?.credit_blocked ?? false)
   const [error, setError] = useState<string | null>(null)
 
-  const save = useMutation({
+  const save = useSafeMutation({
     mutationFn: () => saveCustomer(storeId, customer?.id ?? null, {
       full_name: name, phone, address, id_number: idNumber, notes, active,
       credit: canCredit ? { credit_limit: parseDecimal(limit) ?? 0, credit_days: days ? Number(days) : null, credit_blocked: blocked } : undefined,
@@ -134,7 +135,7 @@ export function RegisterPaymentDialog({ storeId, customer, currency, timeZone, o
   const manualMap = new Map(Object.entries(manualAmounts).map(([k, v]) => [k, parseDecimal(v) ?? 0] as [string, number]).filter(([, v]) => v !== 0))
   const due = customer.balance
 
-  const pay = useMutation({
+  const pay = useSafeMutation({
     mutationFn: () => registerPayment(storeId, {
       clientOpId: opId, customerId: customer.id, amount: amt as number, method, reference, notes,
       allocations: manual ? [...manualMap].map(([receivable_id, a]) => ({ receivable_id, amount: a })) : null,
@@ -215,7 +216,7 @@ export function VoidPaymentDialog({ storeId, paymentId, label, isCash, onClose }
   const toast = useToast()
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const mutation = useMutation({
+  const mutation = useSafeMutation({
     mutationFn: () => voidPayment(storeId, paymentId, reason.trim()),
     onSuccess: () => {
       toast.success(`Abono ${label} anulado.`)

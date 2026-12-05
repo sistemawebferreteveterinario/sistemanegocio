@@ -1,5 +1,6 @@
 import { useDeferredValue, useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { Search, UserPlus, UserRound, X } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
@@ -101,7 +102,7 @@ function NewCustomerDialog({ storeId, canCredit, onClose, onCreated }: { storeId
   const [limit, setLimit] = useState('')
   const [days, setDays] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const save = useMutation({
+  const save = useSafeMutation({
     mutationFn: () => createCustomer(storeId, {
       full_name: name, phone, id_number: idNumber,
       credit_limit: canCredit ? parseDecimal(limit) ?? 0 : 0,

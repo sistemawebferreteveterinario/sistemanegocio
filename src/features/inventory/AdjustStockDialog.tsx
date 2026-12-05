@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Save } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
@@ -55,7 +56,7 @@ export function AdjustStockDialog({ storeId, product, onClose }: { storeId: stri
   const baseQty = q !== null && !Number.isNaN(q) ? Math.round(q * factor * 1e4) / 1e4 : null
   const result = baseQty === null ? null : mode === 'in' ? product.quantity + baseQty : mode === 'out' ? product.quantity - baseQty : baseQty
 
-  const save = useMutation({
+  const save = useSafeMutation({
     mutationFn: () => adjustInventory(storeId, {
       productId: product.id,
       mode,

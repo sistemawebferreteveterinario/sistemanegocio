@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { Save } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
@@ -42,7 +43,7 @@ export function PresentationDialog({ storeId, productId, baseUnit, units, existi
   const f = presentation ? presentation.factor : conv ?? parseDecimal(factor)
   const p = parseDecimal(price)
 
-  const save = useMutation({
+  const save = useSafeMutation({
     mutationFn: async () => {
       if (presentation) {
         await updatePresentation(presentation.id, { name, price: p as number, allows_fraction: fraction, barcode: barcode || null, active })

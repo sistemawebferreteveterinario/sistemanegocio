@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -35,7 +35,7 @@ export function ProfilePage() {
     resolver: zodResolver(profileSchema),
     values: { full_name: profile?.full_name ?? '', phone: profile?.phone ?? '' },
   })
-  const saveProfile = useMutation({
+  const saveProfile = useSafeMutation({
     mutationFn: async (v: z.infer<typeof profileSchema>) => {
       if (!profile) throw new AppError('Perfil no disponible')
       const { error } = await getSupabase().from('profiles').update({ full_name: v.full_name, phone: v.phone || null }).eq('id', profile.id)
@@ -48,7 +48,7 @@ export function ProfilePage() {
   })
 
   const pwdForm = useForm<z.infer<typeof passwordFormSchema>>({ resolver: zodResolver(passwordFormSchema) })
-  const savePwd = useMutation({
+  const savePwd = useSafeMutation({
     mutationFn: (v: z.infer<typeof passwordFormSchema>) => changePassword(profile?.email ?? '', v.current, v.password),
     onSuccess: () => {
       toast.success('Contraseña actualizada.')

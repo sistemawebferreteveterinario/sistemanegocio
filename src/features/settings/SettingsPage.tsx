@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { Building2, ImagePlus, Receipt, Save, ShieldCheck, ShoppingCart, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
@@ -77,7 +78,7 @@ function BusinessSection({ info }: { info: StoreInfo }) {
   })
   const [error, setError] = useState<string | null>(null)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }))
-  const m = useMutation({
+  const m = useSafeMutation({
     mutationFn: () => saveStore(store.store_id, {
       name: f.name.trim(), legal_name: opt(f.legal_name), tax_id: opt(f.tax_id), address: opt(f.address),
       phone: opt(f.phone), email: opt(f.email), timezone: f.timezone,
@@ -117,8 +118,8 @@ function LogoSection({ info, logoUrl }: { info: StoreInfo; logoUrl: string | nul
   const saved = useSaved()
   const input = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
-  const up = useMutation({ mutationFn: (file: File) => uploadLogo(store.store_id, file, info.logo_path), onSuccess: () => saved('Logo actualizado.') })
-  const rm = useMutation({ mutationFn: () => removeLogo(store.store_id, info.logo_path as string), onSuccess: () => saved('Logo quitado.') })
+  const up = useSafeMutation({ mutationFn: (file: File) => uploadLogo(store.store_id, file, info.logo_path), onSuccess: () => saved('Logo actualizado.') })
+  const rm = useSafeMutation({ mutationFn: () => removeLogo(store.store_id, info.logo_path as string), onSuccess: () => saved('Logo quitado.') })
   const onFile = (file: File | undefined) => {
     if (!file) return
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) return setError('Use una imagen PNG, JPG o WEBP.')
@@ -152,7 +153,7 @@ function TicketSection({ info, settings, logoUrl }: { info: StoreInfo; settings:
   const [header, setHeader] = useState(settings.ticket_header ?? '')
   const [footer, setFooter] = useState(settings.ticket_footer ?? '')
   const [showLogo, setShowLogo] = useState(settings.ticket_show_logo)
-  const m = useMutation({
+  const m = useSafeMutation({
     mutationFn: () => saveSettings(store.store_id, { ticket_paper_width: width, ticket_header: opt(header), ticket_footer: opt(footer), ticket_show_logo: showLogo }),
     onSuccess: () => saved('Formato del ticket guardado.'),
   })
@@ -206,7 +207,7 @@ function SalesSection({ settings, currency }: { settings: BusinessSettings; curr
     require_open_cash_for_sales: settings.require_open_cash_for_sales,
   })
   const [error, setError] = useState<string | null>(null)
-  const m = useMutation({
+  const m = useSafeMutation({
     mutationFn: (patch: Partial<BusinessSettings>) => saveSettings(store.store_id, patch),
     onSuccess: () => saved('Reglas de venta guardadas.'),
   })

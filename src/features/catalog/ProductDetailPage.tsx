@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { ArrowLeft, Boxes, History, ImagePlus, Package, Pencil, Plus, Power, Save, SlidersHorizontal } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
@@ -51,7 +52,7 @@ export function ProductDetailPage() {
   const [confirmToggle, setConfirmToggle] = useState(false)
   const canManage = can('products.manage')
 
-  const toggle = useMutation({
+  const toggle = useSafeMutation({
     mutationFn: () => setProductActive(id, !product.data?.active),
     onSuccess: () => {
       toast.success(product.data?.active ? 'Producto desactivado.' : 'Producto activado.')
@@ -92,8 +93,8 @@ export function ProductDetailPage() {
         {p.is_low && <Badge tone="warning">Bajo el mínimo</Badge>}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
-        <div className="space-y-6">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-6">
           <div className="grid gap-4 sm:grid-cols-3">
             <Card className="p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Existencia</p>
@@ -245,7 +246,7 @@ function ProductImage({ storeId, product, canManage }: { storeId: string; produc
     enabled: !!product.image_path,
     staleTime: 50 * 60_000,
   })
-  const upload = useMutation({
+  const upload = useSafeMutation({
     mutationFn: (file: File) => uploadProductImage(storeId, product.id as string, file, product.image_path),
     onSuccess: () => {
       toast.success('Imagen actualizada.')
@@ -290,7 +291,7 @@ function ProductEditDialog({ product, storeId, onClose }: { product: ProductData
   const [track, setTrack] = useState(product.track_inventory ?? true)
   const [error, setError] = useState<string | null>(null)
 
-  const save = useMutation({
+  const save = useSafeMutation({
     mutationFn: () => updateProduct(product.id as string, {
       name, sku, barcode, description, category_id: categoryId, supplier_id: supplierId,
       base_unit_id: product.base_unit_id as string, min_stock: parseDecimal(minStock) ?? 0, track_inventory: track, active: product.active ?? true,

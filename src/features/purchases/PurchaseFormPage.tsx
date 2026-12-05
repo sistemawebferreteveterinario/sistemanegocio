@@ -1,6 +1,7 @@
 import { useDeferredValue, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { AlertTriangle, ArrowLeft, Plus, Save, Search, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
@@ -59,7 +60,7 @@ export function PurchaseFormPage() {
   }
   const update = (key: string, patch: Partial<PurchaseLine>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
 
-  const save = useMutation({
+  const save = useSafeMutation({
     mutationFn: () => createPurchase(store.store_id, {
       clientOpId: opId, supplierId: supplierId || null, documentNumber, purchaseDate: date, notes, paidFromCash,
       items: lines.map((l) => ({ product_unit_id: l.presentationId, quantity: parseDecimal(l.quantity) as number, unit_cost: parseDecimal(l.unitCost) as number })),

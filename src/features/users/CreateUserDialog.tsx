@@ -1,4 +1,5 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -26,7 +27,7 @@ export function CreateUserDialog({ open, onClose, storeId, roles }: { open: bool
   const sellerRole = roles.find((r) => r.code === 'seller')
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { full_name: '', email: '', role_id: sellerRole?.id ?? '', password: '' } })
 
-  const mutation = useMutation({
+  const mutation = useSafeMutation({
     mutationFn: (v: Values) => createUser({ store_id: storeId, ...v }),
     onSuccess: (res) => {
       toast.success(res.existing ? 'El usuario ya existía y fue vinculado a este establecimiento.' : 'Usuario creado. Entréguele su contraseña temporal de forma segura.')

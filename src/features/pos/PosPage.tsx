@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useRef, useState, type FormEvent } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { AlertTriangle, Barcode, CheckCircle2, LockKeyhole, Minus, Plus, Printer, Search, ShoppingCart, Trash2, Unlock, Wallet } from 'lucide-react'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -97,7 +98,7 @@ export function PosPage() {
     }
   }
 
-  const sale = useMutation({
+  const sale = useSafeMutation({
     mutationFn: (d: CheckoutData) => createSale(store.store_id, {
       clientOpId: cart.opId, lines: cart.lines, customerId: cart.customer?.id ?? null,
       globalDiscount: totals.globalDiscount, ...d,

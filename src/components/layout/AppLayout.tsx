@@ -14,7 +14,7 @@ export function AppLayout() {
   useIdleLogout(store?.session_idle_minutes ?? null, onIdle)
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr] print:block">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[260px_minmax(0,1fr)] print:block">
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-brand focus:p-2">Saltar al contenido</a>
       <aside className="hidden bg-ink lg:block print:hidden">
         <div className="sticky top-0 h-dvh">

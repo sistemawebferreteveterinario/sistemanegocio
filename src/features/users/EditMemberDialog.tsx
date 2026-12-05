@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
+import { useSafeMutation } from '@/lib/useSafeMutation'
 import { KeyRound, Save } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -23,7 +24,7 @@ export function EditMemberDialog({ member, onClose, storeId, roles, isSelf }: Pr
   const [newPassword, setNewPassword] = useState('')
   const [pwdError, setPwdError] = useState<string | null>(null)
 
-  const save = useMutation({
+  const save = useSafeMutation({
     mutationFn: () => updateMember(member.id, roleId, active),
     onSuccess: () => {
       toast.success('Usuario actualizado.')
@@ -34,7 +35,7 @@ export function EditMemberDialog({ member, onClose, storeId, roles, isSelf }: Pr
     onError: () => setConfirmDeactivate(false),
   })
 
-  const reset = useMutation({
+  const reset = useSafeMutation({
     mutationFn: () => resetMemberPassword(storeId, member.user_id, newPassword),
     onSuccess: () => {
       toast.success('Contraseña temporal asignada.')
