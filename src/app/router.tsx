@@ -18,6 +18,11 @@ import { PosPage } from '@/features/pos/PosPage'
 import { SalesPage } from '@/features/sales/SalesPage'
 import { SaleDetailPage } from '@/features/sales/SaleDetailPage'
 import { TicketPage } from '@/features/sales/TicketPage'
+import { CustomersPage } from '@/features/customers/CustomersPage'
+import { CustomerDetailPage } from '@/features/customers/CustomerDetailPage'
+import { CreditsPage } from '@/features/customers/CreditsPage'
+import { ReceiptPage } from '@/features/customers/ReceiptPage'
+import { StatementPrintPage } from '@/features/customers/StatementPrintPage'
 import { HomeRoute } from './HomeRedirect'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -37,6 +42,8 @@ export const router = createBrowserRouter([
             path: 'ticket/:id',
             element: <RequirePermission need={{ anyOf: ['sales.create', 'sales.view_all'] }}><TicketPage /></RequirePermission>,
           },
+          { path: 'recibo/:id', element: <RequirePermission need="customers.view"><ReceiptPage /></RequirePermission> },
+          { path: 'estado-cuenta/:id', element: <RequirePermission need="customers.view"><StatementPrintPage /></RequirePermission> },
           {
             element: <AppLayout />,
             children: [
@@ -51,6 +58,15 @@ export const router = createBrowserRouter([
                   { path: ':id', element: <SaleDetailPage /> },
                 ],
               },
+              {
+                path: 'clientes',
+                element: <RequirePermission need="customers.view" />,
+                children: [
+                  { index: true, element: <CustomersPage /> },
+                  { path: ':id', element: <CustomerDetailPage /> },
+                ],
+              },
+              { path: 'creditos', element: <RequirePermission need="customers.view"><CreditsPage /></RequirePermission> },
               {
                 path: 'productos',
                 element: <RequirePermission need="products.view" />,

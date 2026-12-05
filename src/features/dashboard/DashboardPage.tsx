@@ -25,8 +25,8 @@ const QUICK_ACTIONS: QuickAction[] = [
   { label: 'Nueva venta', icon: ShoppingCart, need: 'sales.create', phase: 3, to: '/pos' },
   { label: 'Registrar producto', icon: PackagePlus, need: 'products.manage', phase: 2, to: '/productos/nuevo' },
   { label: 'Registrar compra', icon: Truck, need: 'purchases.manage', phase: 5 },
-  { label: 'Registrar cliente', icon: UserPlus, need: 'customers.manage', phase: 4 },
-  { label: 'Registrar abono', icon: HandCoins, need: 'payments.create', phase: 4 },
+  { label: 'Registrar cliente', icon: UserPlus, need: 'customers.manage', phase: 4, to: '/clientes?nuevo=1' },
+  { label: 'Registrar abono', icon: HandCoins, need: 'payments.create', phase: 4, to: '/creditos' },
   { label: 'Consultar inventario', icon: Boxes, need: 'products.view', phase: 2, to: '/inventario' },
 ]
 

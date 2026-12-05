@@ -15,7 +15,7 @@ export interface NavItem {
 export interface NavSection { title: string; items: NavItem[] }
 
 /** Fase actualmente desplegada. Ítems con availableInPhase mayor se muestran como "Próximamente". */
-export const CURRENT_PHASE = 3
+export const CURRENT_PHASE = 4
 
 export const NAVIGATION: NavSection[] = [
   {

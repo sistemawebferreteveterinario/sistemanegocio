@@ -13,7 +13,7 @@ Sistema de gestión comercial y punto de venta desarrollado y mantenido por **Te
 | 1 | Arquitectura, esquema completo de BD, RLS, roles/permisos, autenticación, layout, usuarios, perfil, panel | ✅ Implementada, probada y migraciones aplicadas en Supabase |
 | 2 | Productos, categorías, unidades, equivalencias, inventario | ✅ Implementada, probada y migración aplicada en Supabase |
 | 3 | POS, ventas, caja básica (apertura/cierre), tickets imprimibles, anulación | ✅ Implementada, probada y migración aplicada en Supabase |
-| 4 | Clientes, créditos, abonos, estados de cuenta | Pendiente |
+| 4 | Clientes, créditos, abonos, estados de cuenta, recibos | ✅ Implementada, probada y migración aplicada en Supabase |
 | 5 | Compras, proveedores, caja | Pendiente |
 | 6 | Reportes, auditoría, configuración | Pendiente |
 | 7 | Impresión USB/ESC-POS, pruebas E2E, despliegue | Pendiente |

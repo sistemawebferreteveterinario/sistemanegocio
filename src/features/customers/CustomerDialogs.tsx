@@ -1,0 +1,244 @@
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Ban, HandCoins, Save } from 'lucide-react'
+import { Dialog } from '@/components/ui/Dialog'
+import { Button } from '@/components/ui/Button'
+import { Alert } from '@/components/ui/Alert'
+import { Spinner } from '@/components/ui/Spinner'
+import { SelectField, TextAreaField, TextField } from '@/components/ui/Field'
+import { useToast } from '@/components/ui/toastContext'
+import { useAuth } from '@/features/auth/useAuth'
+import { cashKey } from '@/features/pos/shared'
+import { toUserMessage } from '@/lib/errors'
+import { formatDate, formatMoney } from '@/lib/format'
+import { isValidAmount, newOpId, parseDecimal } from '@/lib/numbers'
+import { allocateFifo, validateManual } from './allocation'
+import {
+  customerKeys, fetchOpenReceivables, registerPayment, saveCustomer, voidPayment,
+  type Customer, type PaymentResult,
+} from './customers.service'
+
+function invalidateCustomer(qc: ReturnType<typeof useQueryClient>, storeId: string, customerId?: string) {
+  void qc.invalidateQueries({ queryKey: customerKeys.all(storeId) })
+  if (customerId) void qc.invalidateQueries({ queryKey: customerKeys.one(customerId) })
+  void qc.invalidateQueries({ queryKey: ['customer-detail'] })
+  void qc.invalidateQueries({ queryKey: ['payments', storeId] })
+  void qc.invalidateQueries({ queryKey: ['portfolio', storeId] })
+  void qc.invalidateQueries({ queryKey: ['pos-customers', storeId] })
+  void qc.invalidateQueries({ queryKey: ['dashboard', storeId] })
+}
+
+// ---------------------------------------------------------------------
+// Alta / edición de cliente
+// ---------------------------------------------------------------------
+export function CustomerFormDialog({ storeId, customer, onClose, onSaved }: { storeId: string; customer: Customer | null; onClose: () => void; onSaved?: (id: string) => void }) {
+  const { can } = useAuth()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const canCredit = can('credit.manage')
+  const [name, setName] = useState(customer?.full_name ?? '')
+  const [phone, setPhone] = useState(customer?.phone ?? '')
+  const [idNumber, setIdNumber] = useState(customer?.id_number ?? '')
+  const [address, setAddress] = useState(customer?.address ?? '')
+  const [notes, setNotes] = useState(customer?.notes ?? '')
+  const [active, setActive] = useState(customer?.active ?? true)
+  const [limit, setLimit] = useState(customer ? String(customer.credit_limit) : '')
+  const [days, setDays] = useState(customer?.credit_days ? String(customer.credit_days) : '')
+  const [blocked, setBlocked] = useState(customer?.credit_blocked ?? false)
+  const [error, setError] = useState<string | null>(null)
+
+  const save = useMutation({
+    mutationFn: () => saveCustomer(storeId, customer?.id ?? null, {
+      full_name: name, phone, address, id_number: idNumber, notes, active,
+      credit: canCredit ? { credit_limit: parseDecimal(limit) ?? 0, credit_days: days ? Number(days) : null, credit_blocked: blocked } : undefined,
+    }),
+    onSuccess: (id) => {
+      toast.success(customer ? 'Cliente actualizado.' : 'Cliente registrado.')
+      invalidateCustomer(qc, storeId, id)
+      if (onSaved) onSaved(id)
+      else onClose()
+    },
+  })
+
+  const submit = () => {
+    if (name.trim().length < 2) return setError('Escriba el nombre del cliente.')
+    if (canCredit) {
+      const l = parseDecimal(limit) ?? 0
+      if (!isValidAmount(l, 2)) return setError('Límite de crédito no válido.')
+      if (days && !(Number.isInteger(Number(days)) && Number(days) >= 1 && Number(days) <= 365)) return setError('Días de crédito entre 1 y 365.')
+    }
+    setError(null)
+    save.mutate()
+  }
+
+  return (
+    <Dialog open onClose={onClose} busy={save.isPending} size="lg" title={customer ? 'Editar cliente' : 'Nuevo cliente'}
+      footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit} loading={save.isPending} icon={<Save className="size-4" />}>Guardar</Button></>}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {(error || save.error) && <Alert tone="error" className="sm:col-span-2">{error ?? toUserMessage(save.error)}</Alert>}
+        <TextField label="Nombre completo" required value={name} onChange={(e) => setName(e.target.value)} maxLength={160} containerClassName="sm:col-span-2" autoFocus />
+        <TextField label="Teléfono" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} inputMode="tel" />
+        <TextField label="Cédula / identificación" value={idNumber} onChange={(e) => setIdNumber(e.target.value)} maxLength={40} />
+        <TextField label="Dirección" value={address} onChange={(e) => setAddress(e.target.value)} maxLength={300} containerClassName="sm:col-span-2" />
+        <fieldset className="space-y-3 rounded-lg border border-line p-3 sm:col-span-2">
+          <legend className="px-1 text-sm font-semibold">Crédito</legend>
+          {canCredit ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <TextField label="Límite de crédito" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="0.00" hint="0 = solo contado." />
+              <TextField label="Días de crédito" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} placeholder="Según configuración" />
+              <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                <input type="checkbox" className="size-4 accent-ink" checked={blocked} onChange={(e) => setBlocked(e.target.checked)} />
+                Bloquear nuevas ventas al crédito (puede seguir abonando)
+              </label>
+            </div>
+          ) : (
+            <p className="text-sm text-gray-500">
+              {customer ? `Límite ${formatMoney(customer.credit_limit)}${customer.credit_blocked ? ' · bloqueado' : ''}. ` : ''}
+              Solo un usuario con permiso de gestión de crédito puede cambiar el límite o bloquearlo.
+            </p>
+          )}
+        </fieldset>
+        <TextAreaField label="Notas" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} containerClassName="sm:col-span-2" />
+        {customer && (
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input type="checkbox" className="size-4 accent-ink" checked={active} onChange={(e) => setActive(e.target.checked)} />
+            Cliente activo (los inactivos no aparecen en el punto de venta)
+          </label>
+        )}
+      </div>
+    </Dialog>
+  )
+}
+
+// ---------------------------------------------------------------------
+// Registrar abono
+// ---------------------------------------------------------------------
+export function RegisterPaymentDialog({ storeId, customer, currency, timeZone, onClose, onDone }: {
+  storeId: string; customer: Customer; currency: string; timeZone: string; onClose: () => void; onDone: (r: PaymentResult) => void
+}) {
+  const qc = useQueryClient()
+  const recs = useQuery({ queryKey: ['customer-detail', customer.id, 'open'], queryFn: () => fetchOpenReceivables(customer.id) })
+  const [opId] = useState(newOpId)
+  const [amount, setAmount] = useState('')
+  const [method, setMethod] = useState<'cash' | 'card' | 'transfer'>('cash')
+  const [reference, setReference] = useState('')
+  const [notes, setNotes] = useState('')
+  const [manual, setManual] = useState(false)
+  const [manualAmounts, setManualAmounts] = useState<Record<string, string>>({})
+  const [error, setError] = useState<string | null>(null)
+
+  const amt = parseDecimal(amount)
+  const amountOk = amt !== null && !Number.isNaN(amt) && amt > 0 && isValidAmount(amt, 2)
+  const targets = (recs.data ?? []).map((r) => ({ id: r.id, balance: r.balance }))
+  const preview = amountOk ? allocateFifo(targets, amt) : new Map<string, number>()
+  const manualMap = new Map(Object.entries(manualAmounts).map(([k, v]) => [k, parseDecimal(v) ?? 0] as [string, number]).filter(([, v]) => v !== 0))
+  const due = customer.balance
+
+  const pay = useMutation({
+    mutationFn: () => registerPayment(storeId, {
+      clientOpId: opId, customerId: customer.id, amount: amt as number, method, reference, notes,
+      allocations: manual ? [...manualMap].map(([receivable_id, a]) => ({ receivable_id, amount: a })) : null,
+    }),
+    onSuccess: (r) => {
+      invalidateCustomer(qc, storeId, customer.id)
+      void qc.invalidateQueries({ queryKey: cashKey(storeId) })
+      onDone(r)
+    },
+  })
+
+  const submit = () => {
+    if (!amountOk) return setError('Indique un monto válido.')
+    if ((amt as number) > due) return setError(`El abono no puede superar el saldo (${formatMoney(due, currency)}).`)
+    if (manual) {
+      const msg = validateManual(targets, manualMap, amt as number)
+      if (msg) return setError(msg)
+    }
+    if (reference.length > 100) return setError('Referencia demasiado larga.')
+    setError(null)
+    pay.mutate()
+  }
+
+  return (
+    <Dialog open onClose={onClose} busy={pay.isPending} size="lg" title="Registrar abono" description={`${customer.full_name} · saldo ${formatMoney(due, currency)}`}
+      footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit} loading={pay.isPending} icon={<HandCoins className="size-4" />}>Registrar abono</Button></>}>
+      <div className="space-y-4">
+        {(error || pay.error) && <Alert tone="error">{error ?? toUserMessage(pay.error)}</Alert>}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <TextField label="Monto" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" autoFocus
+            hint={<button type="button" className="font-medium underline" onClick={() => setAmount(due.toFixed(2))}>Pagar todo ({formatMoney(due, currency)})</button>} />
+          <SelectField label="Forma de pago" value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+            <option value="cash">Efectivo</option><option value="card">Tarjeta</option><option value="transfer">Transferencia</option>
+          </SelectField>
+          <TextField label="Referencia" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} disabled={method === 'cash'} />
+        </div>
+        {method === 'cash' && <p className="text-xs text-gray-500">El efectivo se registra en su caja abierta.</p>}
+
+        <div className="rounded-lg border border-line">
+          <div className="flex items-center justify-between border-b border-line px-3 py-2">
+            <p className="text-sm font-semibold">Aplicación a facturas</p>
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" className="size-4 accent-ink" checked={manual} onChange={(e) => setManual(e.target.checked)} />
+              Elegir facturas
+            </label>
+          </div>
+          {recs.isLoading ? <Spinner className="m-3" /> : recs.error ? <Alert tone="error" className="m-3">{toUserMessage(recs.error)}</Alert> : (
+            <ul className="max-h-60 divide-y divide-line overflow-y-auto text-sm">
+              {recs.data?.map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span className="min-w-0">
+                    <span className="font-medium">{r.invoice_code}</span>
+                    <span className="block text-xs text-gray-500">Saldo {formatMoney(r.balance, currency)}{r.due_date ? ` · vence ${formatDate(`${r.due_date}T12:00:00Z`, timeZone)}` : ''}</span>
+                  </span>
+                  {manual ? (
+                    <input aria-label={`Monto para ${r.invoice_code}`} inputMode="decimal" placeholder="0.00" value={manualAmounts[r.id] ?? ''}
+                      onChange={(e) => setManualAmounts((m) => ({ ...m, [r.id]: e.target.value }))} className="h-8 w-28 rounded-md border border-line px-2 text-right tabular" />
+                  ) : (
+                    <span className="tabular text-gray-700">{preview.has(r.id) ? formatMoney(preview.get(r.id), currency) : '—'}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {!manual && <p className="border-t border-line px-3 py-2 text-xs text-gray-500">Se aplica primero a las facturas que vencen antes.</p>}
+        </div>
+        <TextAreaField label="Notas" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />
+      </div>
+    </Dialog>
+  )
+}
+
+// ---------------------------------------------------------------------
+// Anular abono
+// ---------------------------------------------------------------------
+export function VoidPaymentDialog({ storeId, paymentId, label, isCash, onClose }: { storeId: string; paymentId: string; label: string; isCash: boolean; onClose: () => void }) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const mutation = useMutation({
+    mutationFn: () => voidPayment(storeId, paymentId, reason.trim()),
+    onSuccess: () => {
+      toast.success(`Abono ${label} anulado.`)
+      invalidateCustomer(qc, storeId)
+      void qc.invalidateQueries({ queryKey: ['payment', paymentId] })
+      void qc.invalidateQueries({ queryKey: cashKey(storeId) })
+      onClose()
+    },
+  })
+  const submit = () => {
+    if (reason.trim().length < 3) return setError('Indique el motivo de la anulación.')
+    setError(null)
+    mutation.mutate()
+  }
+  return (
+    <Dialog open onClose={onClose} busy={mutation.isPending} title={`Anular abono ${label}`}
+      description="El saldo vuelve a las facturas del cliente. Queda auditado y no se puede deshacer."
+      footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button variant="danger" onClick={submit} loading={mutation.isPending} icon={<Ban className="size-4" />}>Anular abono</Button></>}>
+      <div className="space-y-4">
+        {(error || mutation.error) && <Alert tone="error">{error ?? toUserMessage(mutation.error)}</Alert>}
+        {isCash && <Alert tone="warning">La devolución del efectivo se registrará en su caja abierta.</Alert>}
+        <TextAreaField label="Motivo" required value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus />
+      </div>
+    </Dialog>
+  )
+}

@@ -1751,6 +1751,29 @@ export type Database = {
       }
     }
     Views: {
+      v_customer_list: {
+        Row: {
+          id: string | null
+          store_id: string | null
+          full_name: string | null
+          phone: string | null
+          address: string | null
+          id_number: string | null
+          credit_limit: number | null
+          credit_days: number | null
+          credit_blocked: boolean | null
+          active: boolean | null
+          notes: string | null
+          created_at: string | null
+          balance: number | null
+          available_credit: number | null
+          open_invoices: number | null
+          overdue_amount: number | null
+          oldest_due_date: string | null
+          is_overdue: boolean | null
+        }
+        Relationships: []
+      }
       v_product_list: {
         Row: {
           id: string | null
@@ -1813,12 +1836,14 @@ export type Database = {
       get_sale_costs: { Args: { p_sale_id: string }; Returns: Json }
       open_cash_session: { Args: { p_store_id: string; p_register_id: string; p_opening_amount: number; p_notes?: string }; Returns: string }
       provision_store: { Args: { p_store_name: string; p_admin_user_id: string; p_admin_full_name?: string }; Returns: string }
+      register_customer_payment: { Args: { p_store_id: string; p_client_op_id: string; p_customer_id: string; p_amount: number; p_method: string; p_reference?: string; p_notes?: string; p_allocations?: Json }; Returns: Json }
       save_role: { Args: { p_store_id: string; p_role_id: string; p_code: string; p_name: string; p_description: string; p_permissions: string[] }; Returns: string }
       svc_add_store_member: { Args: { p_store: string; p_user: string; p_role: string; p_actor: string; p_full_name?: string }; Returns: string }
       svc_find_user_by_email: { Args: { p_email: string }; Returns: string }
       svc_user_has_permission: { Args: { p_user: string; p_store: string; p_perm: string }; Returns: boolean }
       unit_conversion_factor: { Args: { p_from: string; p_to: string }; Returns: number }
       update_store_member: { Args: { p_member_id: string; p_role_id: string; p_active: boolean }; Returns: undefined }
+      void_customer_payment: { Args: { p_store_id: string; p_payment_id: string; p_reason: string }; Returns: undefined }
       void_sale: { Args: { p_store_id: string; p_sale_id: string; p_reason: string }; Returns: undefined }
     }
     Enums: {
