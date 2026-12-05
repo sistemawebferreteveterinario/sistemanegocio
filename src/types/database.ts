@@ -1068,6 +1068,8 @@ export type Database = {
           voided_by: string | null
           voided_at: string | null
           void_reason: string | null
+          paid_from_cash: boolean
+          cash_session_id: string | null
         }
         Insert: {
           id?: string
@@ -1085,6 +1087,8 @@ export type Database = {
           voided_by?: string | null
           voided_at?: string | null
           void_reason?: string | null
+          paid_from_cash?: boolean
+          cash_session_id?: string | null
         }
         Update: {
           id?: string
@@ -1102,8 +1106,17 @@ export type Database = {
           voided_by?: string | null
           voided_at?: string | null
           void_reason?: string | null
+          paid_from_cash?: boolean
+          cash_session_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "purchases_cash_session_fk"
+            columns: ["store_id", "cash_session_id"]
+            isOneToOne: false
+            referencedRelation: "cash_sessions"
+            referencedColumns: ["store_id", "id"]
+          },
           {
             foreignKeyName: "purchases_store_id_fkey"
             columns: ["store_id"]
@@ -1828,14 +1841,17 @@ export type Database = {
       adjust_inventory: { Args: { p_store_id: string; p_product_id: string; p_mode: string; p_quantity: number; p_reason: string; p_product_unit_id?: string; p_unit_cost?: number; p_client_op_id?: string }; Returns: number }
       close_cash_session: { Args: { p_session_id: string; p_counted_amount: number; p_notes?: string }; Returns: Json }
       create_product: { Args: { p_store_id: string; p_product: Json; p_presentations?: Json; p_initial_qty?: number; p_initial_cost?: number; p_client_op_id?: string }; Returns: string }
+      create_purchase: { Args: { p_store_id: string; p_client_op_id: string; p_items: Json; p_supplier_id?: string; p_document_number?: string; p_purchase_date?: string; p_notes?: string; p_paid_from_cash?: boolean }; Returns: Json }
       create_sale: { Args: { p_store_id: string; p_client_op_id: string; p_items: Json; p_payments?: Json; p_customer_id?: string; p_global_discount?: number; p_cash_received?: number; p_due_date?: string; p_notes?: string; p_credit_override?: boolean }; Returns: Json }
       dashboard_summary: { Args: { p_store_id: string }; Returns: Json }
+      get_cash_session: { Args: { p_session_id: string }; Returns: Json }
       get_inventory_movements: { Args: { p_store_id: string; p_product_id?: string; p_type?: string; p_from?: string; p_to?: string; p_limit?: number; p_offset?: number }; Returns: Json }
       get_my_cash_session: { Args: { p_store_id: string }; Returns: Json }
       get_my_context: { Args: Record<PropertyKey, never>; Returns: Json }
       get_sale_costs: { Args: { p_sale_id: string }; Returns: Json }
       open_cash_session: { Args: { p_store_id: string; p_register_id: string; p_opening_amount: number; p_notes?: string }; Returns: string }
       provision_store: { Args: { p_store_name: string; p_admin_user_id: string; p_admin_full_name?: string }; Returns: string }
+      register_cash_movement: { Args: { p_store_id: string; p_type: string; p_amount: number; p_description: string }; Returns: number }
       register_customer_payment: { Args: { p_store_id: string; p_client_op_id: string; p_customer_id: string; p_amount: number; p_method: string; p_reference?: string; p_notes?: string; p_allocations?: Json }; Returns: Json }
       save_role: { Args: { p_store_id: string; p_role_id: string; p_code: string; p_name: string; p_description: string; p_permissions: string[] }; Returns: string }
       svc_add_store_member: { Args: { p_store: string; p_user: string; p_role: string; p_actor: string; p_full_name?: string }; Returns: string }
@@ -1844,6 +1860,7 @@ export type Database = {
       unit_conversion_factor: { Args: { p_from: string; p_to: string }; Returns: number }
       update_store_member: { Args: { p_member_id: string; p_role_id: string; p_active: boolean }; Returns: undefined }
       void_customer_payment: { Args: { p_store_id: string; p_payment_id: string; p_reason: string }; Returns: undefined }
+      void_purchase: { Args: { p_store_id: string; p_purchase_id: string; p_reason: string }; Returns: undefined }
       void_sale: { Args: { p_store_id: string; p_sale_id: string; p_reason: string }; Returns: undefined }
     }
     Enums: {

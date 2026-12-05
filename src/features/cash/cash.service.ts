@@ -1,0 +1,108 @@
+import { z } from 'zod'
+import { getSupabase } from '@/lib/supabase'
+import { AppError, unwrap } from '@/lib/errors'
+import { dayStartIso, nextDay } from '@/features/catalog/catalog.service'
+
+const num = z.coerce.number()
+const nnum = z.coerce.number().nullable()
+export const sessionDetailSchema = z.object({
+  session_id: z.string(),
+  store_id: z.string(),
+  register_id: z.string(),
+  register_name: z.string(),
+  opened_by: z.string(),
+  opened_by_name: z.string().nullable(),
+  opened_at: z.string(),
+  status: z.enum(['open', 'closed']),
+  opening_amount: num,
+  cash_sales: num,
+  cash_payments: num,
+  income: num,
+  expense: num,
+  refunds: num,
+  expected_amount: num,
+  sales_count: num,
+  card_total: num,
+  transfer_total: num,
+  credit_total: num,
+  closed_at: z.string().nullable(),
+  closed_by_name: z.string().nullable(),
+  counted_amount: nnum,
+  difference: nnum,
+  closing_expected: nnum,
+  notes: z.string().nullable(),
+  close_notes: z.string().nullable(),
+})
+export type SessionDetail = z.infer<typeof sessionDetailSchema>
+
+export async function fetchSession(id: string): Promise<SessionDetail> {
+  const { data, error } = await getSupabase().rpc('get_cash_session', { p_session_id: id })
+  if (error) throw error
+  const parsed = sessionDetailSchema.safeParse(data)
+  if (!parsed.success) throw new AppError('Respuesta de caja con formato inesperado.')
+  return parsed.data
+}
+
+export async function fetchMovements(sessionId: string) {
+  const rows = unwrap(await getSupabase().from('cash_movements')
+    .select('id, movement_type, amount, description, reference_type, reference_id, created_by, created_at')
+    .eq('session_id', sessionId).order('id'))
+  const ids = [...new Set(rows.map((r) => r.created_by).filter((x): x is string => !!x))]
+  const users = ids.length ? unwrap(await getSupabase().from('profiles').select('id, full_name, email').in('id', ids)) : []
+  const name = new Map(users.map((u) => [u.id, u.full_name || u.email || '']))
+  return rows.map((r) => ({ ...r, amount: Number(r.amount), user_name: r.created_by ? name.get(r.created_by) ?? '' : '' }))
+}
+export type CashMovement = Awaited<ReturnType<typeof fetchMovements>>[number]
+
+export interface SessionFilters { status: 'all' | 'open' | 'closed'; registerId: string; from: string; to: string; page: number; pageSize: number }
+
+export async function fetchSessions(storeId: string, f: SessionFilters, timeZone: string) {
+  let q = getSupabase().from('cash_sessions')
+    .select('id, register_id, status, opened_by, opened_at, opening_amount, closed_by, closed_at, expected_amount, counted_amount, difference', { count: 'exact' })
+    .eq('store_id', storeId)
+  if (f.status !== 'all') q = q.eq('status', f.status)
+  if (f.registerId) q = q.eq('register_id', f.registerId)
+  if (f.from) q = q.gte('opened_at', dayStartIso(f.from, timeZone))
+  if (f.to) q = q.lt('opened_at', dayStartIso(nextDay(f.to), timeZone))
+  const res = await q.order('opened_at', { ascending: false }).range(f.page * f.pageSize, f.page * f.pageSize + f.pageSize - 1)
+  const rows = unwrap(res)
+  const userIds = [...new Set(rows.flatMap((r) => [r.opened_by, r.closed_by]).filter((x): x is string => !!x))]
+  const [users, regs] = await Promise.all([
+    userIds.length ? getSupabase().from('profiles').select('id, full_name, email').in('id', userIds) : Promise.resolve({ data: [], error: null }),
+    getSupabase().from('cash_registers').select('id, name').eq('store_id', storeId),
+  ])
+  const uname = new Map(unwrap(users).map((u) => [u.id, u.full_name || u.email || '']))
+  const rname = new Map(unwrap(regs).map((r) => [r.id, r.name]))
+  return {
+    total: res.count ?? 0,
+    rows: rows.map((r) => ({
+      ...r,
+      register_name: rname.get(r.register_id) ?? '',
+      opened_by_name: uname.get(r.opened_by) ?? '',
+      closed_by_name: r.closed_by ? uname.get(r.closed_by) ?? '' : null,
+    })),
+  }
+}
+
+export async function registerCashMovement(storeId: string, type: 'income' | 'expense', amount: number, description: string) {
+  const { error } = await getSupabase().rpc('register_cash_movement', { p_store_id: storeId, p_type: type, p_amount: amount, p_description: description })
+  if (error) throw error
+}
+
+export async function fetchAllRegisters(storeId: string) {
+  return unwrap(await getSupabase().from('cash_registers').select('id, name, active').eq('store_id', storeId).order('name'))
+}
+
+export async function saveRegister(storeId: string, id: string | null, name: string, active: boolean) {
+  const supa = getSupabase()
+  if (id) {
+    const r = unwrap(await supa.from('cash_registers').update({ name: name.trim(), active }).eq('id', id).select('id').maybeSingle())
+    if (!r) throw new AppError('No tiene permiso para modificar cajas.')
+    return
+  }
+  unwrap(await supa.from('cash_registers').insert({ store_id: storeId, name: name.trim() }).select('id').single())
+}
+
+export const MOVEMENT_LABEL: Record<string, string> = {
+  sale: 'Venta en efectivo', customer_payment: 'Abono de cliente', income: 'Ingreso', expense: 'Egreso', sale_void: 'Anulación de venta', payment_void: 'Anulación de abono',
+}

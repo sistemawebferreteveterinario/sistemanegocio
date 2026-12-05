@@ -23,6 +23,13 @@ import { CustomerDetailPage } from '@/features/customers/CustomerDetailPage'
 import { CreditsPage } from '@/features/customers/CreditsPage'
 import { ReceiptPage } from '@/features/customers/ReceiptPage'
 import { StatementPrintPage } from '@/features/customers/StatementPrintPage'
+import { SuppliersPage } from '@/features/purchases/SuppliersPage'
+import { PurchasesPage } from '@/features/purchases/PurchasesPage'
+import { PurchaseFormPage } from '@/features/purchases/PurchaseFormPage'
+import { PurchaseDetailPage } from '@/features/purchases/PurchaseDetailPage'
+import { CashPage } from '@/features/cash/CashPage'
+import { CashSessionPage } from '@/features/cash/CashSessionPage'
+import { CashReportPage } from '@/features/cash/CashReportPage'
 import { HomeRoute } from './HomeRedirect'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -44,6 +51,7 @@ export const router = createBrowserRouter([
           },
           { path: 'recibo/:id', element: <RequirePermission need="customers.view"><ReceiptPage /></RequirePermission> },
           { path: 'estado-cuenta/:id', element: <RequirePermission need="customers.view"><StatementPrintPage /></RequirePermission> },
+          { path: 'cierre/:id', element: <RequirePermission need={{ anyOf: ['cash.operate', 'cash.manage'] }}><CashReportPage /></RequirePermission> },
           {
             element: <AppLayout />,
             children: [
@@ -67,6 +75,24 @@ export const router = createBrowserRouter([
                 ],
               },
               { path: 'creditos', element: <RequirePermission need="customers.view"><CreditsPage /></RequirePermission> },
+              {
+                path: 'compras',
+                element: <RequirePermission need="purchases.view" />,
+                children: [
+                  { index: true, element: <PurchasesPage /> },
+                  { path: 'nueva', element: <RequirePermission need="purchases.manage"><PurchaseFormPage /></RequirePermission> },
+                  { path: ':id', element: <PurchaseDetailPage /> },
+                ],
+              },
+              { path: 'proveedores', element: <RequirePermission need="suppliers.view"><SuppliersPage /></RequirePermission> },
+              {
+                path: 'caja',
+                element: <RequirePermission need={{ anyOf: ['cash.operate', 'cash.manage'] }} />,
+                children: [
+                  { index: true, element: <CashPage /> },
+                  { path: ':id', element: <CashSessionPage /> },
+                ],
+              },
               {
                 path: 'productos',
                 element: <RequirePermission need="products.view" />,

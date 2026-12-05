@@ -23,6 +23,7 @@ Orden (carpeta `supabase/migrations/`):
 7. `20261205062107_catalog_rpc.sql` (Fase 2)
 8. `20261205194612_pos_sales.sql` (Fase 3)
 9. `20261205203956_customer_credit.sql` (Fase 4)
+10. `20261205210543_purchases_cash.sql` (Fase 5)
 
 Opción A — Supabase CLI:
 ```bash

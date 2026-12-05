@@ -34,7 +34,7 @@ export function PrintFrame({ paperWidth, ready, children }: { paperWidth: string
 
 export function Sep() { return <hr className="my-1.5 border-t border-dashed border-black" /> }
 export function Line({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
-  return <div className={`flex justify-between gap-2 ${bold ? 'font-bold' : ''}`}><span>{label}</span><span>{value}</span></div>
+  return <div className={`flex justify-between gap-2 ${bold ? 'font-bold' : ''}`}><span className="min-w-0 break-words">{label}</span><span className="shrink-0 whitespace-nowrap">{value}</span></div>
 }
 
 export function StoreHeader({ st }: { st: { name: string; legal_name: string | null; tax_id: string | null; address: string | null; phone: string | null; logoUrl: string | null } }) {

@@ -50,7 +50,7 @@ export function SaleDetailPage() {
           {formatDateTime(s.voided_at, store.timezone)} por {s.voided_by_name || 'usuario'} · Motivo: {s.void_reason}
         </Alert>
       )}
-      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card>
           <TableWrap>
             <Table>

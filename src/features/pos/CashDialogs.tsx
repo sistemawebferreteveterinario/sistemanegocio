@@ -30,6 +30,8 @@ export function OpenCashDialog({ storeId, onClose }: { storeId: string; onClose:
     onSuccess: () => {
       toast.success('Caja abierta.')
       void qc.invalidateQueries({ queryKey: cashKey(storeId) })
+      void qc.invalidateQueries({ queryKey: ['cash-sessions', storeId] })
+      void qc.invalidateQueries({ queryKey: ['cash-session'] })
       onClose()
     },
   })
@@ -73,6 +75,8 @@ export function CloseCashDialog({ storeId, session, currency, timeZone, onClose 
     onSuccess: (r) => {
       setResult(r)
       void qc.invalidateQueries({ queryKey: cashKey(storeId) })
+      void qc.invalidateQueries({ queryKey: ['cash-sessions', storeId] })
+      void qc.invalidateQueries({ queryKey: ['cash-session'] })
     },
   })
 

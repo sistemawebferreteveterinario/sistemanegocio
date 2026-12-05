@@ -1,0 +1,250 @@
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowDownCircle, ArrowUpCircle, ChevronLeft, ChevronRight, LockKeyhole, Pencil, Plus, Save, Unlock, Wallet } from 'lucide-react'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Card } from '@/components/ui/Card'
+import { Button } from '@/components/ui/Button'
+import { Badge } from '@/components/ui/Badge'
+import { Alert } from '@/components/ui/Alert'
+import { Spinner } from '@/components/ui/Spinner'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Dialog } from '@/components/ui/Dialog'
+import { SelectField, TextAreaField, TextField } from '@/components/ui/Field'
+import { Table, TableWrap, Td, Th, Tr } from '@/components/ui/Table'
+import { useToast } from '@/components/ui/toastContext'
+import { useAuth, useStore } from '@/features/auth/useAuth'
+import { CloseCashDialog, OpenCashDialog } from '@/features/pos/CashDialogs'
+import { cashKey } from '@/features/pos/shared'
+import { fetchMyCashSession } from '@/features/pos/pos.service'
+import { toUserMessage } from '@/lib/errors'
+import { formatDateTime, formatMoney } from '@/lib/format'
+import { isValidAmount, parseDecimal } from '@/lib/numbers'
+import { cn } from '@/lib/cn'
+import { fetchAllRegisters, fetchSessions, registerCashMovement, saveRegister, type SessionFilters } from './cash.service'
+
+export function CashPage() {
+  const store = useStore()
+  const { can } = useAuth()
+  const sym = store.currency_symbol
+  const mine = useQuery({ queryKey: cashKey(store.store_id), queryFn: () => fetchMyCashSession(store.store_id) })
+  const [dialog, setDialog] = useState<'open' | 'close' | 'income' | 'expense' | null>(null)
+  const canOperate = can({ anyOf: ['cash.operate', 'cash.manage'] })
+  const s = mine.data
+
+  return (
+    <>
+      <PageHeader title="Caja" description={can('cash.manage') ? 'Su caja, el historial de todas las cajas y su administración.' : 'Su caja y el historial de sus cierres.'} />
+      <Card className="mb-6 p-4">
+        {mine.isLoading ? <Spinner /> : mine.error ? <Alert tone="error">{toUserMessage(mine.error)}</Alert> : !s ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="flex items-center gap-2 text-sm text-gray-600"><Wallet className="size-5" /> No tiene una caja abierta.</p>
+            {canOperate && <Button icon={<Unlock className="size-4" />} onClick={() => setDialog('open')}>Abrir caja</Button>}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="flex items-center gap-2 font-semibold"><Wallet className="size-5" /> {s.register_name} <Badge tone="success">Abierta</Badge></p>
+                <p className="text-sm text-gray-500">Desde {formatDateTime(s.opened_at, store.timezone)} · {s.sales_count} ventas</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" icon={<ArrowDownCircle className="size-4 text-emerald-600" />} onClick={() => setDialog('income')}>Ingreso</Button>
+                <Button variant="secondary" icon={<ArrowUpCircle className="size-4 text-red-600" />} onClick={() => setDialog('expense')}>Egreso</Button>
+                <Link to={`/caja/${s.session_id}`}><Button variant="secondary">Movimientos</Button></Link>
+                <Button variant="dark" icon={<LockKeyhole className="size-4" />} onClick={() => setDialog('close')}>Cerrar caja</Button>
+              </div>
+            </div>
+            <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4 lg:grid-cols-7">
+              {([['Fondo inicial', s.opening_amount], ['Ventas efectivo', s.cash_sales], ['Abonos efectivo', s.cash_payments], ['Ingresos', s.income], ['Egresos', s.expense], ['Devoluciones', s.refunds], ['Efectivo esperado', s.expected_amount]] as const).map(([label, v], i) => (
+                <div key={label} className={cn('rounded-lg border border-line p-2', i === 6 && 'border-ink bg-ink text-white')}>
+                  <dt className={cn('text-xs', i === 6 ? 'text-white/70' : 'text-gray-500')}>{label}</dt>
+                  <dd className="font-semibold tabular">{formatMoney(v, sym)}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-xs text-gray-500">No son efectivo: tarjeta {formatMoney(s.card_total, sym)} · transferencia {formatMoney(s.transfer_total, sym)} · crédito {formatMoney(s.credit_total, sym)}</p>
+          </div>
+        )}
+      </Card>
+
+      <SessionsHistory />
+      {can('cash.manage') && <RegistersAdmin />}
+
+      {dialog === 'open' && <OpenCashDialog storeId={store.store_id} onClose={() => setDialog(null)} />}
+      {dialog === 'close' && s && <CloseCashDialog storeId={store.store_id} session={s} currency={sym} timeZone={store.timezone} onClose={() => setDialog(null)} />}
+      {(dialog === 'income' || dialog === 'expense') && s && (
+        <CashMovementDialog storeId={store.store_id} type={dialog} available={s.expected_amount} currency={sym} onClose={() => setDialog(null)} />
+      )}
+    </>
+  )
+}
+
+function CashMovementDialog({ storeId, type, available, currency, onClose }: { storeId: string; type: 'income' | 'expense'; available: number; currency: string; onClose: () => void }) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [amount, setAmount] = useState('')
+  const [description, setDescription] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const a = parseDecimal(amount)
+  const m = useMutation({
+    mutationFn: () => registerCashMovement(storeId, type, a as number, description.trim()),
+    onSuccess: () => {
+      toast.success(type === 'income' ? 'Ingreso registrado.' : 'Egreso registrado.')
+      void qc.invalidateQueries({ queryKey: cashKey(storeId) })
+      void qc.invalidateQueries({ queryKey: ['cash-movements'] })
+      void qc.invalidateQueries({ queryKey: ['cash-session'] })
+      onClose()
+    },
+  })
+  const submit = () => {
+    if (a === null || Number.isNaN(a) || !(a > 0) || !isValidAmount(a, 2)) return setError('Indique un monto válido.')
+    if (type === 'expense' && a > available) return setError(`No hay suficiente efectivo (disponible ${formatMoney(available, currency)}).`)
+    if (description.trim().length < 3) return setError('Describa el motivo.')
+    setError(null)
+    m.mutate()
+  }
+  return (
+    <Dialog open onClose={onClose} busy={m.isPending} title={type === 'income' ? 'Registrar ingreso de efectivo' : 'Registrar egreso de efectivo'}
+      description={type === 'income' ? 'Dinero que entra a la gaveta y no es una venta ni un abono (p. ej. sencillo adicional).' : `Dinero que sale de la gaveta (gastos, pagos). Disponible: ${formatMoney(available, currency)}.`}
+      footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit} loading={m.isPending}>Registrar</Button></>}>
+      <div className="space-y-4">
+        {(error || m.error) && <Alert tone="error">{error ?? toUserMessage(m.error)}</Alert>}
+        <TextField label="Monto" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" autoFocus />
+        <TextAreaField label="Motivo" required value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} placeholder={type === 'expense' ? 'Ej.: pago de flete, compra de bolsas' : 'Ej.: sencillo adicional'} />
+      </div>
+    </Dialog>
+  )
+}
+
+function SessionsHistory() {
+  const store = useStore()
+  const navigate = useNavigate()
+  const sym = store.currency_symbol
+  const [status, setStatus] = useState<SessionFilters['status']>('all')
+  const [registerId, setRegisterId] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [page, setPage] = useState(0)
+  const regs = useQuery({ queryKey: ['cash-registers-all', store.store_id], queryFn: () => fetchAllRegisters(store.store_id) })
+  const filters: SessionFilters = { status, registerId, from, to, page, pageSize: 20 }
+  const list = useQuery({ queryKey: ['cash-sessions', store.store_id, filters], queryFn: () => fetchSessions(store.store_id, filters, store.timezone), placeholderData: keepPreviousData })
+  const total = list.data?.total ?? 0
+  const pages = Math.max(1, Math.ceil(total / 20))
+  const reset = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setPage(0) }
+  return (
+    <section className="mb-6">
+      <h2 className="mb-3 text-lg font-semibold">Historial de cajas</h2>
+      <Card className="mb-3 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <SelectField label="Estado" value={status} onChange={(e) => reset(setStatus)(e.target.value as SessionFilters['status'])}>
+          <option value="all">Todas</option><option value="open">Abiertas</option><option value="closed">Cerradas</option>
+        </SelectField>
+        <SelectField label="Caja" value={registerId} onChange={(e) => reset(setRegisterId)(e.target.value)}>
+          <option value="">Todas</option>{regs.data?.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+        </SelectField>
+        <TextField label="Desde" type="date" value={from} onChange={(e) => reset(setFrom)(e.target.value)} />
+        <TextField label="Hasta" type="date" value={to} onChange={(e) => reset(setTo)(e.target.value)} />
+      </Card>
+      <Card>
+        {list.isLoading ? <Spinner className="m-6" /> : list.error ? <Alert tone="error" className="m-4">{toUserMessage(list.error)}</Alert> : total === 0 ? (
+          <EmptyState icon={Wallet} title="Sin registros" description="No hay sesiones de caja con estos filtros." />
+        ) : (
+          <>
+            <TableWrap>
+              <Table>
+                <thead><tr><Th>Caja</Th><Th>Cajero</Th><Th>Apertura</Th><Th>Cierre</Th><Th className="text-right">Esperado</Th><Th className="text-right">Contado</Th><Th className="text-right">Diferencia</Th></tr></thead>
+                <tbody>
+                  {list.data?.rows.map((r) => {
+                    const diff = r.difference === null ? null : Number(r.difference)
+                    return (
+                      <Tr key={r.id} className="cursor-pointer" onClick={() => navigate(`/caja/${r.id}`)}>
+                        <Td className="font-medium"><Link to={`/caja/${r.id}`} onClick={(e) => e.stopPropagation()} className="hover:underline">{r.register_name}</Link></Td>
+                        <Td>{r.opened_by_name}</Td>
+                        <Td className="whitespace-nowrap text-gray-600">{formatDateTime(r.opened_at, store.timezone)}</Td>
+                        <Td className="whitespace-nowrap">{r.status === 'open' ? <Badge tone="success">Abierta</Badge> : formatDateTime(r.closed_at, store.timezone)}</Td>
+                        <Td className="whitespace-nowrap text-right tabular">{r.expected_amount === null ? '—' : formatMoney(r.expected_amount, sym)}</Td>
+                        <Td className="whitespace-nowrap text-right tabular">{r.counted_amount === null ? '—' : formatMoney(r.counted_amount, sym)}</Td>
+                        <Td className={cn('whitespace-nowrap text-right font-medium tabular', diff !== null && diff < 0 && 'text-red-600', diff !== null && diff > 0 && 'text-amber-700')}>
+                          {diff === null ? '—' : diff === 0 ? 'Cuadra' : formatMoney(diff, sym)}
+                        </Td>
+                      </Tr>
+                    )
+                  })}
+                </tbody>
+              </Table>
+            </TableWrap>
+            <div className="flex items-center justify-between border-t border-line px-4 py-3 text-sm text-gray-600">
+              <span>{total} sesiones</span>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="secondary" aria-label="Página anterior" disabled={page === 0} onClick={() => setPage((x) => x - 1)} icon={<ChevronLeft className="size-4" />} />
+                <span className="tabular">{page + 1} / {pages}</span>
+                <Button size="sm" variant="secondary" aria-label="Página siguiente" disabled={page + 1 >= pages} onClick={() => setPage((x) => x + 1)} icon={<ChevronRight className="size-4" />} />
+              </div>
+            </div>
+          </>
+        )}
+      </Card>
+    </section>
+  )
+}
+
+function RegistersAdmin() {
+  const store = useStore()
+  const regs = useQuery({ queryKey: ['cash-registers-all', store.store_id], queryFn: () => fetchAllRegisters(store.store_id) })
+  const [editing, setEditing] = useState<{ id: string | null; name: string; active: boolean } | null>(null)
+  return (
+    <section>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Cajas registradoras</h2>
+        <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => setEditing({ id: null, name: '', active: true })}>Nueva caja</Button>
+      </div>
+      <Card>
+        {regs.isLoading ? <Spinner className="m-6" /> : regs.error ? <Alert tone="error" className="m-4">{toUserMessage(regs.error)}</Alert> : (
+          <ul className="divide-y divide-line">
+            {regs.data?.map((r) => (
+              <li key={r.id} className="flex items-center justify-between px-4 py-3 text-sm">
+                <span className="font-medium">{r.name} {!r.active && <Badge className="ml-1">Inactiva</Badge>}</span>
+                <Button size="sm" variant="ghost" aria-label={`Editar ${r.name}`} icon={<Pencil className="size-4" />} onClick={() => setEditing({ id: r.id, name: r.name, active: r.active })} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+      {editing && <RegisterDialog storeId={store.store_id} initial={editing} onClose={() => setEditing(null)} />}
+    </section>
+  )
+}
+
+function RegisterDialog({ storeId, initial, onClose }: { storeId: string; initial: { id: string | null; name: string; active: boolean }; onClose: () => void }) {
+  const qc = useQueryClient()
+  const [name, setName] = useState(initial.name)
+  const [active, setActive] = useState(initial.active)
+  const [error, setError] = useState<string | null>(null)
+  const m = useMutation({
+    mutationFn: () => saveRegister(storeId, initial.id, name, active),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['cash-registers-all', storeId] })
+      void qc.invalidateQueries({ queryKey: ['cash-registers', storeId] })
+      onClose()
+    },
+  })
+  const submit = () => {
+    if (name.trim().length < 2 || name.trim().length > 60) return setError('Nombre entre 2 y 60 caracteres.')
+    setError(null)
+    m.mutate()
+  }
+  return (
+    <Dialog open onClose={onClose} busy={m.isPending} size="sm" title={initial.id ? 'Editar caja' : 'Nueva caja'}
+      footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit} loading={m.isPending} icon={<Save className="size-4" />}>Guardar</Button></>}>
+      <div className="space-y-4">
+        {(error || m.error) && <Alert tone="error">{error ?? toUserMessage(m.error)}</Alert>}
+        <TextField label="Nombre" required value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus />
+        {initial.id && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-ink" checked={active} onChange={(e) => setActive(e.target.checked)} /> Caja activa
+          </label>
+        )}
+      </div>
+    </Dialog>
+  )
+}
