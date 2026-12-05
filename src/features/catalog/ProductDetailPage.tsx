@@ -1,0 +1,352 @@
+import { useRef, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, Boxes, History, ImagePlus, Package, Pencil, Plus, Power, Save, SlidersHorizontal } from 'lucide-react'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Card, CardBody, CardHeader } from '@/components/ui/Card'
+import { Button } from '@/components/ui/Button'
+import { Badge } from '@/components/ui/Badge'
+import { Alert } from '@/components/ui/Alert'
+import { PageLoader, Spinner } from '@/components/ui/Spinner'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Dialog } from '@/components/ui/Dialog'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { SelectField, TextAreaField, TextField } from '@/components/ui/Field'
+import { Table, TableWrap, Td, Th, Tr } from '@/components/ui/Table'
+import { useToast } from '@/components/ui/toastContext'
+import { useAuth, useStore } from '@/features/auth/useAuth'
+import { toUserMessage } from '@/lib/errors'
+import { formatDateTime, formatMoney, formatQty } from '@/lib/format'
+import { isValidAmount, parseDecimal } from '@/lib/numbers'
+import { AdjustStockDialog } from '@/features/inventory/AdjustStockDialog'
+import { KardexTable } from '@/features/inventory/KardexTable'
+import {
+  fetchKardex, fetchPresentations, fetchPriceHistory, fetchProduct, flattenCategories, productImageUrl,
+  setProductActive, updateProduct, uploadProductImage, type PresentationRow,
+} from './catalog.service'
+import { catalogKeys, useCategories, useSupplierOptions, useUnits } from './hooks'
+import { PresentationDialog } from './PresentationDialog'
+import { breakdown, inPresentation, pricePerBase } from './unitMath'
+
+type ProductData = Awaited<ReturnType<typeof fetchProduct>>
+
+export function ProductDetailPage() {
+  const { id = '' } = useParams()
+  const store = useStore()
+  const { can } = useAuth()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const units = useUnits(store.store_id)
+  const product = useQuery({ queryKey: catalogKeys.product(store.store_id, id), queryFn: () => fetchProduct(store.store_id, id) })
+  const presentations = useQuery({ queryKey: catalogKeys.presentations(id), queryFn: () => fetchPresentations(id) })
+  const prices = useQuery({ queryKey: catalogKeys.prices(id), queryFn: () => fetchPriceHistory(id) })
+  const kardex = useQuery({
+    queryKey: [...catalogKeys.kardex(store.store_id), 'product', id],
+    queryFn: () => fetchKardex(store.store_id, { productId: id, type: '', from: '', to: '', page: 0, pageSize: 10 }, store.timezone),
+    enabled: can('inventory.view'),
+  })
+  const [presDialog, setPresDialog] = useState<{ p: PresentationRow | null } | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [adjusting, setAdjusting] = useState(false)
+  const [confirmToggle, setConfirmToggle] = useState(false)
+  const canManage = can('products.manage')
+
+  const toggle = useMutation({
+    mutationFn: () => setProductActive(id, !product.data?.active),
+    onSuccess: () => {
+      toast.success(product.data?.active ? 'Producto desactivado.' : 'Producto activado.')
+      setConfirmToggle(false)
+      void qc.invalidateQueries({ queryKey: catalogKeys.product(store.store_id, id) })
+      void qc.invalidateQueries({ queryKey: catalogKeys.products(store.store_id) })
+    },
+    onError: (e) => { toast.error(toUserMessage(e)); setConfirmToggle(false) },
+  })
+
+  if (product.isLoading) return <PageLoader />
+  if (product.error || !product.data) {
+    return <EmptyState icon={Package} title="Producto no disponible" description={toUserMessage(product.error)} action={<Link to="/productos"><Button variant="secondary">Volver al catálogo</Button></Link>} />
+  }
+  const p = product.data
+  const sym = store.currency_symbol
+  const baseUnit = units.data?.find((u) => u.id === p.base_unit_id)
+  const unitSymbol = (unitId: string) => units.data?.find((u) => u.id === unitId)?.symbol ?? ''
+  const qty = Number(p.quantity ?? 0)
+  const activePres = (presentations.data ?? []).filter((x) => x.active)
+
+  return (
+    <>
+      <PageHeader
+        title={p.name ?? ''}
+        description={<>{p.sku}{p.barcode ? ` · ${p.barcode}` : ''}{p.category_name ? ` · ${p.parent_category_name ? `${p.parent_category_name} › ` : ''}${p.category_name}` : ''}</>}
+        actions={
+          <>
+            <Link to="/productos"><Button variant="secondary" icon={<ArrowLeft className="size-4" />}>Catálogo</Button></Link>
+            {canManage && <Button variant="secondary" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Editar</Button>}
+            {can('inventory.adjust') && p.track_inventory && <Button icon={<SlidersHorizontal className="size-4" />} onClick={() => setAdjusting(true)}>Ajustar inventario</Button>}
+          </>
+        }
+      />
+      <div className="mb-4 flex flex-wrap gap-2">
+        {p.active ? <Badge tone="success">Activo</Badge> : <Badge tone="danger">Inactivo</Badge>}
+        {!p.track_inventory && <Badge>No controla inventario</Badge>}
+        {p.is_low && <Badge tone="warning">Bajo el mínimo</Badge>}
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Card className="p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Existencia</p>
+              <p className={`mt-2 text-2xl font-bold tabular ${p.is_low ? 'text-amber-700' : ''}`}>{p.track_inventory ? `${formatQty(qty)} ${p.base_unit_symbol}` : '—'}</p>
+              {p.track_inventory && activePres.length > 1 && (
+                <p className="mt-1 text-xs text-gray-500">{breakdown(qty, activePres.filter((x) => !x.is_base).map((x) => ({ factor: Number(x.factor), symbol: unitSymbol(x.unit_id) || x.name })), p.base_unit_symbol ?? '')}</p>
+              )}
+            </Card>
+            <Card className="p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Mínimo</p>
+              <p className="mt-2 text-2xl font-bold tabular">{formatQty(p.min_stock)} {p.base_unit_symbol}</p>
+            </Card>
+            <Card className="p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{p.avg_cost !== null ? 'Costo promedio' : 'Precio base'}</p>
+              <p className="mt-2 text-2xl font-bold tabular">{formatMoney(p.avg_cost ?? p.base_price, sym)}</p>
+              <p className="mt-1 text-xs text-gray-500">
+                por {p.base_unit_symbol}
+                {p.avg_cost !== null && p.track_inventory && ` · valor ${formatMoney(Math.max(qty, 0) * Number(p.avg_cost), sym)}`}
+              </p>
+            </Card>
+          </div>
+
+          <Card>
+            <CardHeader
+              title="Presentaciones y precios"
+              description="Cada presentación descuenta del inventario su equivalente en unidad base."
+              actions={canManage && baseUnit && <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => setPresDialog({ p: null })}>Agregar</Button>}
+            />
+            {presentations.isLoading ? <div className="p-6"><Spinner /></div> : presentations.error ? (
+              <div className="p-4"><Alert tone="error">{toUserMessage(presentations.error)}</Alert></div>
+            ) : (
+              <TableWrap>
+                <Table>
+                  <thead>
+                    <tr><Th>Presentación</Th><Th className="text-right">Equivale a</Th><Th className="text-right">Precio</Th><Th className="hidden text-right md:table-cell">Por {p.base_unit_symbol}</Th>
+                      {p.track_inventory && <Th className="hidden text-right sm:table-cell">Disponible</Th>}<Th className="text-right" /></tr>
+                  </thead>
+                  <tbody>
+                    {presentations.data?.map((x) => (
+                      <Tr key={x.id} className={x.active ? undefined : 'opacity-50'}>
+                        <Td>
+                          <p className="font-medium">{x.name} {x.is_base && <Badge tone="brand">Base</Badge>} {!x.active && <Badge tone="danger">Inactiva</Badge>}</p>
+                          <p className="text-xs text-gray-500">{x.allows_fraction ? 'Admite fracciones' : 'Solo enteros'}{x.barcode ? ` · ${x.barcode}` : ''}</p>
+                        </Td>
+                        <Td className="text-right tabular">{formatQty(x.factor, 6)} {p.base_unit_symbol}</Td>
+                        <Td className="text-right font-semibold tabular">{formatMoney(x.price, sym)}</Td>
+                        <Td className="hidden text-right tabular text-gray-600 md:table-cell">{formatMoney(pricePerBase(Number(x.price), Number(x.factor)), sym)}</Td>
+                        {p.track_inventory && <Td className="hidden text-right tabular text-gray-600 sm:table-cell">{formatQty(inPresentation(qty, Number(x.factor)), 2)}</Td>}
+                        <Td className="text-right">
+                          {canManage && baseUnit && <Button size="sm" variant="ghost" aria-label={`Editar ${x.name}`} icon={<Pencil className="size-3.5" />} onClick={() => setPresDialog({ p: x })} />}
+                        </Td>
+                      </Tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </TableWrap>
+            )}
+          </Card>
+
+          {can('inventory.view') && (
+            <Card>
+              <CardHeader
+                title="Últimos movimientos (kardex)"
+                actions={<Link to={`/inventario?vista=kardex&producto=${id}`}><Button size="sm" variant="ghost">Ver todo</Button></Link>}
+              />
+              {kardex.isLoading ? <div className="p-6"><Spinner /></div> : kardex.error ? (
+                <div className="p-4"><Alert tone="error">{toUserMessage(kardex.error)}</Alert></div>
+              ) : (kardex.data?.rows.length ?? 0) === 0 ? (
+                <EmptyState icon={Boxes} title="Sin movimientos" description="Las ventas, compras y ajustes aparecerán aquí." />
+              ) : (
+                <KardexTable rows={kardex.data?.rows ?? []} costVisible={kardex.data?.cost_visible ?? false} showProduct={false} timeZone={store.timezone} currency={sym} />
+              )}
+            </Card>
+          )}
+        </div>
+
+        <div className="space-y-6">
+          <ProductImage storeId={store.store_id} product={p} canManage={canManage} />
+          {p.description && (
+            <Card><CardHeader title="Descripción" /><CardBody><p className="whitespace-pre-line text-sm text-graphite">{p.description}</p></CardBody></Card>
+          )}
+          <Card>
+            <CardHeader title="Historial de precios" />
+            {prices.isLoading ? <div className="p-6"><Spinner /></div> : (prices.data?.length ?? 0) === 0 ? (
+              <EmptyState icon={History} title="Sin cambios" />
+            ) : (
+              <ul className="divide-y divide-line text-sm">
+                {prices.data?.map((h) => (
+                  <li key={h.id} className="flex items-center justify-between gap-3 px-5 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{h.presentation}</p>
+                      <p className="text-xs text-gray-500">{formatDateTime(h.created_at, store.timezone)}</p>
+                    </div>
+                    <p className="whitespace-nowrap text-right tabular">
+                      {h.previous_price !== null && <span className="text-gray-400 line-through">{formatMoney(h.previous_price, sym)}</span>}{' '}
+                      <span className="font-semibold">{formatMoney(h.price, sym)}</span>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          {canManage && (
+            <Button variant={p.active ? 'secondary' : 'primary'} className="w-full" icon={<Power className="size-4" />} onClick={() => setConfirmToggle(true)}>
+              {p.active ? 'Desactivar producto' : 'Activar producto'}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {presDialog && baseUnit && units.data && (
+        <PresentationDialog
+          key={presDialog.p?.id ?? 'new'}
+          storeId={store.store_id}
+          productId={id}
+          baseUnit={baseUnit}
+          units={units.data}
+          existing={presentations.data ?? []}
+          presentation={presDialog.p}
+          currency={sym}
+          onClose={() => setPresDialog(null)}
+        />
+      )}
+      {editing && <ProductEditDialog product={p} storeId={store.store_id} onClose={() => setEditing(false)} />}
+      {adjusting && (
+        <AdjustStockDialog storeId={store.store_id} product={{ id, name: p.name ?? '', quantity: qty, base_unit_symbol: p.base_unit_symbol ?? '' }} onClose={() => setAdjusting(false)} />
+      )}
+      <ConfirmDialog
+        open={confirmToggle}
+        title={p.active ? 'Desactivar producto' : 'Activar producto'}
+        message={p.active ? 'No aparecerá en el punto de venta. Su historial y existencias se conservan.' : 'El producto volverá a estar disponible para la venta.'}
+        tone={p.active ? 'danger' : 'primary'}
+        confirmLabel={p.active ? 'Desactivar' : 'Activar'}
+        loading={toggle.isPending}
+        onConfirm={() => toggle.mutate()}
+        onCancel={() => setConfirmToggle(false)}
+      />
+    </>
+  )
+}
+
+function ProductImage({ storeId, product, canManage }: { storeId: string; product: ProductData; canManage: boolean }) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const input = useRef<HTMLInputElement>(null)
+  const url = useQuery({
+    queryKey: ['product-image', product.image_path],
+    queryFn: () => productImageUrl(product.image_path as string),
+    enabled: !!product.image_path,
+    staleTime: 50 * 60_000,
+  })
+  const upload = useMutation({
+    mutationFn: (file: File) => uploadProductImage(storeId, product.id as string, file, product.image_path),
+    onSuccess: () => {
+      toast.success('Imagen actualizada.')
+      void qc.invalidateQueries({ queryKey: catalogKeys.product(storeId, product.id as string) })
+    },
+    onError: (e) => toast.error(toUserMessage(e)),
+  })
+  if (!product.image_path && !canManage) return null
+  return (
+    <Card className="overflow-hidden">
+      <div className="grid aspect-[4/3] place-items-center bg-mist">
+        {url.data ? <img src={url.data} alt={product.name ?? 'Producto'} className="size-full object-contain" /> :
+          url.isLoading ? <Spinner /> : <Package className="size-12 text-gray-300" aria-hidden="true" />}
+      </div>
+      {canManage && (
+        <div className="border-t border-line p-3">
+          <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = '' }} />
+          <Button variant="secondary" size="sm" className="w-full" loading={upload.isPending} icon={<ImagePlus className="size-4" />} onClick={() => input.current?.click()}>
+            {product.image_path ? 'Cambiar imagen' : 'Subir imagen'}
+          </Button>
+          <p className="mt-1 text-center text-xs text-gray-500">PNG, JPG o WEBP · máx. 3 MB</p>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function ProductEditDialog({ product, storeId, onClose }: { product: ProductData; storeId: string; onClose: () => void }) {
+  const toast = useToast()
+  const qc = useQueryClient()
+  const { can } = useAuth()
+  const categories = useCategories(storeId)
+  const suppliers = useSupplierOptions(storeId, can('suppliers.view'))
+  const [name, setName] = useState(product.name ?? '')
+  const [sku, setSku] = useState(product.sku ?? '')
+  const [barcode, setBarcode] = useState(product.barcode ?? '')
+  const [description, setDescription] = useState(product.description ?? '')
+  const [categoryId, setCategoryId] = useState(product.category_id ?? '')
+  const [supplierId, setSupplierId] = useState(product.supplier_id ?? '')
+  const [minStock, setMinStock] = useState(String(product.min_stock ?? 0))
+  const [track, setTrack] = useState(product.track_inventory ?? true)
+  const [error, setError] = useState<string | null>(null)
+
+  const save = useMutation({
+    mutationFn: () => updateProduct(product.id as string, {
+      name, sku, barcode, description, category_id: categoryId, supplier_id: supplierId,
+      base_unit_id: product.base_unit_id as string, min_stock: parseDecimal(minStock) ?? 0, track_inventory: track, active: product.active ?? true,
+    }),
+    onSuccess: () => {
+      toast.success('Producto actualizado.')
+      void qc.invalidateQueries({ queryKey: catalogKeys.product(storeId, product.id as string) })
+      void qc.invalidateQueries({ queryKey: catalogKeys.products(storeId) })
+      onClose()
+    },
+  })
+
+  const submit = () => {
+    if (name.trim().length < 2) return setError('El nombre debe tener al menos 2 caracteres.')
+    if (!/^[A-Za-z0-9._-]{1,40}$/.test(sku.trim())) return setError('Código (SKU) no válido.')
+    if (barcode.trim() && !/^[A-Za-z0-9-]{4,64}$/.test(barcode.trim())) return setError('Código de barras no válido.')
+    if (!isValidAmount(parseDecimal(minStock) ?? 0, 4)) return setError('Existencia mínima no válida.')
+    setError(null)
+    save.mutate()
+  }
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      busy={save.isPending}
+      size="lg"
+      title="Editar producto"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+          <Button onClick={submit} loading={save.isPending} icon={<Save className="size-4" />}>Guardar</Button>
+        </>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        {(error || save.error) && <Alert tone="error" className="sm:col-span-2">{error ?? toUserMessage(save.error)}</Alert>}
+        <TextField label="Nombre" required value={name} onChange={(e) => setName(e.target.value)} maxLength={160} containerClassName="sm:col-span-2" />
+        <TextField label="Código (SKU)" required value={sku} onChange={(e) => setSku(e.target.value)} maxLength={40} />
+        <TextField label="Código de barras" value={barcode} onChange={(e) => setBarcode(e.target.value)} maxLength={64} />
+        <SelectField label="Categoría" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+          <option value="">— Sin categoría —</option>
+          {flattenCategories(categories.data ?? []).filter((c) => c.active || c.id === categoryId).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+        </SelectField>
+        <SelectField label="Proveedor habitual" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+          <option value="">— Ninguno —</option>
+          {suppliers.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </SelectField>
+        <TextField label={`Existencia mínima (${product.base_unit_symbol})`} inputMode="decimal" value={minStock} onChange={(e) => setMinStock(e.target.value)} />
+        <TextField label="Unidad base" value={`${product.base_unit_name} (${product.base_unit_symbol})`} disabled hint="No se cambia: el inventario y las presentaciones dependen de ella." />
+        <TextAreaField label="Descripción" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} containerClassName="sm:col-span-2" />
+        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+          <input type="checkbox" className="size-4 accent-ink" checked={track} onChange={(e) => setTrack(e.target.checked)} />
+          Controlar inventario
+        </label>
+      </div>
+    </Dialog>
+  )
+}

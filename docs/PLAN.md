@@ -10,7 +10,7 @@
 | Fase | Entregables | Criterio de terminado |
 |---|---|---|
 | **1. Fundamentos** | Esquema completo (30 tablas), RLS, permisos, auditoría, kardex y libro de clientes con triggers, aprovisionamiento, auth (login, recuperación, rutas protegidas, inactividad), layout, usuarios/roles, perfil, panel | Pruebas SQL (121) + unitarias (23) + build/lint/tipos en verde |
-| **2. Catálogo e inventario** | RPC `save_product` (alta atómica con presentación base y existencia inicial), CRUD de categorías y unidades, presentaciones y precios, kardex, ajustes con motivo, imágenes en Storage | Pruebas de conversión libra/quintal, descuento de existencia, ajustes |
+| **2. Catálogo e inventario** ✅ | RPC `create_product` (alta atómica con presentaciones y existencia inicial, idempotente), `adjust_inventory` (entrada/salida/conteo físico, idempotente), `get_inventory_movements` (kardex; costos solo con `products.view_cost`), vista `v_product_list`; pantallas de productos, ficha, presentaciones y precios con historial, categorías, unidades y equivalencias, inventario y kardex, imágenes en Storage | Pruebas SQL (181) + unitarias (36) + build/lint/tipos en verde; verificado en Supabase con transacción revertida |
 | **3. POS y ventas** | RPC `create_sale` transaccional e idempotente (`client_op_id`), descuentos con permisos, contado/crédito/mixto, ticket imprimible por navegador, consulta y anulación de ventas | Pruebas de venta por libra/quintal, doble clic, reversión al anular |
 | **4. Clientes y créditos** | CRUD clientes, límite y bloqueo, autorización para superar límite, RPC `register_payment` con asignación a facturas (FIFO), estado de cuenta imprimible, vencidos | Pruebas de saldo anterior/compra/abono, abono parcial/total, límite |
 | **5. Compras, proveedores y caja** | RPC `confirm_purchase` (costo promedio), anulación de compras, apertura/cierre de caja, ingresos/egresos, efectivo esperado vs. contado | Pruebas de costo promedio y cierre de caja |
@@ -19,5 +19,6 @@
 
 ## Pendientes que requieren al cliente
 - Marca y modelo de la impresora térmica USB, y sistema operativo del equipo de caja (Fase 7).
-- Correo del primer administrador para aprovisionar el establecimiento.
+- ~~Correo del primer administrador~~ (aprovisionado: tienda «Mi Negocio»).
+- Nombre real del negocio (hoy «Mi Negocio»).
 - Confirmar equivalencias propias del negocio (p. ej. quintal = 100 lb; peso de cada saco por producto).

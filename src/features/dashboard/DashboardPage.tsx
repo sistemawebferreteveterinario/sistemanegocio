@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   AlertTriangle, ArrowDownRight, ArrowUpRight, Boxes, ClipboardList, CreditCard, HandCoins, Package, PackagePlus,
@@ -19,14 +20,14 @@ import { formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { fetchDashboardSummary, fetchLowStock, fetchRecentMovements, fetchRecentPayments, fetchRecentSales } from './dashboard.service'
 import { MOVEMENT_LABELS, PAYMENT_METHOD_LABELS, SALE_TYPE_LABELS } from './labels'
 
-interface QuickAction { label: string; icon: LucideIcon; need: Permission; phase: number }
+interface QuickAction { label: string; icon: LucideIcon; need: Permission; phase: number; to?: string }
 const QUICK_ACTIONS: QuickAction[] = [
   { label: 'Nueva venta', icon: ShoppingCart, need: 'sales.create', phase: 3 },
-  { label: 'Registrar producto', icon: PackagePlus, need: 'products.manage', phase: 2 },
+  { label: 'Registrar producto', icon: PackagePlus, need: 'products.manage', phase: 2, to: '/productos/nuevo' },
   { label: 'Registrar compra', icon: Truck, need: 'purchases.manage', phase: 5 },
   { label: 'Registrar cliente', icon: UserPlus, need: 'customers.manage', phase: 4 },
   { label: 'Registrar abono', icon: HandCoins, need: 'payments.create', phase: 4 },
-  { label: 'Consultar inventario', icon: Boxes, need: 'products.view', phase: 2 },
+  { label: 'Consultar inventario', icon: Boxes, need: 'products.view', phase: 2, to: '/inventario' },
 ]
 
 export function DashboardPage() {
@@ -83,6 +84,18 @@ export function DashboardPage() {
           {QUICK_ACTIONS.filter((a) => can(a.need)).map((a) => {
             const Icon = a.icon
             const ready = a.phase <= CURRENT_PHASE
+            if (ready && a.to) {
+              return (
+                <Link
+                  key={a.label}
+                  to={a.to}
+                  className="flex flex-col items-start gap-3 rounded-xl border border-line bg-white p-4 text-left text-ink shadow-[var(--shadow-card)] transition-colors hover:border-ink"
+                >
+                  <span className="rounded-lg bg-brand p-2 text-ink"><Icon className="size-5" aria-hidden="true" /></span>
+                  <span className="text-sm font-medium">{a.label}</span>
+                </Link>
+              )
+            }
             return (
               <div
                 key={a.label}

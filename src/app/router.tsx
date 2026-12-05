@@ -8,6 +8,12 @@ import { StoreSelectPage } from '@/features/auth/StoreSelectPage'
 import { NoAccessPage } from '@/features/auth/NoAccessPage'
 import { UsersPage } from '@/features/users/UsersPage'
 import { ProfilePage } from '@/features/profile/ProfilePage'
+import { ProductsPage } from '@/features/catalog/ProductsPage'
+import { ProductFormPage } from '@/features/catalog/ProductFormPage'
+import { ProductDetailPage } from '@/features/catalog/ProductDetailPage'
+import { CategoriesPage } from '@/features/catalog/CategoriesPage'
+import { UnitsPage } from '@/features/catalog/UnitsPage'
+import { InventoryPage } from '@/features/inventory/InventoryPage'
 import { HomeRoute } from './HomeRedirect'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -28,6 +34,25 @@ export const router = createBrowserRouter([
             children: [
               { index: true, element: <HomeRoute /> },
               { path: 'perfil', element: <ProfilePage /> },
+              {
+                path: 'productos',
+                element: <RequirePermission need="products.view" />,
+                children: [
+                  { index: true, element: <ProductsPage /> },
+                  { path: 'nuevo', element: <RequirePermission need="products.manage"><ProductFormPage /></RequirePermission> },
+                  { path: 'categorias', element: <CategoriesPage /> },
+                  { path: 'unidades', element: <UnitsPage /> },
+                  { path: ':id', element: <ProductDetailPage /> },
+                ],
+              },
+              {
+                path: 'inventario',
+                element: (
+                  <RequirePermission need={{ anyOf: ['products.view', 'inventory.view'] }}>
+                    <InventoryPage />
+                  </RequirePermission>
+                ),
+              },
               {
                 path: 'usuarios',
                 element: (

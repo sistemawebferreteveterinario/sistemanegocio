@@ -596,6 +596,7 @@ export type Database = {
           allow_negative: boolean
           created_by: string | null
           created_at: string
+          client_op_id: string | null
         }
         Insert: {
           id?: never
@@ -616,6 +617,7 @@ export type Database = {
           allow_negative?: boolean
           created_by?: string | null
           created_at?: string
+          client_op_id?: string | null
         }
         Update: {
           id?: number
@@ -636,6 +638,7 @@ export type Database = {
           allow_negative?: boolean
           created_by?: string | null
           created_at?: string
+          client_op_id?: string | null
         }
         Relationships: [
           {
@@ -875,6 +878,7 @@ export type Database = {
           created_by: string | null
           updated_at: string
           updated_by: string | null
+          client_op_id: string | null
         }
         Insert: {
           id?: string
@@ -894,6 +898,7 @@ export type Database = {
           created_by?: string | null
           updated_at?: string
           updated_by?: string | null
+          client_op_id?: string | null
         }
         Update: {
           id?: string
@@ -913,6 +918,7 @@ export type Database = {
           created_by?: string | null
           updated_at?: string
           updated_by?: string | null
+          client_op_id?: string | null
         }
         Relationships: [
           {
@@ -1745,6 +1751,37 @@ export type Database = {
       }
     }
     Views: {
+      v_product_list: {
+        Row: {
+          id: string | null
+          store_id: string | null
+          sku: string | null
+          barcode: string | null
+          name: string | null
+          description: string | null
+          active: boolean | null
+          track_inventory: boolean | null
+          min_stock: number | null
+          image_path: string | null
+          created_at: string | null
+          updated_at: string | null
+          category_id: string | null
+          category_name: string | null
+          parent_category_id: string | null
+          parent_category_name: string | null
+          supplier_id: string | null
+          base_unit_id: string | null
+          base_unit_name: string | null
+          base_unit_symbol: string | null
+          base_product_unit_id: string | null
+          base_price: number | null
+          quantity: number | null
+          is_low: boolean | null
+          avg_cost: number | null
+          presentations_count: number | null
+        }
+        Relationships: []
+      }
       v_product_stock: {
         Row: {
           product_id: string | null
@@ -1765,7 +1802,10 @@ export type Database = {
       }
     }
     Functions: {
+      adjust_inventory: { Args: { p_store_id: string; p_product_id: string; p_mode: string; p_quantity: number; p_reason: string; p_product_unit_id?: string; p_unit_cost?: number; p_client_op_id?: string }; Returns: number }
+      create_product: { Args: { p_store_id: string; p_product: Json; p_presentations?: Json; p_initial_qty?: number; p_initial_cost?: number; p_client_op_id?: string }; Returns: string }
       dashboard_summary: { Args: { p_store_id: string }; Returns: Json }
+      get_inventory_movements: { Args: { p_store_id: string; p_product_id?: string; p_type?: string; p_from?: string; p_to?: string; p_limit?: number; p_offset?: number }; Returns: Json }
       get_my_context: { Args: Record<PropertyKey, never>; Returns: Json }
       provision_store: { Args: { p_store_name: string; p_admin_user_id: string; p_admin_full_name?: string }; Returns: string }
       save_role: { Args: { p_store_id: string; p_role_id: string; p_code: string; p_name: string; p_description: string; p_permissions: string[] }; Returns: string }

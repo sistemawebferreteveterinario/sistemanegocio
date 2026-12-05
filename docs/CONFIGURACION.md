@@ -20,6 +20,7 @@ Orden (carpeta `supabase/migrations/`):
 4. `20261205053213_rls_policies.sql`
 5. `20261205053348_rpc_identity.sql`
 6. `20261205053357_storage.sql`
+7. `20261205062107_catalog_rpc.sql` (Fase 2)
 
 Opción A — Supabase CLI:
 ```bash

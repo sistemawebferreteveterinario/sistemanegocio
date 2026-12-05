@@ -3,7 +3,7 @@ import { Lock } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/features/auth/useAuth'
 import { BrandMark } from './BrandMark'
-import { NAVIGATION, isAvailable } from './navigation'
+import { CURRENT_PHASE, NAVIGATION, isAvailable } from './navigation'
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { can, store } = useAuth()
@@ -64,7 +64,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           )
         })}
       </nav>
-      <div className="border-t border-white/10 px-5 py-3 text-[11px] text-white/35">TechWorld Studio · v0.1 (Fase 1)</div>
+      <div className="border-t border-white/10 px-5 py-3 text-[11px] text-white/35">TechWorld Studio · v0.{CURRENT_PHASE} (Fase {CURRENT_PHASE})</div>
     </div>
   )
 }
