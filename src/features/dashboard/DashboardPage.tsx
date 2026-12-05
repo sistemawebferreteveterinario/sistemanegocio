@@ -22,7 +22,7 @@ import { MOVEMENT_LABELS, PAYMENT_METHOD_LABELS, SALE_TYPE_LABELS } from './labe
 
 interface QuickAction { label: string; icon: LucideIcon; need: Permission; phase: number; to?: string }
 const QUICK_ACTIONS: QuickAction[] = [
-  { label: 'Nueva venta', icon: ShoppingCart, need: 'sales.create', phase: 3 },
+  { label: 'Nueva venta', icon: ShoppingCart, need: 'sales.create', phase: 3, to: '/pos' },
   { label: 'Registrar producto', icon: PackagePlus, need: 'products.manage', phase: 2, to: '/productos/nuevo' },
   { label: 'Registrar compra', icon: Truck, need: 'purchases.manage', phase: 5 },
   { label: 'Registrar cliente', icon: UserPlus, need: 'customers.manage', phase: 4 },

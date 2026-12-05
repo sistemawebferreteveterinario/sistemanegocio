@@ -14,6 +14,10 @@ import { ProductDetailPage } from '@/features/catalog/ProductDetailPage'
 import { CategoriesPage } from '@/features/catalog/CategoriesPage'
 import { UnitsPage } from '@/features/catalog/UnitsPage'
 import { InventoryPage } from '@/features/inventory/InventoryPage'
+import { PosPage } from '@/features/pos/PosPage'
+import { SalesPage } from '@/features/sales/SalesPage'
+import { SaleDetailPage } from '@/features/sales/SaleDetailPage'
+import { TicketPage } from '@/features/sales/TicketPage'
 import { HomeRoute } from './HomeRedirect'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -30,10 +34,23 @@ export const router = createBrowserRouter([
         element: <RequireStore />,
         children: [
           {
+            path: 'ticket/:id',
+            element: <RequirePermission need={{ anyOf: ['sales.create', 'sales.view_all'] }}><TicketPage /></RequirePermission>,
+          },
+          {
             element: <AppLayout />,
             children: [
               { index: true, element: <HomeRoute /> },
               { path: 'perfil', element: <ProfilePage /> },
+              { path: 'pos', element: <RequirePermission need="sales.create"><PosPage /></RequirePermission> },
+              {
+                path: 'ventas',
+                element: <RequirePermission need={{ anyOf: ['sales.create', 'sales.view_all'] }} />,
+                children: [
+                  { index: true, element: <SalesPage /> },
+                  { path: ':id', element: <SaleDetailPage /> },
+                ],
+              },
               {
                 path: 'productos',
                 element: <RequirePermission need="products.view" />,

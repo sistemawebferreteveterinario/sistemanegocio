@@ -1803,10 +1803,15 @@ export type Database = {
     }
     Functions: {
       adjust_inventory: { Args: { p_store_id: string; p_product_id: string; p_mode: string; p_quantity: number; p_reason: string; p_product_unit_id?: string; p_unit_cost?: number; p_client_op_id?: string }; Returns: number }
+      close_cash_session: { Args: { p_session_id: string; p_counted_amount: number; p_notes?: string }; Returns: Json }
       create_product: { Args: { p_store_id: string; p_product: Json; p_presentations?: Json; p_initial_qty?: number; p_initial_cost?: number; p_client_op_id?: string }; Returns: string }
+      create_sale: { Args: { p_store_id: string; p_client_op_id: string; p_items: Json; p_payments?: Json; p_customer_id?: string; p_global_discount?: number; p_cash_received?: number; p_due_date?: string; p_notes?: string; p_credit_override?: boolean }; Returns: Json }
       dashboard_summary: { Args: { p_store_id: string }; Returns: Json }
       get_inventory_movements: { Args: { p_store_id: string; p_product_id?: string; p_type?: string; p_from?: string; p_to?: string; p_limit?: number; p_offset?: number }; Returns: Json }
+      get_my_cash_session: { Args: { p_store_id: string }; Returns: Json }
       get_my_context: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_sale_costs: { Args: { p_sale_id: string }; Returns: Json }
+      open_cash_session: { Args: { p_store_id: string; p_register_id: string; p_opening_amount: number; p_notes?: string }; Returns: string }
       provision_store: { Args: { p_store_name: string; p_admin_user_id: string; p_admin_full_name?: string }; Returns: string }
       save_role: { Args: { p_store_id: string; p_role_id: string; p_code: string; p_name: string; p_description: string; p_permissions: string[] }; Returns: string }
       svc_add_store_member: { Args: { p_store: string; p_user: string; p_role: string; p_actor: string; p_full_name?: string }; Returns: string }
@@ -1814,6 +1819,7 @@ export type Database = {
       svc_user_has_permission: { Args: { p_user: string; p_store: string; p_perm: string }; Returns: boolean }
       unit_conversion_factor: { Args: { p_from: string; p_to: string }; Returns: number }
       update_store_member: { Args: { p_member_id: string; p_role_id: string; p_active: boolean }; Returns: undefined }
+      void_sale: { Args: { p_store_id: string; p_sale_id: string; p_reason: string }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never
