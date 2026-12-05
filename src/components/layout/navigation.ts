@@ -1,0 +1,59 @@
+import {
+  BarChart3, Boxes, Building2, ClipboardList, CreditCard, LayoutDashboard, Package, ScrollText,
+  Settings, ShoppingCart, Truck, Users, UserCog, Wallet, type LucideIcon,
+} from 'lucide-react'
+import type { PermissionRequirement } from '@/features/auth/permissions'
+
+export interface NavItem {
+  label: string
+  to: string
+  icon: LucideIcon
+  need?: PermissionRequirement
+  /** Fase de desarrollo en la que se habilita. Los módulos aún no construidos se muestran deshabilitados. */
+  availableInPhase?: number
+}
+export interface NavSection { title: string; items: NavItem[] }
+
+/** Fase actualmente desplegada. Ítems con availableInPhase mayor se muestran como "Próximamente". */
+export const CURRENT_PHASE = 1
+
+export const NAVIGATION: NavSection[] = [
+  {
+    title: 'Operación',
+    items: [
+      { label: 'Panel', to: '/', icon: LayoutDashboard, need: 'dashboard.view' },
+      { label: 'Punto de venta', to: '/pos', icon: ShoppingCart, need: 'sales.create', availableInPhase: 3 },
+      { label: 'Ventas', to: '/ventas', icon: ClipboardList, need: { anyOf: ['sales.create', 'sales.view_all'] }, availableInPhase: 3 },
+      { label: 'Caja', to: '/caja', icon: Wallet, need: { anyOf: ['cash.operate', 'cash.manage'] }, availableInPhase: 5 },
+    ],
+  },
+  {
+    title: 'Catálogo',
+    items: [
+      { label: 'Productos', to: '/productos', icon: Package, need: 'products.view', availableInPhase: 2 },
+      { label: 'Inventario', to: '/inventario', icon: Boxes, need: { anyOf: ['products.view', 'inventory.view'] }, availableInPhase: 2 },
+      { label: 'Compras', to: '/compras', icon: Truck, need: 'purchases.view', availableInPhase: 5 },
+      { label: 'Proveedores', to: '/proveedores', icon: Building2, need: 'suppliers.view', availableInPhase: 5 },
+    ],
+  },
+  {
+    title: 'Clientes',
+    items: [
+      { label: 'Clientes', to: '/clientes', icon: Users, need: 'customers.view', availableInPhase: 4 },
+      { label: 'Créditos y abonos', to: '/creditos', icon: CreditCard, need: 'customers.view', availableInPhase: 4 },
+    ],
+  },
+  {
+    title: 'Administración',
+    items: [
+      { label: 'Reportes', to: '/reportes', icon: BarChart3, need: 'reports.view', availableInPhase: 6 },
+      { label: 'Auditoría', to: '/auditoria', icon: ScrollText, need: 'audit.view', availableInPhase: 6 },
+      { label: 'Usuarios y roles', to: '/usuarios', icon: UserCog, need: 'users.manage' },
+      { label: 'Configuración', to: '/configuracion', icon: Settings, need: 'settings.manage', availableInPhase: 6 },
+    ],
+  },
+]
+
+export function isAvailable(item: NavItem): boolean {
+  return (item.availableInPhase ?? 1) <= CURRENT_PHASE
+}

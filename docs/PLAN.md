@@ -1,0 +1,23 @@
+# Plan de implementación
+
+## Diagnóstico inicial (Fase 1)
+- Repositorio `sistemanegocio`: vacío (solo README). No había código que conservar.
+- Proyecto Supabase `sistemanegocio` (PostgreSQL 17): sin tablas ni migraciones en `public`.
+- Decisión: construir desde cero con Vite + React + TS estricto + Tailwind, y diseñar el **esquema completo** en la Fase 1 para que los módulos posteriores se apoyen en reglas de integridad ya probadas.
+
+## Fases
+
+| Fase | Entregables | Criterio de terminado |
+|---|---|---|
+| **1. Fundamentos** | Esquema completo (30 tablas), RLS, permisos, auditoría, kardex y libro de clientes con triggers, aprovisionamiento, auth (login, recuperación, rutas protegidas, inactividad), layout, usuarios/roles, perfil, panel | Pruebas SQL (121) + unitarias (23) + build/lint/tipos en verde |
+| **2. Catálogo e inventario** | RPC `save_product` (alta atómica con presentación base y existencia inicial), CRUD de categorías y unidades, presentaciones y precios, kardex, ajustes con motivo, imágenes en Storage | Pruebas de conversión libra/quintal, descuento de existencia, ajustes |
+| **3. POS y ventas** | RPC `create_sale` transaccional e idempotente (`client_op_id`), descuentos con permisos, contado/crédito/mixto, ticket imprimible por navegador, consulta y anulación de ventas | Pruebas de venta por libra/quintal, doble clic, reversión al anular |
+| **4. Clientes y créditos** | CRUD clientes, límite y bloqueo, autorización para superar límite, RPC `register_payment` con asignación a facturas (FIFO), estado de cuenta imprimible, vencidos | Pruebas de saldo anterior/compra/abono, abono parcial/total, límite |
+| **5. Compras, proveedores y caja** | RPC `confirm_purchase` (costo promedio), anulación de compras, apertura/cierre de caja, ingresos/egresos, efectivo esperado vs. contado | Pruebas de costo promedio y cierre de caja |
+| **6. Reportes, auditoría y configuración** | Reportes con filtros (ventas vs. dinero recibido, crédito, abonos, costo, ganancia), exportación Excel/PDF, visor de auditoría, configuración del negocio y logo | Cifras cuadradas contra datos de prueba |
+| **7. Impresión y despliegue** | ESC/POS (WebUSB/servicio local según modelo), pruebas E2E Playwright, ajustes responsive, guía de despliegue | Prueba con la impresora física del cliente |
+
+## Pendientes que requieren al cliente
+- Marca y modelo de la impresora térmica USB, y sistema operativo del equipo de caja (Fase 7).
+- Correo del primer administrador para aprovisionar el establecimiento.
+- Confirmar equivalencias propias del negocio (p. ej. quintal = 100 lb; peso de cada saco por producto).

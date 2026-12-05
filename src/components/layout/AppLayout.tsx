@@ -1,0 +1,40 @@
+import { useCallback, useState } from 'react'
+import { Outlet } from 'react-router-dom'
+import { useAuth } from '@/features/auth/useAuth'
+import { useIdleLogout } from '@/features/auth/useIdleLogout'
+import { Sidebar } from './Sidebar'
+import { Topbar } from './Topbar'
+
+export function AppLayout() {
+  const { store, signOut } = useAuth()
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const onIdle = useCallback(() => {
+    void signOut('Su sesión se cerró por inactividad.')
+  }, [signOut])
+  useIdleLogout(store?.session_idle_minutes ?? null, onIdle)
+
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
+      <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-brand focus:p-2">Saltar al contenido</a>
+      <aside className="hidden bg-ink lg:block">
+        <div className="sticky top-0 h-dvh">
+          <Sidebar />
+        </div>
+      </aside>
+      {mobileOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menú">
+          <button type="button" className="absolute inset-0 bg-ink/50" aria-label="Cerrar menú" onClick={() => setMobileOpen(false)} />
+          <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] shadow-2xl">
+            <Sidebar onNavigate={() => setMobileOpen(false)} />
+          </div>
+        </div>
+      )}
+      <div className="flex min-w-0 flex-col">
+        <Topbar onOpenMenu={() => setMobileOpen(true)} />
+        <main id="contenido" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}

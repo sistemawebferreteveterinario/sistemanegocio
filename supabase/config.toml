@@ -1,0 +1,5 @@
+# Configuración mínima para Supabase CLI (supabase link / db push / functions deploy).
+project_id = "sistemanegocio"
+
+[functions.admin-users]
+verify_jwt = true

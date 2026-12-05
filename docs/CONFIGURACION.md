@@ -1,0 +1,71 @@
+# Configuración y puesta en marcha
+
+## 1. Variables de entorno (frontend)
+
+Crear `.env.local` (o configurarlas en el hosting):
+
+| Variable | Dónde obtenerla | ¿Secreta? |
+|---|---|---|
+| `VITE_SUPABASE_URL` | Supabase → Project Settings → API → Project URL | No |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API Keys → *publishable* (`sb_publishable_…`) o *anon* | No (pública por diseño; la protege RLS) |
+
+> ❌ Nunca colocar la clave `service_role` / `sb_secret_…` en el frontend ni en GitHub. La app se niega a arrancar si la detecta.
+
+## 2. Aplicar las migraciones
+
+Orden (carpeta `supabase/migrations/`):
+1. `20261205000100_core_identity.sql`
+2. `20261205000200_catalog_inventory.sql`
+3. `20261205000300_commerce.sql`
+4. `20261205000400_rls_policies.sql`
+5. `20261205000500_rpc_identity.sql`
+6. `20261205000600_storage.sql`
+
+Opción A — Supabase CLI:
+```bash
+npx supabase login
+npx supabase link --project-ref <project-ref>
+npx supabase db push
+```
+Opción B — SQL Editor del Dashboard: pegar y ejecutar cada archivo en orden.
+
+Antes de aplicarlas, se pueden probar localmente: `npm run test:db`.
+
+## 3. Desplegar la Edge Function de usuarios
+
+```bash
+npx supabase functions deploy admin-users
+```
+`SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` las inyecta Supabase automáticamente. Opcional: restringir CORS a su dominio:
+```bash
+npx supabase secrets set ALLOWED_ORIGINS=https://pos.sudominio.com
+```
+
+## 4. Configurar Supabase Auth (Dashboard → Authentication)
+- **Sign In / Providers → Email:** desactivar *Allow new users to sign up* (los usuarios los crea el administrador). Aunque alguien se registrara, no vería datos: no tiene membresía.
+- **URL Configuration:** *Site URL* = URL pública de la app; agregar `https://<su-dominio>/restablecer-contrasena` (y `http://localhost:5173/restablecer-contrasena` para desarrollo) en *Redirect URLs*.
+- **Email Templates → Reset Password** (recomendado, funciona aunque el correo se abra en otro dispositivo):
+  ```html
+  <a href="{{ .SiteURL }}/restablecer-contrasena?token_hash={{ .TokenHash }}&type=recovery">Restablecer contraseña</a>
+  ```
+- **Password strength:** mínimo 10 caracteres, con minúsculas, mayúsculas y dígitos (coincide con la política del frontend).
+- **SMTP:** configurar un proveedor propio para producción (el SMTP de prueba de Supabase tiene límites bajos).
+
+## 5. Crear el primer establecimiento y administrador
+1. Dashboard → Authentication → Users → *Add user* (correo + contraseña, marcar *Auto confirm*).
+2. SQL Editor (se ejecuta con privilegios de servicio; la función no es accesible desde la API pública):
+   ```sql
+   select public.provision_store(
+     'Nombre comercial del negocio',
+     (select id from auth.users where email = 'admin@sudominio.com'),
+     'Nombre del administrador'
+   );
+   ```
+   Crea: tienda, configuración, roles Administrador/Vendedor, unidades (unidad, libra, media libra, quintal = 100 lb, saco, kg, g, L, ml, galón), categorías iniciales y "Caja principal".
+3. Ingresar a la app con ese usuario. Los demás usuarios se crean desde **Usuarios y roles**.
+
+## 6. Regenerar tipos tras aplicar migraciones
+```bash
+npx supabase gen types typescript --project-id <project-ref> > src/types/database.ts
+```
+(Equivalente local sin conexión: `npm run gen:types:local`.)
