@@ -14,12 +14,12 @@ Crear `.env.local` (o configurarlas en el hosting):
 ## 2. Aplicar las migraciones
 
 Orden (carpeta `supabase/migrations/`):
-1. `20261205000100_core_identity.sql`
-2. `20261205000200_catalog_inventory.sql`
-3. `20261205000300_commerce.sql`
-4. `20261205000400_rls_policies.sql`
-5. `20261205000500_rpc_identity.sql`
-6. `20261205000600_storage.sql`
+1. `20261205052928_core_identity.sql`
+2. `20261205053029_catalog_inventory.sql`
+3. `20261205053135_commerce.sql`
+4. `20261205053213_rls_policies.sql`
+5. `20261205053348_rpc_identity.sql`
+6. `20261205053357_storage.sql`
 
 Opción A — Supabase CLI:
 ```bash
