@@ -22,7 +22,7 @@ export async function signOut(): Promise<void> {
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
-  const redirectTo = `${window.location.origin}/restablecer-contrasena`
+  const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}restablecer-contrasena`
   const { error } = await getSupabase().auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo })
   if (error) throw error
 }

@@ -43,4 +43,7 @@ export const router = createBrowserRouter([
       },
     ],
   },
-])
+],
+  // En GitHub Pages la app vive en un subdirectorio (/<repo>/); BASE_URL lo refleja.
+  { basename: import.meta.env.BASE_URL.replace(/\/$/, '') || '/' },
+)

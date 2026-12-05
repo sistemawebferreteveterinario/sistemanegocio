@@ -69,3 +69,11 @@ npx supabase secrets set ALLOWED_ORIGINS=https://pos.sudominio.com
 npx supabase gen types typescript --project-id <project-ref> > src/types/database.ts
 ```
 (Equivalente local sin conexión: `npm run gen:types:local`.)
+
+## Despliegue en GitHub Pages
+
+- El workflow `.github/workflows/deploy-pages.yml` compila y publica en cada push a `main`.
+- En GitHub → **Settings → Pages → Build and deployment → Source** debe estar seleccionado **GitHub Actions**.
+- URL resultante: `https://<usuario>.github.io/<repo>/`. La ruta base se toma del nombre del repositorio (`BASE_PATH`).
+- `404.html` es una copia de `index.html` para que las rutas internas (`/ingresar`, `/usuarios`…) funcionen al recargar.
+- En Supabase → **Authentication → URL Configuration**: *Site URL* = la URL de Pages y agregar `https://<usuario>.github.io/<repo>/**` en *Redirect URLs*.
