@@ -243,6 +243,7 @@ export interface PaymentInput {
   reference: string
   notes: string
   allocations: Array<{ receivable_id: string; amount: number }> | null
+  bankAccountId: string | null
 }
 
 const payResultSchema = z.object({ payment_id: z.string(), payment_number: z.coerce.number(), balance_after: z.coerce.number(), existing: z.boolean() })
@@ -259,6 +260,8 @@ export async function registerPayment(storeId: string, p: PaymentInput): Promise
     p_notes: p.notes,
     // La RPC acepta NULL (aplicación automática a las facturas más antiguas).
     p_allocations: p.allocations as unknown as Json,
+    // Tarjeta/transferencia: cuenta donde entra el dinero (NULL en efectivo).
+    p_bank_account_id: (p.method === 'cash' ? null : p.bankAccountId) as string,
   })
   if (error) throw error
   const parsed = payResultSchema.safeParse(data)

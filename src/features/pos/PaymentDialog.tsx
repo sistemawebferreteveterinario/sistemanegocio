@@ -11,6 +11,7 @@ import { parseDecimal } from '@/lib/numbers'
 import { cn } from '@/lib/cn'
 import { buildPayments, cashSuggestions, paymentSummary, round2, type PayMode, type PaymentInput } from './cart'
 import { CustomerPicker } from './CustomerPicker'
+import { BankAccountSelect } from '@/features/banks/BankAccountSelect'
 import type { PosCustomer } from './pos.service'
 
 export interface CheckoutData {
@@ -68,11 +69,17 @@ export function PaymentDialog({ storeId, total, currency, customer, onCustomerCh
   const [showNotes, setShowNotes] = useState(false)
   const [override, setOverride] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
+  const [cardAccount, setCardAccount] = useState('')
+  const [transferAccount, setTransferAccount] = useState('')
 
-  const { payments, cashReceived } = buildPayments(mode, total, {
+  const built = buildPayments(mode, total, {
     received: optAmt(received), cardRef, transferRef,
     mixedCash: amt(mixedCash), mixedCard: amt(mixedCard), mixedTransfer: amt(mixedTransfer), downPayment: amt(downPayment),
   })
+  const cashReceived = built.cashReceived
+  // Tarjeta y transferencia van a la cuenta bancaria elegida, no a la caja.
+  const payments = built.payments.map((p) => (p.method === 'card' ? { ...p, bank_account_id: cardAccount || null }
+    : p.method === 'transfer' ? { ...p, bank_account_id: transferAccount || null } : p))
   const s = paymentSummary(total, payments, cashReceived)
   const available = customer ? round2(customer.credit_limit - customer.balance) : 0
   const exceeds = s.credit > 0 && customer !== null && s.credit > available
@@ -88,6 +95,8 @@ export function PaymentDialog({ storeId, total, currency, customer, onCustomerCh
       if (customer.credit_blocked) return setLocalError('El crédito de este cliente está bloqueado.')
       if (exceeds && !(canOverride && override)) return setLocalError(`Supera el crédito disponible del cliente (${formatMoney(Math.max(available, 0), currency)}).`)
     }
+    const noAccount = payments.find((p) => p.method !== 'cash' && p.amount > 0 && !p.bank_account_id)
+    if (noAccount) return setLocalError(`Elija la cuenta bancaria donde entra la ${noAccount.method === 'card' ? 'tarjeta' : 'transferencia'}.`)
     if (mode === 'credit' && s.credit === 0) return setLocalError('El abono cubre todo el total: cobre la venta de contado.')
     setLocalError(null)
     onConfirm({ payments, cashReceived: s.cash > 0 ? cashReceived : null, dueDate: s.credit > 0 && dueDate ? dueDate : null, notes, creditOverride: exceeds && override })
@@ -144,10 +153,16 @@ export function PaymentDialog({ storeId, total, currency, customer, onCustomerCh
         )}
 
         {mode === 'card' && (
-          <TextField label="Referencia o n.º de autorización (opcional)" value={cardRef} onChange={(e) => setCardRef(e.target.value)} maxLength={100} autoFocus />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField label="Referencia o n.º de autorización (opcional)" value={cardRef} onChange={(e) => setCardRef(e.target.value)} maxLength={100} autoFocus />
+            <BankAccountSelect storeId={storeId} method="card" value={cardAccount} onChange={setCardAccount} />
+          </div>
         )}
         {mode === 'transfer' && (
-          <TextField label="Referencia de la transferencia (opcional)" value={transferRef} onChange={(e) => setTransferRef(e.target.value)} maxLength={100} autoFocus />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField label="Referencia de la transferencia (opcional)" value={transferRef} onChange={(e) => setTransferRef(e.target.value)} maxLength={100} autoFocus />
+            <BankAccountSelect storeId={storeId} method="transfer" value={transferAccount} onChange={setTransferAccount} />
+          </div>
         )}
 
         {mode === 'mixed' && (
@@ -160,6 +175,8 @@ export function PaymentDialog({ storeId, total, currency, customer, onCustomerCh
               <TextField label="Referencia de tarjeta" value={cardRef} onChange={(e) => setCardRef(e.target.value)} maxLength={100} disabled={amt(mixedCard) === 0} />
               <TextField label="Transferencia" inputMode="decimal" value={mixedTransfer} onChange={(e) => setMixedTransfer(e.target.value)} placeholder="0.00" />
               <TextField label="Referencia de transferencia" value={transferRef} onChange={(e) => setTransferRef(e.target.value)} maxLength={100} disabled={amt(mixedTransfer) === 0} />
+              {amt(mixedCard) > 0 && <BankAccountSelect storeId={storeId} method="card" value={cardAccount} onChange={setCardAccount} label="Cuenta de la tarjeta" />}
+              {amt(mixedTransfer) > 0 && <BankAccountSelect storeId={storeId} method="transfer" value={transferAccount} onChange={setTransferAccount} label="Cuenta de la transferencia" />}
             </div>
             <Summary currency={currency} paid={s.paid} pending={s.credit} change={s.change} pendingLabel={canCredit ? 'Falta (queda al crédito)' : 'Falta por cobrar'} />
           </div>

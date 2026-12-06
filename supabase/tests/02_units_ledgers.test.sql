@@ -8,6 +8,7 @@ select set_config('tests.file', '02_units_ledgers', false);
 
 insert into auth.users (id, email) values ('d0000000-0000-0000-0000-00000000000a', 'admin.u@test.local');
 select public.provision_store('Tienda U', 'd0000000-0000-0000-0000-00000000000a') as st \gset
+insert into public.bank_accounts (store_id, name, bank_name) values (:'st', 'Cuenta de prueba', 'Banco de prueba');  -- cobros con tarjeta/transferencia
 select id as lb  from public.units where store_id = :'st' and code = 'lb' \gset
 select id as qq  from public.units where store_id = :'st' and code = 'qq' \gset
 select id as hlb from public.units where store_id = :'st' and code = 'media_lb' \gset

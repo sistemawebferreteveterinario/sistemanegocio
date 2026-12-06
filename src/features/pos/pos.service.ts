@@ -216,7 +216,7 @@ export type SaleResult = z.infer<typeof saleResultSchema>
 
 export async function createSale(storeId: string, s: CreateSaleInput): Promise<SaleResult> {
   const items = s.lines.map((l) => ({ product_unit_id: l.presentationId, quantity: l.quantity, discount_amount: l.discount }))
-  const payments = s.payments.filter((p) => p.amount > 0).map((p) => ({ method: p.method, amount: p.amount, reference: p.reference ?? null }))
+  const payments = s.payments.filter((p) => p.amount > 0).map((p) => ({ method: p.method, amount: p.amount, reference: p.reference ?? null, bank_account_id: p.bank_account_id ?? null }))
   const { data, error } = await getSupabase().rpc('create_sale', {
     p_store_id: storeId,
     p_client_op_id: s.clientOpId,

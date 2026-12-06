@@ -48,6 +48,112 @@ export type Database = {
           },
         ]
       }
+      bank_accounts: {
+        Row: {
+          id: string
+          store_id: string
+          name: string
+          bank_name: string
+          account_number: string | null
+          opening_balance: number
+          accepts_card: boolean
+          accepts_transfer: boolean
+          active: boolean
+          created_at: string
+          created_by: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          id?: string
+          store_id: string
+          name: string
+          bank_name: string
+          account_number?: string | null
+          opening_balance?: number
+          accepts_card?: boolean
+          accepts_transfer?: boolean
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: string
+          store_id?: string
+          name?: string
+          bank_name?: string
+          account_number?: string | null
+          opening_balance?: number
+          accepts_card?: boolean
+          accepts_transfer?: boolean
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bank_accounts_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bank_movements: {
+        Row: {
+          id: number
+          store_id: string
+          account_id: string
+          movement_type: string
+          amount: number
+          description: string | null
+          reference_type: string | null
+          reference_id: string | null
+          client_op_id: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: never
+          store_id: string
+          account_id: string
+          movement_type: string
+          amount: number
+          description?: string | null
+          reference_type?: string | null
+          reference_id?: string | null
+          client_op_id?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: number
+          store_id?: string
+          account_id?: string
+          movement_type?: string
+          amount?: number
+          description?: string | null
+          reference_type?: string | null
+          reference_id?: string | null
+          client_op_id?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bank_movements_store_id_account_id_fkey"
+            columns: ["store_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["store_id", "id"]
+          },
+        ]
+      }
       business_settings: {
         Row: {
           store_id: string
@@ -64,6 +170,8 @@ export type Database = {
           require_open_cash_for_sales: boolean
           updated_at: string
           updated_by: string | null
+          default_card_account_id: string | null
+          default_transfer_account_id: string | null
         }
         Insert: {
           store_id: string
@@ -80,6 +188,8 @@ export type Database = {
           require_open_cash_for_sales?: boolean
           updated_at?: string
           updated_by?: string | null
+          default_card_account_id?: string | null
+          default_transfer_account_id?: string | null
         }
         Update: {
           store_id?: string
@@ -96,14 +206,30 @@ export type Database = {
           require_open_cash_for_sales?: boolean
           updated_at?: string
           updated_by?: string | null
+          default_card_account_id?: string | null
+          default_transfer_account_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "business_settings_card_acc_fk"
+            columns: ["store_id", "default_card_account_id"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["store_id", "id"]
+          },
           {
             foreignKeyName: "business_settings_store_id_fkey"
             columns: ["store_id"]
             isOneToOne: true
             referencedRelation: "stores"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_settings_transfer_acc_fk"
+            columns: ["store_id", "default_transfer_account_id"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["store_id", "id"]
           },
         ]
       }
@@ -430,6 +556,7 @@ export type Database = {
           voided_by: string | null
           voided_at: string | null
           void_reason: string | null
+          bank_account_id: string | null
         }
         Insert: {
           id?: string
@@ -450,6 +577,7 @@ export type Database = {
           voided_by?: string | null
           voided_at?: string | null
           void_reason?: string | null
+          bank_account_id?: string | null
         }
         Update: {
           id?: string
@@ -470,8 +598,16 @@ export type Database = {
           voided_by?: string | null
           voided_at?: string | null
           void_reason?: string | null
+          bank_account_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "customer_payments_bank_fk"
+            columns: ["store_id", "bank_account_id"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["store_id", "id"]
+          },
           {
             foreignKeyName: "customer_payments_store_id_cash_session_id_fkey"
             columns: ["store_id", "cash_session_id"]
@@ -1357,6 +1493,7 @@ export type Database = {
           method: string
           amount: number
           reference: string | null
+          bank_account_id: string | null
         }
         Insert: {
           id?: string
@@ -1365,6 +1502,7 @@ export type Database = {
           method: string
           amount: number
           reference?: string | null
+          bank_account_id?: string | null
         }
         Update: {
           id?: string
@@ -1373,8 +1511,16 @@ export type Database = {
           method?: string
           amount?: number
           reference?: string | null
+          bank_account_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "sale_payments_bank_fk"
+            columns: ["store_id", "bank_account_id"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["store_id", "id"]
+          },
           {
             foreignKeyName: "sale_payments_store_id_sale_id_fkey"
             columns: ["store_id", "sale_id"]
@@ -1842,11 +1988,13 @@ export type Database = {
     }
     Functions: {
       adjust_inventory: { Args: { p_store_id: string; p_product_id: string; p_mode: string; p_quantity: number; p_reason: string; p_product_unit_id?: string; p_unit_cost?: number; p_client_op_id?: string }; Returns: number }
+      bank_accounts_summary: { Args: { p_store_id: string }; Returns: Json }
       close_cash_session: { Args: { p_session_id: string; p_counted_amount: number; p_notes?: string }; Returns: Json }
       create_product: { Args: { p_store_id: string; p_product: Json; p_presentations?: Json; p_initial_qty?: number; p_initial_cost?: number; p_client_op_id?: string }; Returns: string }
       create_purchase: { Args: { p_store_id: string; p_client_op_id: string; p_items: Json; p_supplier_id?: string; p_document_number?: string; p_purchase_date?: string; p_notes?: string; p_paid_from_cash?: boolean }; Returns: Json }
       create_sale: { Args: { p_store_id: string; p_client_op_id: string; p_items: Json; p_payments?: Json; p_customer_id?: string; p_global_discount?: number; p_cash_received?: number; p_due_date?: string; p_notes?: string; p_credit_override?: boolean }; Returns: Json }
       dashboard_summary: { Args: { p_store_id: string }; Returns: Json }
+      deposit_cash_to_bank: { Args: { p_store_id: string; p_account_id: string; p_amount: number; p_description: string; p_client_op_id: string }; Returns: number }
       get_audit_log: { Args: { p_store_id: string; p_from: string; p_to: string; p_user_id?: string; p_entity?: string; p_search?: string; p_limit?: number; p_offset?: number }; Returns: Json }
       get_cash_session: { Args: { p_session_id: string }; Returns: Json }
       get_inventory_movements: { Args: { p_store_id: string; p_product_id?: string; p_type?: string; p_from?: string; p_to?: string; p_limit?: number; p_offset?: number }; Returns: Json }
@@ -1855,8 +2003,9 @@ export type Database = {
       get_sale_costs: { Args: { p_sale_id: string }; Returns: Json }
       open_cash_session: { Args: { p_store_id: string; p_register_id: string; p_opening_amount: number; p_notes?: string }; Returns: string }
       provision_store: { Args: { p_store_name: string; p_admin_user_id: string; p_admin_full_name?: string }; Returns: string }
+      register_bank_movement: { Args: { p_store_id: string; p_account_id: string; p_type: string; p_amount: number; p_description: string; p_client_op_id: string }; Returns: number }
       register_cash_movement: { Args: { p_store_id: string; p_type: string; p_amount: number; p_description: string; p_client_op_id?: string }; Returns: number }
-      register_customer_payment: { Args: { p_store_id: string; p_client_op_id: string; p_customer_id: string; p_amount: number; p_method: string; p_reference?: string; p_notes?: string; p_allocations?: Json }; Returns: Json }
+      register_customer_payment: { Args: { p_store_id: string; p_client_op_id: string; p_customer_id: string; p_amount: number; p_method: string; p_reference?: string; p_notes?: string; p_allocations?: Json; p_bank_account_id?: string }; Returns: Json }
       report_cash: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
       report_inventory: { Args: { p_store_id: string }; Returns: Json }
       report_products: { Args: { p_store_id: string; p_from: string; p_to: string; p_limit?: number }; Returns: Json }

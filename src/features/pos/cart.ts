@@ -27,7 +27,7 @@ export interface CartLine {
 }
 
 export type PaymentMethod = 'cash' | 'card' | 'transfer'
-export interface PaymentInput { method: PaymentMethod; amount: number; reference?: string }
+export interface PaymentInput { method: PaymentMethod; amount: number; reference?: string; bank_account_id?: string | null }
 
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
 export const round4 = (n: number) => Math.round((n + Number.EPSILON) * 1e4) / 1e4

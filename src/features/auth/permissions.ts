@@ -25,6 +25,8 @@ export const PERMISSIONS = [
   'purchases.manage',
   'cash.operate',
   'cash.manage',
+  'banks.view',
+  'banks.manage',
   'reports.view',
   'audit.view',
   'users.manage',

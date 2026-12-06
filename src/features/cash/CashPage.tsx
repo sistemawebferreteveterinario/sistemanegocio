@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { ArrowDownCircle, ArrowUpCircle, ChevronLeft, ChevronRight, LockKeyhole, Pencil, Plus, Save, Unlock, Wallet } from 'lucide-react'
+import { ArrowDownCircle, ArrowUpCircle, ChevronLeft, ChevronRight, Landmark, LockKeyhole, Pencil, Plus, Save, Unlock, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -22,6 +22,8 @@ import { toUserMessage } from '@/lib/errors'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { isValidAmount, newOpId, parseDecimal } from '@/lib/numbers'
 import { cn } from '@/lib/cn'
+import { depositCashToBank } from '@/features/banks/banks.service'
+import { BankAccountSelect } from '@/features/banks/BankAccountSelect'
 import { fetchAllRegisters, fetchSessions, registerCashMovement, saveRegister, type SessionFilters } from './cash.service'
 
 export function CashPage() {
@@ -29,7 +31,7 @@ export function CashPage() {
   const { can } = useAuth()
   const sym = store.currency_symbol
   const mine = useQuery({ queryKey: cashKey(store.store_id), queryFn: () => fetchMyCashSession(store.store_id) })
-  const [dialog, setDialog] = useState<'open' | 'close' | 'income' | 'expense' | null>(null)
+  const [dialog, setDialog] = useState<'open' | 'close' | 'income' | 'expense' | 'deposit' | null>(null)
   const canOperate = can({ anyOf: ['cash.operate', 'cash.manage'] })
   const s = mine.data
 
@@ -52,6 +54,9 @@ export function CashPage() {
               <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" icon={<ArrowDownCircle className="size-4 text-emerald-600" />} onClick={() => setDialog('income')}>Ingreso</Button>
                 <Button variant="secondary" icon={<ArrowUpCircle className="size-4 text-red-600" />} onClick={() => setDialog('expense')}>Egreso</Button>
+                {can({ anyOf: ['banks.manage', 'cash.manage'] }) && (
+                  <Button variant="secondary" icon={<Landmark className="size-4" />} onClick={() => setDialog('deposit')}>Depositar al banco</Button>
+                )}
                 <Link to={`/caja/${s.session_id}`}><Button variant="secondary">Movimientos</Button></Link>
                 <Button variant="dark" icon={<LockKeyhole className="size-4" />} onClick={() => setDialog('close')}>Cerrar caja</Button>
               </div>
@@ -74,6 +79,7 @@ export function CashPage() {
 
       {dialog === 'open' && <OpenCashDialog storeId={store.store_id} onClose={() => setDialog(null)} />}
       {dialog === 'close' && s && <CloseCashDialog storeId={store.store_id} session={s} currency={sym} timeZone={store.timezone} onClose={() => setDialog(null)} />}
+      {dialog === 'deposit' && s && <DepositDialog storeId={store.store_id} available={s.expected_amount} currency={sym} onClose={() => setDialog(null)} />}
       {(dialog === 'income' || dialog === 'expense') && s && (
         <CashMovementDialog storeId={store.store_id} type={dialog} available={s.expected_amount} currency={sym} onClose={() => setDialog(null)} />
       )}
@@ -114,6 +120,48 @@ function CashMovementDialog({ storeId, type, available, currency, onClose }: { s
         {(error || m.error) && <Alert tone="error">{error ?? toUserMessage(m.error)}</Alert>}
         <TextField label="Monto" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" autoFocus />
         <TextAreaField label="Motivo" required value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} placeholder={type === 'expense' ? 'Ej.: pago de flete, compra de bolsas' : 'Ej.: sencillo adicional'} />
+      </div>
+    </Dialog>
+  )
+}
+
+/** Efectivo que sale de la gaveta hacia una cuenta: baja la caja y sube el banco en una sola operación. */
+function DepositDialog({ storeId, available, currency, onClose }: { storeId: string; available: number; currency: string; onClose: () => void }) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [account, setAccount] = useState('')
+  const [amount, setAmount] = useState('')
+  const [description, setDescription] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [opId] = useState(newOpId)
+  const a = parseDecimal(amount)
+  const m = useSafeMutation({
+    mutationFn: () => depositCashToBank(storeId, account, a as number, description.trim(), opId),
+    onSuccess: () => {
+      toast.success('Depósito registrado: salió de la caja y entró al banco.')
+      void qc.invalidateQueries({ queryKey: cashKey(storeId) })
+      void qc.invalidateQueries({ queryKey: ['cash-movements'] })
+      void qc.invalidateQueries({ queryKey: ['cash-session'] })
+      void qc.invalidateQueries({ queryKey: ['banks', storeId] })
+      onClose()
+    },
+  })
+  const submit = () => {
+    if (!account) return setError('Elija la cuenta donde deposita.')
+    if (a === null || Number.isNaN(a) || !(a > 0) || !isValidAmount(a, 2)) return setError('Indique un monto válido.')
+    if (a > available) return setError(`No hay suficiente efectivo (disponible ${formatMoney(available, currency)}).`)
+    setError(null)
+    m.mutate()
+  }
+  return (
+    <Dialog open onClose={onClose} busy={m.isPending} title="Depositar efectivo al banco"
+      description={`Saca efectivo de su caja y lo suma a la cuenta. Disponible: ${formatMoney(available, currency)}.`}
+      footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit} loading={m.isPending}>Registrar depósito</Button></>}>
+      <div className="space-y-4">
+        {(error || m.error) && <Alert tone="error">{error ?? toUserMessage(m.error)}</Alert>}
+        <BankAccountSelect storeId={storeId} method="transfer" value={account} onChange={setAccount} label="Cuenta donde deposita" anyAccount />
+        <TextField label="Monto" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" autoFocus />
+        <TextAreaField label="Nota (opcional)" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} placeholder="Ej.: n.º de boleta de depósito" />
       </div>
     </Dialog>
   )

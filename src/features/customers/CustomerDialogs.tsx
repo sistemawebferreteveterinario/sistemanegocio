@@ -13,6 +13,7 @@ import { cashKey } from '@/features/pos/shared'
 import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatMoney } from '@/lib/format'
 import { isValidAmount, newOpId, parseDecimal } from '@/lib/numbers'
+import { BankAccountSelect } from '@/features/banks/BankAccountSelect'
 import { allocateFifo, validateManual } from './allocation'
 import {
   customerKeys, fetchOpenReceivables, registerPayment, saveCustomer, voidPayment,
@@ -123,6 +124,7 @@ export function RegisterPaymentDialog({ storeId, customer, currency, timeZone, o
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState<'cash' | 'card' | 'transfer'>('cash')
   const [reference, setReference] = useState('')
+  const [bankAccount, setBankAccount] = useState('')
   const [notes, setNotes] = useState('')
   const [manual, setManual] = useState(false)
   const [manualAmounts, setManualAmounts] = useState<Record<string, string>>({})
@@ -137,7 +139,7 @@ export function RegisterPaymentDialog({ storeId, customer, currency, timeZone, o
 
   const pay = useSafeMutation({
     mutationFn: () => registerPayment(storeId, {
-      clientOpId: opId, customerId: customer.id, amount: amt as number, method, reference, notes,
+      clientOpId: opId, customerId: customer.id, amount: amt as number, method, reference, notes, bankAccountId: bankAccount || null,
       allocations: manual ? [...manualMap].map(([receivable_id, a]) => ({ receivable_id, amount: a })) : null,
     }),
     onSuccess: (r) => {
@@ -155,6 +157,7 @@ export function RegisterPaymentDialog({ storeId, customer, currency, timeZone, o
       if (msg) return setError(msg)
     }
     if (reference.length > 100) return setError('Referencia demasiado larga.')
+    if (method !== 'cash' && !bankAccount) return setError('Elija la cuenta bancaria donde entra el pago.')
     setError(null)
     pay.mutate()
   }
@@ -172,7 +175,8 @@ export function RegisterPaymentDialog({ storeId, customer, currency, timeZone, o
           </SelectField>
           <TextField label="Referencia" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} disabled={method === 'cash'} />
         </div>
-        {method === 'cash' && <p className="text-xs text-gray-500">El efectivo se registra en su caja abierta.</p>}
+        {method === 'cash' ? <p className="text-xs text-gray-500">El efectivo se registra en su caja abierta.</p>
+          : <BankAccountSelect storeId={storeId} method={method} value={bankAccount} onChange={setBankAccount} />}
 
         <div className="rounded-lg border border-line">
           <div className="flex items-center justify-between border-b border-line px-3 py-2">

@@ -12,6 +12,8 @@ export const ENTITY_LABEL: Record<string, string> = {
   customers: 'Clientes',
   suppliers: 'Proveedores',
   cash_registers: 'Cajas registradoras',
+  bank_accounts: 'Cuentas bancarias',
+  bank_movements: 'Movimientos bancarios',
   stores: 'Datos del negocio',
   business_settings: 'Configuración',
   roles: 'Roles',
@@ -32,6 +34,11 @@ const ACTION_LABEL: Record<string, string> = {
   'cash.expense': 'Registró un egreso de efectivo',
   'inventory.adjust': 'Ajustó inventario',
   'product.create': 'Creó un producto',
+  'bank.deposit': 'Registró un depósito bancario',
+  'bank.interest': 'Registró intereses bancarios',
+  'bank.withdrawal': 'Registró un retiro bancario',
+  'bank.fee': 'Registró una comisión bancaria',
+  'bank.cash_deposit': 'Depositó efectivo de la caja al banco',
 }
 
 /** «insert/update/delete» de tablas se describen con la entidad. */

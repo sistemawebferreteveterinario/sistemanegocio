@@ -10,6 +10,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('71000000-0000-0000-0000-00000000000c', 'supervisor.reportes@test.local', '{"full_name":"Supervisor Reportes"}'),
   ('81000000-0000-0000-0000-00000000000a', 'admin.ajena@test.local', '{"full_name":"Admin Ajena"}');
 select public.provision_store('Tienda R', '71000000-0000-0000-0000-00000000000a', 'Admin Reportes') as st \gset
+insert into public.bank_accounts (store_id, name, bank_name) values (:'st', 'Cuenta de prueba', 'Banco de prueba');  -- cobros con tarjeta/transferencia
 select public.provision_store('Tienda S', '81000000-0000-0000-0000-00000000000a', 'Admin Ajena') as st_s \gset
 select id as seller_role from public.roles where store_id = :'st' and code = 'seller' \gset
 select public.svc_add_store_member(:'st', '71000000-0000-0000-0000-00000000000b', :'seller_role', '71000000-0000-0000-0000-00000000000a') \gset

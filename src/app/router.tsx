@@ -30,6 +30,7 @@ import { PurchaseDetailPage } from '@/features/purchases/PurchaseDetailPage'
 import { CashPage } from '@/features/cash/CashPage'
 import { CashSessionPage } from '@/features/cash/CashSessionPage'
 import { CashReportPage } from '@/features/cash/CashReportPage'
+import { BanksPage } from '@/features/banks/BanksPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { AuditPage } from '@/features/audit/AuditPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -96,6 +97,7 @@ export const router = createBrowserRouter([
                   { path: ':id', element: <CashSessionPage /> },
                 ],
               },
+              { path: 'bancos', element: <RequirePermission need="banks.view"><BanksPage /></RequirePermission> },
               {
                 path: 'productos',
                 element: <RequirePermission need="products.view" />,
