@@ -192,7 +192,12 @@ export function PurchaseFormPage() {
           </Card>
         </div>
         <Card className="h-fit space-y-4 p-4 lg:sticky lg:top-20">
-          {(error || save.error) && <Alert tone="error">{error ?? toUserMessage(save.error)}</Alert>}
+          {(error || save.error) && (
+            <Alert tone="error">
+              {error ?? toUserMessage(save.error)}
+              {!error && /conexión|internet/i.test(toUserMessage(save.error)) && <span className="mt-1 block font-medium">Cuando vuelva el internet presione otra vez «Guardar compra». Si ya alcanzó a guardarse, no se registra dos veces.</span>}
+            </Alert>
+          )}
           <div>
             <SelectField label="Proveedor" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
               <option value="">Sin proveedor</option>

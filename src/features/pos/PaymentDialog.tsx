@@ -118,7 +118,12 @@ export function PaymentDialog({ storeId, total, currency, customer, onCustomerCh
           <p className="text-3xl font-bold tabular">{formatMoney(total, currency)}</p>
         </div>
 
-        {(localError || error) ? <Alert tone="error">{localError ?? toUserMessage(error)}</Alert> : null}
+        {(localError || error) ? (
+          <Alert tone="error">
+            {localError ?? toUserMessage(error)}
+            {!localError && /conexión|internet/i.test(toUserMessage(error)) && <span className="mt-1 block font-medium">Cuando vuelva el internet presione otra vez «Confirmar». Si la venta ya alcanzó a guardarse, no se cobra dos veces.</span>}
+          </Alert>
+        ) : null}
 
         <fieldset>
           <legend className="mb-2 text-sm font-medium">¿Cómo paga el cliente?</legend>

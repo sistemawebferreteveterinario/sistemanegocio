@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { AlertTriangle, Barcode, CheckCircle2, LockKeyhole, Minus, Plus, Printer, Search, ShoppingCart, Trash2, Unlock, Wallet } from 'lucide-react'
+import { AlertTriangle, Barcode, Coins, CheckCircle2, LockKeyhole, Minus, Plus, Printer, Search, ShoppingCart, Trash2, Unlock, Wallet } from 'lucide-react'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Alert } from '@/components/ui/Alert'
@@ -51,9 +51,14 @@ export function PosPage() {
   const deferred = useDeferredValue(search)
   const products = useQuery({ queryKey: ['pos-products', store.store_id, deferred], queryFn: () => searchPosProducts(store.store_id, deferred) })
   const [paying, setPaying] = useState(false)
-  const [done, setDone] = useState<SaleResult | null>(null)
+  const [done, setDone] = useState<(SaleResult & { expectedTotal: number }) | null>(null)
   const [cashDialog, setCashDialog] = useState<'open' | 'close' | null>(null)
   const [amountFor, setAmountFor] = useState<{ key: string; seed: string } | null>(null)
+  /** Cambio manual de una línea: cierra «vender por monto» para que no quede un monto viejo en pantalla. */
+  const editLine = (key: string, f: (l: CartLine) => CartLine) => {
+    setAmountFor((a) => (a?.key === key ? null : a))
+    setLines((ls) => ls.map((x) => (x.key === key ? f(x) : x)))
+  }
   const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { sessionStorage.setItem(storageKey(store.store_id), JSON.stringify(cart)) }, [cart, store.store_id])
@@ -107,7 +112,7 @@ export function PosPage() {
     }),
     onSuccess: (r) => {
       setPaying(false)
-      setDone(r)
+      setDone({ ...r, expectedTotal: totals.total })
       setCart(emptyCart())
       void qc.invalidateQueries({ queryKey: cashKey(store.store_id) })
       void qc.invalidateQueries({ queryKey: ['pos-products', store.store_id] })
@@ -217,24 +222,24 @@ export function PosPage() {
                       </button>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <select aria-label="Presentación" value={l.presentationId} onChange={(e) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, presentationId: e.target.value } : x)))}
+                      <select aria-label="Presentación" value={l.presentationId} onChange={(e) => editLine(l.key, (x) => ({ ...x, presentationId: e.target.value }))}
                         className="h-8 rounded-md border border-line bg-white px-2 text-sm">
                         {l.presentations.map((pr) => <option key={pr.id} value={pr.id}>{pr.name} · {formatMoney(pr.price, sym)}</option>)}
                       </select>
                       <div className="flex items-center rounded-md border border-line">
-                        <button type="button" aria-label="Menos" className="grid size-8 place-items-center hover:bg-mist" onClick={() => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, quantity: Math.max(round2(x.quantity - 1), p.allowsFraction ? 0.25 : 1) } : x)))}><Minus className="size-3.5" /></button>
-                        <QtyInput value={l.quantity} onChange={(q) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, quantity: q } : x)))}
+                        <button type="button" aria-label="Menos" className="grid size-8 place-items-center hover:bg-mist" onClick={() => editLine(l.key, (x) => ({ ...x, quantity: Math.max(round2(x.quantity - 1), p.allowsFraction ? 0.25 : 1) }))}><Minus className="size-3.5" /></button>
+                        <QtyInput value={l.quantity} onChange={(q) => editLine(l.key, (x) => ({ ...x, quantity: q }))}
                           onAmount={p.allowsFraction && p.price > 0 ? (seed) => {
                             setAmountFor({ key: l.key, seed })
                             const v = parseDecimal(seed)
                             const sol = v !== null && !Number.isNaN(v) && Math.round(v * 100) / 100 === v ? solveForAmount(v, p.price) : null
                             if (sol) setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, quantity: sol.value } : x)))
                           } : undefined} />
-                        <button type="button" aria-label="Más" className="grid size-8 place-items-center hover:bg-mist" onClick={() => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, quantity: round2(x.quantity + 1) } : x)))}><Plus className="size-3.5" /></button>
+                        <button type="button" aria-label="Más" className="grid size-8 place-items-center hover:bg-mist" onClick={() => editLine(l.key, (x) => ({ ...x, quantity: round2(x.quantity + 1) }))}><Plus className="size-3.5" /></button>
                       </div>
                       {p.allowsFraction && p.price > 0 && amountFor?.key !== l.key && (
                         <button type="button" title="Vender por monto: escriba cuánto dinero quiere llevar el cliente" aria-label={`Vender ${l.productName} por monto`}
-                          className="h-8 rounded-md border border-line px-2 text-xs font-semibold hover:bg-mist" onClick={() => setAmountFor({ key: l.key, seed: '' })}>{sym}</button>
+                          className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-md border border-line px-2 text-xs font-semibold hover:bg-mist" onClick={() => setAmountFor({ key: l.key, seed: '' })}><Coins className="size-3.5" aria-hidden="true" />Por monto</button>
                       )}
                       <span className="ml-auto text-sm font-semibold tabular">{formatMoney(lineNet(l), sym)}</span>
                     </div>
@@ -309,7 +314,9 @@ export function PosPage() {
           <div className="space-y-3 text-center">
             <CheckCircle2 className="mx-auto size-12 text-emerald-600" aria-hidden="true" />
             <p className="text-lg font-semibold">{done.invoice_code}</p>
-            {done.existing && <Alert tone="info">Esta venta ya se había registrado; no se duplicó.</Alert>}
+            {done.existing && (Math.abs(done.total - done.expectedTotal) < 0.005
+              ? <Alert tone="info">Esta venta ya se había registrado (por ejemplo, al reintentar con internet lento); no se duplicó.</Alert>
+              : <Alert tone="warning">Esta venta ya se había registrado en un intento anterior por {formatMoney(done.total, sym)}, y no por {formatMoney(done.expectedTotal, sym)} como estaba en pantalla. No se cobró dos veces. Revise el ticket y, si falta algo, haga una venta nueva.</Alert>)}
             <p className="text-sm text-gray-600">Total {formatMoney(done.total, sym)}</p>
             {done.change_amount > 0 && <p className="rounded-xl bg-brand-soft py-3 text-2xl font-bold">Vuelto {formatMoney(done.change_amount, sym)}</p>}
           </div>
@@ -359,8 +366,8 @@ function AmountRow({ seed, price, unitName, factor, baseSymbol, currency, onQuan
   return (
     <div className="space-y-1 rounded-lg bg-brand-soft p-2">
       <div className="flex items-center gap-2">
-        <label className="flex items-center gap-2 text-xs font-medium">
-          Monto a vender
+        <label className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium">
+          ¿Cuánto dinero quiere llevar?
           <span className="flex items-center rounded-md border border-line bg-white">
             <span className="pl-2 text-sm text-gray-500">{currency}</span>
             <input aria-label="Monto a vender" inputMode="decimal" autoFocus value={text} placeholder="100" onChange={(e) => apply(e.target.value)}
