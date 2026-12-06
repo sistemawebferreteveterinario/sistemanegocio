@@ -26,6 +26,7 @@ Orden (carpeta `supabase/migrations/`):
 10. `20261205210543_purchases_cash.sql` (Fase 5)
 11. `20261205215740_reports_audit.sql` (Fase 6)
 12. `20261205221340_hardening.sql` (auditoría de seguridad: privilegios internos, caja idempotente)
+13. `20261206004616_banks.sql` (Bancos: tarjeta y transferencia entran a cuentas bancarias, no a la caja)
 
 Opción A — Supabase CLI:
 ```bash
@@ -90,3 +91,12 @@ npx supabase gen types typescript --project-id <project-ref> > src/types/databas
 - **Doble clic / reintentos:** ventas, abonos, compras, ajustes de inventario, productos y movimientos de caja llevan un `client_op_id`; el servidor devuelve la operación ya registrada si llega dos veces. En el navegador, `useSafeMutation` descarta un segundo envío mientras el primero está en curso.
 - **Concurrencia:** bloqueos de fila (`FOR UPDATE`) en caja, saldos de clientes, anulaciones y existencias; índices únicos impiden dos cajas abiertas por usuario o por caja física.
 - **Navegador:** Content-Security-Policy (solo el propio sitio y el proyecto de Supabase), `referrer` restringido, sin `innerHTML`, y la app rechaza arrancar si detecta una clave secreta o `service_role`.
+
+## Bancos
+
+- Lo cobrado con **tarjeta o transferencia** (ventas y abonos) entra a una cuenta bancaria; solo el efectivo entra a la caja.
+- **Antes de cobrar con tarjeta o transferencia** registre al menos una cuenta en «Bancos». Sin cuenta, el sistema no permite esos cobros.
+- Con varias cuentas, defina en «Bancos» la cuenta habitual de cada medio; el cajero puede cambiarla al cobrar.
+- Anular una venta o un abono revierte automáticamente lo que entró al banco.
+- «Caja → Depositar al banco» saca efectivo de la caja y lo suma a la cuenta en una sola operación.
+- Permisos: `banks.view` (ver saldos y movimientos) y `banks.manage` (cuentas y movimientos manuales). El administrador los tiene; asígnelos a otros roles en «Usuarios y roles».
