@@ -58,16 +58,26 @@ export async function fetchSale(saleId: string) {
   if (!sale) throw new AppError('Venta no encontrada o sin permiso para verla.')
   const [items, payments, names] = await Promise.all([
     supa.from('sale_items').select(ITEM_COLUMNS).eq('sale_id', saleId).order('line_no'),
-    supa.from('sale_payments').select('id, method, amount, reference').eq('sale_id', saleId),
+    supa.from('sale_payments').select('id, method, amount, reference, bank_account_id').eq('sale_id', saleId),
     namesFor(sale.customer_id ? [sale.customer_id] : [], [sale.created_by, ...(sale.voided_by ? [sale.voided_by] : [])]),
   ])
+  const pays = unwrap(payments)
+  // Nombre de la cuenta bancaria; quien no tiene «Bancos» solo ve las activas (si no, «Cuenta bancaria»).
+  const accIds = [...new Set(pays.map((p) => p.bank_account_id).filter((x): x is string => !!x))]
+  const accs = accIds.length ? (await supa.from('bank_accounts').select('id, name, bank_name').in('id', accIds)).data ?? [] : []
+  const accName = new Map(accs.map((a) => [a.id, `${a.name} · ${a.bank_name}`]))
+  // Abonos ya aplicados a la factura de crédito (impiden anular). Sin permiso de clientes se omite.
+  const paidOnCredit = Number(sale.credit_amount) > 0
+    ? Number((await supa.from('receivables').select('paid_amount').eq('sale_id', saleId).maybeSingle()).data?.paid_amount ?? 0)
+    : 0
   return {
     ...sale,
     customer_name: sale.customer_id ? names.customer.get(sale.customer_id) ?? '' : null,
     seller_name: names.user.get(sale.created_by) ?? '',
     voided_by_name: sale.voided_by ? names.user.get(sale.voided_by) ?? '' : null,
     items: unwrap(items),
-    payments: unwrap(payments),
+    payments: pays.map((p) => ({ ...p, bank_account_name: p.bank_account_id ? accName.get(p.bank_account_id) ?? 'Cuenta bancaria' : null })),
+    paid_on_credit: paidOnCredit,
   }
 }
 export type SaleDetail = Awaited<ReturnType<typeof fetchSale>>

@@ -32,7 +32,7 @@ if [ "${GEN_TYPES:-}" = "1" ]; then
 fi
 "${PSQL[@]}" -f "$ROOT/supabase/tests/00_helpers.sql"
 status=0
-for t in "$ROOT"/supabase/tests/[0-9][1-9]_*.test.sql; do
+for t in "$ROOT"/supabase/tests/[0-9][0-9]_*.test.sql; do
   echo "→ prueba $(basename "$t")"
   if ! "${PSQL[@]}" -o /dev/null -f "$t" 2>&1 | sed -e 's/^psql:[^ ]* NOTICE:  /  /' -e 's/^psql:[^ ]* WARNING:  /  /'; then status=1; fi
 done

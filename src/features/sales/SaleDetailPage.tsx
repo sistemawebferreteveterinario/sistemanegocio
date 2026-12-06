@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { ArrowLeft, Ban, Printer } from 'lucide-react'
+import { ArrowLeft, Ban, Boxes, CreditCard, Landmark, Printer, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -17,7 +17,7 @@ import { useAuth, useStore } from '@/features/auth/useAuth'
 import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { cashKey, openTicket } from '@/features/pos/shared'
-import { fetchSale, fetchSaleCosts, PAYMENT_LABEL, TYPE_LABEL, voidSale } from './sales.service'
+import { fetchSale, fetchSaleCosts, PAYMENT_LABEL, TYPE_LABEL, voidSale, type SaleDetail } from './sales.service'
 
 export function SaleDetailPage() {
   const { id = '' } = useParams()
@@ -83,7 +83,10 @@ export function SaleDetailPage() {
             {Number(s.discount_total) > 0 && <Row label="Descuentos">−{formatMoney(s.discount_total, sym)}</Row>}
             <Row label="Total" strong>{formatMoney(s.total, sym)}</Row>
             {s.payments.map((p) => (
-              <Row key={p.id} label={`${PAYMENT_LABEL[p.method] ?? p.method}${p.reference ? ` (${p.reference})` : ''}`}>{formatMoney(p.amount, sym)}</Row>
+              <div key={p.id}>
+                <Row label={`${PAYMENT_LABEL[p.method] ?? p.method}${p.reference ? ` (${p.reference})` : ''}`}>{formatMoney(p.amount, sym)}</Row>
+                {p.bank_account_name && <p className="flex items-center gap-1 text-xs text-gray-500"><Landmark className="size-3" aria-hidden="true" /> Entró a {p.bank_account_name}</p>}
+              </div>
             ))}
             {Number(s.change_amount) > 0 && <Row label="Recibido / vuelto">{formatMoney(s.cash_received, sym)} / {formatMoney(s.change_amount, sym)}</Row>}
             {Number(s.credit_amount) > 0 && <>
@@ -101,7 +104,7 @@ export function SaleDetailPage() {
           {s.notes && <Card className="p-4 text-sm"><p className="mb-1 font-medium">Notas</p><p className="whitespace-pre-wrap text-gray-600">{s.notes}</p></Card>}
         </div>
       </div>
-      {voiding && <VoidDialog storeId={store.store_id} saleId={s.id} invoice={s.invoice_code} hasCash={s.payments.some((p) => p.method === 'cash')} onClose={() => setVoiding(false)} />}
+      {voiding && <VoidDialog storeId={store.store_id} sale={s} currency={sym} onClose={() => setVoiding(false)} />}
     </>
   )
 }
@@ -110,20 +113,29 @@ function Row({ label, children, strong }: { label: string; children: React.React
   return <div className={`flex justify-between gap-3 ${strong ? 'font-semibold' : ''}`}><span className="text-gray-600">{label}</span><span className="whitespace-nowrap text-right tabular">{children}</span></div>
 }
 
-function VoidDialog({ storeId, saleId, invoice, hasCash, onClose }: { storeId: string; saleId: string; invoice: string; hasCash: boolean; onClose: () => void }) {
+/** Lo que la anulación va a cambiar, calculado desde la venta para que el usuario confirme sabiendo. */
+function voidImpact(s: SaleDetail) {
+  const sum = (m: string) => s.payments.filter((p) => p.method === m).reduce((t, p) => t + Number(p.amount), 0)
+  const banks = s.payments.filter((p) => p.bank_account_id).map((p) => ({ name: p.bank_account_name ?? 'Cuenta bancaria', amount: Number(p.amount) }))
+  return { cash: sum('cash'), banks, credit: Number(s.credit_amount), items: s.items }
+}
+
+function VoidDialog({ storeId, sale, currency, onClose }: { storeId: string; sale: SaleDetail; currency: string; onClose: () => void }) {
   const qc = useQueryClient()
   const toast = useToast()
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const im = voidImpact(sale)
+  const blocked = sale.paid_on_credit > 0
   const mutation = useSafeMutation({
-    mutationFn: () => voidSale(storeId, saleId, reason.trim()),
+    mutationFn: () => voidSale(storeId, sale.id, reason.trim()),
     onSuccess: () => {
-      toast.success(`Venta ${invoice} anulada.`)
-      void qc.invalidateQueries({ queryKey: ['sale', saleId] })
-      void qc.invalidateQueries({ queryKey: ['sales', storeId] })
-      void qc.invalidateQueries({ queryKey: cashKey(storeId) })
-      void qc.invalidateQueries({ queryKey: ['products', storeId] })
-      void qc.invalidateQueries({ queryKey: ['pos-products', storeId] })
+      toast.success(`Venta ${sale.invoice_code} anulada.`)
+      // Todo lo que la anulación cambia: venta, caja, inventario, bancos, cliente y reportes.
+      for (const key of [['sale', sale.id], ['sales', storeId], cashKey(storeId), ['products', storeId], ['pos-products', storeId],
+        ['banks', storeId], ['customers', storeId], ['customer-detail'], ['cash-movements'], ['cash-session'], ['dashboard'], ['reports']]) {
+        void qc.invalidateQueries({ queryKey: key })
+      }
       onClose()
     },
   })
@@ -132,15 +144,45 @@ function VoidDialog({ storeId, saleId, invoice, hasCash, onClose }: { storeId: s
     setError(null)
     mutation.mutate()
   }
+  const fm = (n: number) => formatMoney(n, currency)
   return (
-    <Dialog open onClose={onClose} busy={mutation.isPending} title={`Anular venta ${invoice}`}
-      description="Se devuelve el inventario y se revierte el crédito. Esta acción queda auditada y no se puede deshacer."
-      footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button variant="danger" onClick={submit} loading={mutation.isPending} icon={<Ban className="size-4" />}>Anular venta</Button></>}>
+    <Dialog open onClose={onClose} busy={mutation.isPending} size="lg" title={`Anular venta ${sale.invoice_code}`}
+      description="Revise lo que va a cambiar. La anulación queda en la auditoría con su usuario y no se puede deshacer."
+      footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button>
+        <Button variant="danger" onClick={submit} loading={mutation.isPending} disabled={blocked} icon={<Ban className="size-4" />}>Anular venta</Button></>}>
       <div className="space-y-4">
         {(error || mutation.error) && <Alert tone="error">{error ?? toUserMessage(mutation.error)}</Alert>}
-        {hasCash && <Alert tone="warning">El efectivo cobrado se registrará como devolución en su caja abierta.</Alert>}
-        <TextAreaField label="Motivo" required value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus />
+        {blocked && (
+          <Alert tone="warning" title="Primero anule los abonos">
+            El cliente ya abonó {fm(sale.paid_on_credit)} a esta factura. Anule esos abonos desde la ficha del cliente y luego anule la venta.
+          </Alert>
+        )}
+        <ul className="divide-y divide-line rounded-lg border border-line text-sm">
+          <ImpactRow icon={Boxes} title="El inventario regresa">
+            {im.items.map((i) => `${formatQty(i.quantity)} ${i.unit_name} de ${i.product_name}`).join(' · ')}
+          </ImpactRow>
+          {im.cash > 0 && (
+            <ImpactRow icon={Wallet} title={`Su caja baja ${fm(im.cash)}`}>Se registra como devolución de efectivo en su caja abierta (entregue el dinero al cliente).</ImpactRow>
+          )}
+          {im.banks.map((b, n) => (
+            <ImpactRow key={n} icon={Landmark} title={`El banco baja ${fm(b.amount)}`}>Reverso en {b.name} (devuelva el pago por tarjeta o transferencia).</ImpactRow>
+          ))}
+          {im.credit > 0 && (
+            <ImpactRow icon={CreditCard} title={`Se cancela el crédito de ${fm(im.credit)}`}>La deuda de {sale.customer_name ?? 'el cliente'} baja en ese monto.</ImpactRow>
+          )}
+          <ImpactRow icon={Ban} title="La venta queda como «Anulada»">Sigue visible para consulta, pero deja de sumar en ventas, utilidad y reportes.</ImpactRow>
+        </ul>
+        <TextAreaField label="Motivo" required value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus placeholder="Ej.: el cliente devolvió la mercadería" />
       </div>
     </Dialog>
+  )
+}
+
+function ImpactRow({ icon: Icon, title, children }: { icon: typeof Ban; title: string; children: React.ReactNode }) {
+  return (
+    <li className="flex gap-3 px-3 py-2.5">
+      <Icon className="mt-0.5 size-4 shrink-0 text-gray-500" aria-hidden="true" />
+      <div className="min-w-0"><p className="font-medium">{title}</p><p className="text-gray-600">{children}</p></div>
+    </li>
   )
 }

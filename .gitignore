@@ -10,3 +10,4 @@ coverage
 *.log
 supabase/.temp
 supabase/.branches
+dist-visual/
