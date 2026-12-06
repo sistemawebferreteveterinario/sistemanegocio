@@ -97,7 +97,7 @@ export function SaleDetailPage() {
             {showCost && costs.data && <>
               <hr className="border-line" />
               <Row label="Costo">{formatMoney(costs.data.cost_total, sym)}</Row>
-              <Row label="Utilidad" strong>{formatMoney(costs.data.profit, sym)}</Row>
+              <Row label="Ganancia" strong>{formatMoney(costs.data.profit, sym)}</Row>
             </>}
             {showCost && costs.error && <Alert tone="error">{toUserMessage(costs.error)}</Alert>}
           </Card>
@@ -170,7 +170,7 @@ function VoidDialog({ storeId, sale, currency, onClose }: { storeId: string; sal
           {im.credit > 0 && (
             <ImpactRow icon={CreditCard} title={`Se cancela el crédito de ${fm(im.credit)}`}>La deuda de {sale.customer_name ?? 'el cliente'} baja en ese monto.</ImpactRow>
           )}
-          <ImpactRow icon={Ban} title="La venta queda como «Anulada»">Sigue visible para consulta, pero deja de sumar en ventas, utilidad y reportes.</ImpactRow>
+          <ImpactRow icon={Ban} title="La venta queda como «Anulada»">Sigue visible para consulta, pero deja de sumar en ventas, ganancias y reportes.</ImpactRow>
         </ul>
         <TextAreaField label="Motivo" required value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus placeholder="Ej.: el cliente devolvió la mercadería" />
       </div>

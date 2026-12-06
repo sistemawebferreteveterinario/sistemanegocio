@@ -233,7 +233,7 @@ export function ProductFormPage() {
                 <TextField label={`Cantidad (${baseUnit?.symbol ?? 'unidad base'})`} inputMode="decimal" value={initialQty} onChange={(e) => setInitialQty(e.target.value)} error={errors.initialQty} placeholder="0" />
                 {canCost && (
                   <TextField label={`Costo por ${baseUnit?.symbol ?? 'unidad base'}`} inputMode="decimal" value={initialCost} onChange={(e) => setInitialCost(e.target.value)} error={errors.initialCost}
-                    hint="Base del costo promedio y de la utilidad estimada." placeholder="0.00" />
+                    hint="Base del costo promedio y de la ganancia estimada." placeholder="0.00" />
                 )}
               </CardBody>
             </Card>

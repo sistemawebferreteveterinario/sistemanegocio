@@ -101,7 +101,7 @@ function SalesReportView({ range }: { range: DateRange }) {
     { header: 'Total', value: (r) => r.total },
     { header: 'De contado', value: (r) => r.cash_total },
     { header: 'Al crédito', value: (r) => r.credit },
-    ...(d.cost_visible ? [{ header: 'Utilidad', value: (r: (typeof d.by_day)[number]) => r.profit }] : []),
+    ...(d.cost_visible ? [{ header: 'Ganancia', value: (r: (typeof d.by_day)[number]) => r.profit }] : []),
   ]))
 
   return (
@@ -112,7 +112,7 @@ function SalesReportView({ range }: { range: DateRange }) {
         <Metric label="De contado" value={formatMoney(t.cash_total, sym)} hint={`${t.cash_count} ventas pagadas completas`} />
         <Metric label="Quedó al crédito" value={formatMoney(t.credit, sym)} tone={t.credit > 0 ? 'warn' : undefined} hint={`${t.credit_count} ventas con saldo`} />
         {d.cost_visible
-          ? <Metric label="Utilidad estimada" value={formatMoney(t.profit, sym)} hint={t.total > 0 ? `Margen ${(((t.profit ?? 0) / t.total) * 100).toFixed(1)}%` : undefined} />
+          ? <Metric label="Ganancia estimada" value={formatMoney(t.profit, sym)} hint={t.total > 0 ? `Margen ${(((t.profit ?? 0) / t.total) * 100).toFixed(1)}%` : undefined} />
           : <Metric label="Descuentos" value={formatMoney(t.discounts, sym)} />}
       </div>
 
@@ -175,7 +175,7 @@ function ProductsReportView({ range }: { range: DateRange }) {
   const exportCsv = () => downloadCsv(`productos_${fileStamp(range)}`, toCsv(d.products, [
     { header: 'Código', value: (r) => r.sku }, { header: 'Producto', value: (r) => r.name }, { header: 'Categoría', value: (r) => r.category },
     { header: 'Cantidad', value: (r) => r.quantity }, { header: 'Unidad', value: (r) => r.unit }, { header: 'Vendido', value: (r) => r.revenue },
-    ...(d.cost_visible ? [{ header: 'Costo', value: (r: (typeof d.products)[number]) => r.cost }, { header: 'Utilidad', value: (r: (typeof d.products)[number]) => r.profit }] : []),
+    ...(d.cost_visible ? [{ header: 'Costo', value: (r: (typeof d.products)[number]) => r.cost }, { header: 'Ganancia', value: (r: (typeof d.products)[number]) => r.profit }] : []),
   ]))
   return (
     <div className="space-y-4">
@@ -187,7 +187,7 @@ function ProductsReportView({ range }: { range: DateRange }) {
             { header: 'Producto', cell: (r) => <><span className="font-medium">{r.name}</span><span className="block text-xs text-gray-500">{r.sku}{r.category ? ` · ${r.category}` : ''}</span></>, mobile: 'title' },
             { header: 'Cantidad', cell: (r) => `${formatQty(r.quantity)} ${r.unit}`, align: 'right' },
             { header: 'Vendido', cell: (r) => formatMoney(r.revenue, sym), align: 'right', mobile: 'value' },
-            ...(d.cost_visible ? [{ header: 'Utilidad', cell: (r: (typeof d.products)[number]) => formatMoney(r.profit, sym), align: 'right' as const }] : []),
+            ...(d.cost_visible ? [{ header: 'Ganancia', cell: (r: (typeof d.products)[number]) => formatMoney(r.profit, sym), align: 'right' as const }] : []),
           ]} />
         </Card>
         <Card className="h-fit space-y-3 p-4">
