@@ -68,21 +68,23 @@ export function TicketPage() {
         <p>Cliente: {s.customer_name ?? 'Consumidor final'}</p>
         {s.status === 'voided' && <p className="my-1 border border-black text-center font-bold">*** VENTA ANULADA ***</p>}
         <Sep />
-        <table className="w-full">
-          <tbody>
-            {s.items.map((i) => (
-              <tr key={i.id} className="align-top">
-                <td className="pb-1">
-                  {i.product_name}
-                  <br />
-                  <span>{formatQty(i.quantity)} {i.unit_name} x {formatMoney(i.unit_price, sym)}</span>
-                  {Number(i.discount_amount) > 0 && <><br /><span>Desc. -{formatMoney(i.discount_amount, sym)}</span></>}
-                </td>
-                <td className="whitespace-nowrap pb-1 text-right align-bottom">{formatMoney(i.line_total, sym)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {/* Cada línea: producto; debajo cantidad y unidad, precio de cada unidad e importe de la línea. */}
+        <div className="flex justify-between gap-1 font-bold"><span>Cant. Unidad x Precio</span><span>Importe</span></div>
+        <Sep />
+        {s.items.map((i) => (
+          <div key={i.id} className="pb-1">
+            <p className="break-words font-bold">{i.product_name}</p>
+            <div className="flex justify-between gap-2">
+              <span className="min-w-0">{formatQty(i.quantity)} {i.unit_name} x <span className="whitespace-nowrap">{formatMoney(i.unit_price, sym)}</span></span>
+              <span className="shrink-0 whitespace-nowrap">{formatMoney(Number(i.quantity) * Number(i.unit_price), sym)}</span>
+            </div>
+            {Number(i.discount_amount) > 0 && <>
+              <div className="flex justify-between gap-2"><span>Descuento</span><span className="whitespace-nowrap">-{formatMoney(i.discount_amount, sym)}</span></div>
+              <div className="flex justify-between gap-2 font-bold"><span>Total línea</span><span className="whitespace-nowrap">{formatMoney(i.line_total, sym)}</span></div>
+            </>}
+          </div>
+        ))}
+        <p>Artículos: {s.items.length}</p>
         <Sep />
         <Line label="Subtotal" value={formatMoney(s.subtotal, sym)} />
         {Number(s.discount_total) > 0 && <Line label="Descuento" value={`-${formatMoney(s.discount_total, sym)}`} />}
@@ -91,12 +93,18 @@ export function TicketPage() {
         {s.payments.map((p) => <Line key={p.id} label={PAYMENT_LABEL[p.method] ?? p.method} value={formatMoney(p.amount, sym)} />)}
         {Number(s.cash_received) > 0 && <Line label="Recibido" value={formatMoney(s.cash_received, sym)} />}
         {Number(s.change_amount) > 0 && <Line label="Vuelto" value={formatMoney(s.change_amount, sym)} bold />}
-        {Number(s.credit_amount) > 0 && <>
-          <Line label="Al crédito" value={formatMoney(s.credit_amount, sym)} bold />
-          {s.due_date && <Line label="Vence" value={formatDate(`${s.due_date}T12:00:00Z`, st.timezone)} />}
-          {s.customer_prev_balance !== null && <Line label="Saldo anterior" value={formatMoney(s.customer_prev_balance, sym)} />}
-          {s.customer_new_balance !== null && <Line label="Saldo actual" value={formatMoney(s.customer_new_balance, sym)} bold />}
-          <p className="mt-6 text-center">______________________<br />Firma del cliente</p>
+        {/* Estado de cuenta del cliente: siempre que tenga deuda, aunque esta compra sea de contado. */}
+        {s.customer_id && (Number(s.credit_amount) > 0 || Number(s.customer_prev_balance ?? 0) > 0) && <>
+          {s.payments.length > 0 && <Sep />}
+          <p className="text-center font-bold">ESTADO DE CUENTA</p>
+          <Line label="Debía antes" value={formatMoney(s.customer_prev_balance ?? 0, sym)} />
+          <Line label="Esta compra al crédito" value={formatMoney(s.credit_amount, sym)} />
+          <div className="my-1 flex justify-between gap-2 border-y border-black py-0.5 text-[1.15em] font-bold">
+            <span>DEBE EN TOTAL</span><span className="whitespace-nowrap">{formatMoney(s.customer_new_balance ?? Number(s.customer_prev_balance ?? 0) + Number(s.credit_amount), sym)}</span>
+          </div>
+          {Number(s.credit_amount) > 0 && s.due_date && <Line label="Esta compra vence" value={formatDate(`${s.due_date}T12:00:00Z`, st.timezone)} />}
+          <p className="text-center text-[0.9em]">Saldo al {formatDateTime(s.created_at, st.timezone)}</p>
+          {Number(s.credit_amount) > 0 && <p className="mt-6 text-center">______________________<br />Firma del cliente</p>}
         </>}
         {st.ticket_footer && <><Sep /><p className="whitespace-pre-line text-center">{st.ticket_footer}</p></>}
         <p className="mt-2 text-center">Gracias por su compra</p>
