@@ -3,6 +3,8 @@
  * el navegador). El total definitivo, los precios y los costos los calcula
  * PostgreSQL en public.create_sale.
  */
+import { exactLineTotal } from '@/lib/amountMath'
+
 export interface PresentationOption {
   id: string
   name: string
@@ -39,7 +41,7 @@ export function presentationOf(line: CartLine): PresentationOption {
 }
 
 export function lineGross(line: CartLine): number {
-  return round2(line.quantity * presentationOf(line).price)
+  return exactLineTotal(line.quantity, presentationOf(line).price)
 }
 
 export function lineNet(line: CartLine): number {

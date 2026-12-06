@@ -17,7 +17,7 @@ import { todayIn } from '@/features/customers/shared'
 import { toUserMessage } from '@/lib/errors'
 import { formatMoney, formatQty } from '@/lib/format'
 import { newOpId, parseDecimal } from '@/lib/numbers'
-import { baseUnitCost, lineError, lineTotal, purchaseTotal } from './purchaseMath'
+import { baseUnitCost, costFromInvoiceTotal, costText, lineError, lineTotal, purchaseTotal } from './purchaseMath'
 import {
   createPurchase, fetchSuppliers, purchaseCode, searchPurchaseProducts,
   type PurchaseLine, type PurchaseProduct,
@@ -58,7 +58,19 @@ export function PurchaseFormPage() {
     setLines((ls) => [...ls, { key: newOpId(), productId: p.id, productName: p.name, baseSymbol: p.baseSymbol, presentations: p.presentations, presentationId, quantity: '1', unitCost: suggested }])
     setSearch('')
   }
-  const update = (key: string, patch: Partial<PurchaseLine>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
+  const update = (key: string, patch: Partial<PurchaseLine>) => setLines((ls) => ls.map((l) => {
+    if (l.key !== key) return l
+    const next = { ...l, ...patch }
+    // En modo «por total de la factura» el costo unitario se recalcula con cada cambio.
+    if (next.mode === 'total') next.unitCost = costText(costFromInvoiceTotal(next.quantity, next.invoiceTotal ?? ''))
+    return next
+  }))
+  const setMode = (l: PurchaseLine, mode: 'unit' | 'total') => {
+    if (mode === 'total') {
+      const t = lineTotal(mathLines[lines.indexOf(l)]!)
+      update(l.key, { mode, invoiceTotal: t > 0 ? String(t) : '' })
+    } else update(l.key, { mode })
+  }
 
   const save = useSafeMutation({
     mutationFn: () => createPurchase(store.store_id, {
@@ -126,12 +138,14 @@ export function PurchaseFormPage() {
             ) : (
               <TableWrap>
                 <Table>
-                  <thead><tr><Th>Producto</Th><Th>Presentación</Th><Th className="text-right">Cantidad</Th><Th className="text-right">Costo unitario</Th><Th className="text-right">Importe</Th><Th /></tr></thead>
+                  <thead><tr><Th>Producto</Th><Th>Presentación</Th><Th className="text-right">Cantidad</Th><Th className="text-right">Costo</Th><Th className="text-right">Importe</Th><Th /></tr></thead>
                   <tbody>
                     {lines.map((l, i) => {
                       const p = presOf(l)
                       const err = lineError(mathLines[i]!)
                       const base = baseUnitCost(mathLines[i]!)
+                      const byTotal = l.mode === 'total'
+                      const sol = byTotal ? costFromInvoiceTotal(l.quantity, l.invoiceTotal ?? '') : null
                       return (
                         <Tr key={l.key}>
                           <Td>
@@ -148,7 +162,20 @@ export function PurchaseFormPage() {
                             {p.factor !== 1 && <span className="block text-xs text-gray-500">{formatQty((parseDecimal(l.quantity) ?? 0) * p.factor)} {l.baseSymbol}</span>}
                           </Td>
                           <Td className="text-right">
-                            <input aria-label="Costo unitario" inputMode="decimal" value={l.unitCost} placeholder="0.00" onChange={(e) => update(l.key, { unitCost: e.target.value })} className="h-9 w-28 rounded-md border border-line px-2 text-right tabular" />
+                            <select aria-label="Cómo escribir el costo" value={byTotal ? 'total' : 'unit'} onChange={(e) => setMode(l, e.target.value === 'total' ? 'total' : 'unit')}
+                              className="mb-1 ml-auto block h-7 rounded-md border border-line bg-white px-1 text-xs">
+                              <option value="unit">Por costo unitario</option>
+                              <option value="total">Por total de la factura</option>
+                            </select>
+                            {byTotal ? (
+                              <>
+                                <input aria-label="Total de la línea en la factura" inputMode="decimal" value={l.invoiceTotal ?? ''} placeholder="Total" onChange={(e) => update(l.key, { invoiceTotal: e.target.value })} className="block h-9 w-28 ml-auto rounded-md border border-line px-2 text-right tabular" />
+                                {sol && <span className="block text-xs text-gray-600">Costo c/{p.name.toLowerCase()}: <b className="tabular">{sym} {formatQty(sol.value, 4)}</b></span>}
+                                {sol && !sol.exact && <span className="block text-xs font-medium text-amber-700">No da exacto; lo más cercano es {formatMoney(sol.total, sym)}.</span>}
+                              </>
+                            ) : (
+                              <input aria-label="Costo unitario" inputMode="decimal" value={l.unitCost} placeholder="0.00" onChange={(e) => update(l.key, { unitCost: e.target.value })} className="block h-9 w-28 ml-auto rounded-md border border-line px-2 text-right tabular" />
+                            )}
                             {p.factor !== 1 && base !== null && <span className="block text-xs text-gray-500">{formatMoney(base, sym)}/{l.baseSymbol}</span>}
                           </Td>
                           <Td className="whitespace-nowrap text-right font-medium tabular">{formatMoney(lineTotal(mathLines[i]!), sym)}</Td>

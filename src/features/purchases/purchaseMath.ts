@@ -1,4 +1,5 @@
 import { parseDecimal } from '@/lib/numbers'
+import { exactLineTotal, solveForAmount, type AmountSolution } from '@/lib/amountMath'
 
 export interface LineInput { quantity: string; unitCost: string; factor: number; allowsFraction: boolean }
 
@@ -11,9 +12,26 @@ const num = (s: string) => {
 export function lineTotal(l: LineInput): number {
   const q = num(l.quantity)
   const c = num(l.unitCost)
-  if (q === null || c === null) return 0
-  return Math.round(q * c * 100) / 100
+  if (q === null || c === null || q < 0 || c < 0) return 0
+  return exactLineTotal(q, c)
 }
+
+/**
+ * Modo «por total de la factura»: con la cantidad y el total de la línea
+ * calcula el costo unitario (4 decimales, lo que acepta el servidor) que
+ * reproduce ese total. Si no se logra exacto, `exact` es false y `total`
+ * trae el importe más cercano posible.
+ */
+export function costFromInvoiceTotal(quantity: string, invoiceTotal: string): AmountSolution | null {
+  const q = num(quantity)
+  const t = num(invoiceTotal)
+  if (q === null || t === null || !(q > 0) || !(t > 0)) return null
+  if (Math.round(q * 1e4) / 1e4 !== q || Math.round(t * 100) / 100 !== t) return null
+  return solveForAmount(t, q)
+}
+
+/** Texto del costo para guardarlo en la línea (sin ceros sobrantes). */
+export const costText = (s: AmountSolution | null) => (s ? String(s.value) : '')
 
 /** Costo por unidad base (p. ej. por libra cuando se compra por quintal). */
 export function baseUnitCost(l: LineInput): number | null {

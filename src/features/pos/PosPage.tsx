@@ -15,7 +15,8 @@ import { toUserMessage } from '@/lib/errors'
 import { formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { newOpId, parseDecimal } from '@/lib/numbers'
 import { cn } from '@/lib/cn'
-import { cartTotals, lineNet, presentationOf, round2, validateLines, type CartLine } from './cart'
+import { cartTotals, lineBaseQty, lineNet, presentationOf, round2, validateLines, type CartLine } from './cart'
+import { amountShortcut, isPoundSymbol, poundsAndOunces, solveForAmount } from '@/lib/amountMath'
 import { CloseCashDialog, OpenCashDialog } from './CashDialogs'
 import { cashKey, openTicket } from './shared'
 import { CustomerPicker } from './CustomerPicker'
@@ -52,6 +53,7 @@ export function PosPage() {
   const [paying, setPaying] = useState(false)
   const [done, setDone] = useState<SaleResult | null>(null)
   const [cashDialog, setCashDialog] = useState<'open' | 'close' | null>(null)
+  const [amountFor, setAmountFor] = useState<{ key: string; seed: string } | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { sessionStorage.setItem(storageKey(store.store_id), JSON.stringify(cart)) }, [cart, store.store_id])
@@ -221,11 +223,29 @@ export function PosPage() {
                       </select>
                       <div className="flex items-center rounded-md border border-line">
                         <button type="button" aria-label="Menos" className="grid size-8 place-items-center hover:bg-mist" onClick={() => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, quantity: Math.max(round2(x.quantity - 1), p.allowsFraction ? 0.25 : 1) } : x)))}><Minus className="size-3.5" /></button>
-                        <QtyInput value={l.quantity} onChange={(q) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, quantity: q } : x)))} />
+                        <QtyInput value={l.quantity} onChange={(q) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, quantity: q } : x)))}
+                          onAmount={p.allowsFraction && p.price > 0 ? (seed) => {
+                            setAmountFor({ key: l.key, seed })
+                            const v = parseDecimal(seed)
+                            const sol = v !== null && !Number.isNaN(v) && Math.round(v * 100) / 100 === v ? solveForAmount(v, p.price) : null
+                            if (sol) setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, quantity: sol.value } : x)))
+                          } : undefined} />
                         <button type="button" aria-label="Más" className="grid size-8 place-items-center hover:bg-mist" onClick={() => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, quantity: round2(x.quantity + 1) } : x)))}><Plus className="size-3.5" /></button>
                       </div>
+                      {p.allowsFraction && p.price > 0 && amountFor?.key !== l.key && (
+                        <button type="button" title="Vender por monto: escriba cuánto dinero quiere llevar el cliente" aria-label={`Vender ${l.productName} por monto`}
+                          className="h-8 rounded-md border border-line px-2 text-xs font-semibold hover:bg-mist" onClick={() => setAmountFor({ key: l.key, seed: '' })}>{sym}</button>
+                      )}
                       <span className="ml-auto text-sm font-semibold tabular">{formatMoney(lineNet(l), sym)}</span>
                     </div>
+                    {amountFor?.key === l.key && p.allowsFraction && p.price > 0 && (
+                      <AmountRow seed={amountFor.seed} price={p.price} unitName={p.name} factor={p.factor} baseSymbol={l.baseSymbol} currency={sym}
+                        onQuantity={(q) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, quantity: q } : x)))}
+                        onClose={() => setAmountFor(null)} />
+                    )}
+                    {amountFor?.key !== l.key && p.allowsFraction && isPoundSymbol(l.baseSymbol) && !Number.isInteger(lineBaseQty(l)) && (
+                      <p className="text-xs text-gray-500">{poundsAndOunces(lineBaseQty(l))}</p>
+                    )}
                     {can('sales.discount') && (
                       <label className="flex items-center justify-end gap-2 text-xs text-gray-500">
                         Descuento
@@ -303,13 +323,70 @@ export function PosPage() {
   )
 }
 
-function QtyInput({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+function QtyInput({ value, onChange, onAmount }: { value: number; onChange: (n: number) => void; onAmount?: (seed: string) => void }) {
   const [text, setText] = useState(String(value))
   const [prev, setPrev] = useState(value)
   if (prev !== value) { setPrev(value); setText(String(value)) }
   return (
     <input aria-label="Cantidad" inputMode="decimal" value={text} className="h-8 w-16 border-x border-line text-center text-sm tabular focus:outline-none"
-      onChange={(e) => { setText(e.target.value); const n = parseDecimal(e.target.value); if (n !== null && !Number.isNaN(n) && n > 0) onChange(Math.round(n * 1e4) / 1e4) }} />
+      title={onAmount ? 'Escriba $ y un monto (p. ej. $100) para vender por monto' : undefined}
+      onChange={(e) => {
+        const shortcut = amountShortcut(e.target.value)
+        if (shortcut !== null && onAmount) { setText(String(value)); onAmount(shortcut); return }
+        setText(e.target.value); const n = parseDecimal(e.target.value); if (n !== null && !Number.isNaN(n) && n > 0) onChange(Math.round(n * 1e4) / 1e4)
+      }} />
+  )
+}
+
+/** «Vender por monto»: el cajero escribe cuánto dinero quiere llevar el cliente y se calcula la cantidad. */
+function AmountRow({ seed, price, unitName, factor, baseSymbol, currency, onQuantity, onClose }: {
+  seed: string; price: number; unitName: string; factor: number; baseSymbol: string; currency: string
+  onQuantity: (q: number) => void; onClose: () => void
+}) {
+  const [text, setText] = useState(seed)
+  const n = parseDecimal(text)
+  const amount = n !== null && !Number.isNaN(n) ? n : null
+  const sol = amount !== null ? solveForAmount(amount, price) : null
+  const badCents = amount !== null && Math.round(amount * 100) / 100 !== amount
+  const apply = (t: string) => {
+    setText(t)
+    const v = parseDecimal(t)
+    if (v === null || Number.isNaN(v) || Math.round(v * 100) / 100 !== v) return
+    const s = solveForAmount(v, price)
+    if (s) onQuantity(s.value)
+  }
+  const baseQty = sol ? Math.round(sol.value * factor * 1e4) / 1e4 : 0
+  return (
+    <div className="space-y-1 rounded-lg bg-brand-soft p-2">
+      <div className="flex items-center gap-2">
+        <label className="flex items-center gap-2 text-xs font-medium">
+          Monto a vender
+          <span className="flex items-center rounded-md border border-line bg-white">
+            <span className="pl-2 text-sm text-gray-500">{currency}</span>
+            <input aria-label="Monto a vender" inputMode="decimal" autoFocus value={text} placeholder="100" onChange={(e) => apply(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') onClose() }}
+              className="h-8 w-24 rounded-md px-2 text-right text-sm tabular focus:outline-none" />
+          </span>
+        </label>
+        <Button size="sm" variant="secondary" className="ml-auto" onClick={onClose}>Listo</Button>
+      </div>
+      {badCents ? (
+        <p className="text-xs font-medium text-red-600">Use como máximo 2 decimales en el monto.</p>
+      ) : sol && (
+        <>
+          <p className="text-xs">
+            Lleva <b className="tabular">{formatQty(sol.value, 3)} {factor === 1 && baseSymbol ? baseSymbol : unitName}</b>
+            {factor !== 1 && <> = <span className="tabular">{formatQty(baseQty, 3)} {baseSymbol}</span></>}
+            {isPoundSymbol(baseSymbol) && <> ({poundsAndOunces(baseQty)})</>}
+          </p>
+          {!sol.exact && (
+            <p className="flex items-center gap-1 text-xs font-medium text-amber-700">
+              <AlertTriangle className="size-3.5" />No se puede cobrar exactamente {formatMoney(amount, currency)}. Lo más cercano es {formatMoney(sol.total, currency)}.
+            </p>
+          )}
+        </>
+      )}
+    </div>
   )
 }
 

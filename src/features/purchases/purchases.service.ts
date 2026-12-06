@@ -129,7 +129,9 @@ export async function fetchPurchase(id: string) {
   }
 }
 
-export interface PurchaseLine { key: string; productId: string; productName: string; baseSymbol: string; presentations: PurchaseProduct['presentations']; presentationId: string; quantity: string; unitCost: string }
+export interface PurchaseLine { key: string; productId: string; productName: string; baseSymbol: string; presentations: PurchaseProduct['presentations']; presentationId: string; quantity: string; unitCost: string
+  /** «unit»: se escribe el costo unitario; «total»: se escribe el total de la factura y se calcula el costo. */
+  mode?: 'unit' | 'total'; invoiceTotal?: string }
 export interface CreatePurchaseInput {
   clientOpId: string
   supplierId: string | null
