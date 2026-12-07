@@ -51,6 +51,10 @@ jobs:
         run: |
           echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
           NDK_HOME="$ANDROID_NDK_LATEST_HOME" npx tauri android init --ci
+          # Pantalla principal propia: respeta la barra de estado, los botones y el teclado.
+          main=$(find src-tauri/gen/android/app/src/main/java -name MainActivity.kt | head -1)
+          [ -n "$main" ] || { echo "::error::No se encontró MainActivity.kt"; exit 1; }
+          cp src-tauri/android/MainActivity.kt "$main"
       - name: Compilar APK
         run: |
           code=$((1000000 + ${{ github.run_number }}))
