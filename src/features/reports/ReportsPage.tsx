@@ -139,6 +139,7 @@ function SalesReportView({ range }: { range: DateRange }) {
           <div className="space-y-1 border-t border-line pt-3 text-sm">
             <p className="flex justify-between"><span className="text-gray-600">Abonos recibidos de clientes</span><span className="font-semibold tabular">{formatMoney(d.collections.total, sym)}</span></p>
             {d.voided.count > 0 && <p className="flex justify-between text-red-600"><span>Ventas anuladas ({d.voided.count})</span><span className="tabular">{formatMoney(d.voided.total, sym)}</span></p>}
+            {d.edited.count > 0 && <p className="flex justify-between text-gray-600"><span>Ventas corregidas</span><span className="tabular">{d.edited.count}</span></p>}
           </div>
         </Card>
       </div>

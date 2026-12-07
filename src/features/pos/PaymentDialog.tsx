@@ -34,6 +34,14 @@ interface Props {
   onClose: () => void
   /** Aviso cuando alguien escanea un producto con el cobro abierto. */
   scanNotice?: string | null
+  /** Para reutilizar el cobro en «Editar venta». Sin estos, el cobro se ve igual que siempre. */
+  title?: string
+  totalLabel?: string
+  confirmLabel?: string
+  intro?: React.ReactNode
+  /** Oculta «¿Con cuánto paga?» y el vuelto (al editar se registra el monto exacto). */
+  hideCashReceived?: boolean
+  initialMode?: PayMode
 }
 
 const amt = (s: string) => {
@@ -54,11 +62,11 @@ const MODES: Array<{ key: PayMode; label: string; hint: string; icon: typeof Ban
  * Cobro de la venta. Lo habitual es contado (efectivo, tarjeta o transferencia):
  * un toque y confirmar. El crédito exige un cliente y queda como opción aparte.
  */
-export function PaymentDialog({ storeId, total, currency, customer, onCustomerChange, busy, error, onConfirm, onClose, scanNotice }: Props) {
+export function PaymentDialog({ storeId, total, currency, customer, onCustomerChange, busy, error, onConfirm, onClose, scanNotice, title = 'Cobrar venta', totalLabel = 'Total a cobrar', confirmLabel, intro, hideCashReceived = false, initialMode = 'cash' }: Props) {
   const { can } = useAuth()
   const canCredit = can('credit.sell')
   const canOverride = can('credit.override_limit')
-  const [mode, setMode] = useState<PayMode>('cash')
+  const [mode, setMode] = useState<PayMode>(initialMode)
   const [received, setReceived] = useState('')
   const [cardRef, setCardRef] = useState('')
   const [transferRef, setTransferRef] = useState('')
@@ -109,16 +117,17 @@ export function PaymentDialog({ storeId, total, currency, customer, onCustomerCh
   }
 
   return (
-    <Dialog open onClose={onClose} busy={busy} size="lg" title="Cobrar venta"
+    <Dialog open onClose={onClose} busy={busy} size="lg" title={title}
       footer={<>
         <Button variant="secondary" onClick={onClose} disabled={busy}>Volver</Button>
-        <Button size="lg" onClick={confirm} loading={busy}>{mode === 'credit' ? 'Confirmar venta al crédito' : 'Confirmar pago'}</Button>
+        <Button size="lg" onClick={confirm} loading={busy}>{confirmLabel ?? (mode === 'credit' ? 'Confirmar venta al crédito' : 'Confirmar pago')}</Button>
       </>}>
       <div className="space-y-4" onKeyDown={onEnter}>
         <div className="rounded-xl bg-ink px-4 py-3 text-white">
-          <p className="text-xs uppercase tracking-wide text-white/60">Total a cobrar</p>
+          <p className="text-xs uppercase tracking-wide text-white/60">{totalLabel}</p>
           <p className="text-3xl font-bold tabular">{formatMoney(total, currency)}</p>
         </div>
+        {intro}
         {scanNotice && <Alert tone="warning" title="No se agregó el producto escaneado">{scanNotice}</Alert>}
 
         {(localError || error) ? (
@@ -143,7 +152,7 @@ export function PaymentDialog({ storeId, total, currency, customer, onCustomerCh
           </div>
         </fieldset>
 
-        {mode === 'cash' && (
+        {mode === 'cash' && !hideCashReceived && (
           <div className="space-y-3">
             <TextField label="¿Con cuánto paga?" inputMode="decimal" value={received} onChange={(e) => setReceived(e.target.value)}
               placeholder={total.toFixed(2)} hint="Déjelo vacío si paga exacto." autoFocus />
@@ -178,7 +187,7 @@ export function PaymentDialog({ storeId, total, currency, customer, onCustomerCh
             <p className="text-sm text-gray-600">Reparta el total entre los medios que usa el cliente.</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <TextField label="Efectivo" inputMode="decimal" value={mixedCash} onChange={(e) => setMixedCash(e.target.value)} placeholder="0.00" autoFocus />
-              <TextField label="Efectivo recibido (para el vuelto)" inputMode="decimal" value={received} onChange={(e) => setReceived(e.target.value)} placeholder={mixedCash || '0.00'} disabled={amt(mixedCash) === 0} />
+              {!hideCashReceived && <TextField label="Efectivo recibido (para el vuelto)" inputMode="decimal" value={received} onChange={(e) => setReceived(e.target.value)} placeholder={mixedCash || '0.00'} disabled={amt(mixedCash) === 0} />}
               <TextField label="Tarjeta" inputMode="decimal" value={mixedCard} onChange={(e) => setMixedCard(e.target.value)} placeholder="0.00" />
               <TextField label="Referencia de tarjeta" value={cardRef} onChange={(e) => setCardRef(e.target.value)} maxLength={100} disabled={amt(mixedCard) === 0} />
               <TextField label="Transferencia" inputMode="decimal" value={mixedTransfer} onChange={(e) => setMixedTransfer(e.target.value)} placeholder="0.00" />
@@ -186,7 +195,7 @@ export function PaymentDialog({ storeId, total, currency, customer, onCustomerCh
               {amt(mixedCard) > 0 && <BankAccountSelect storeId={storeId} method="card" value={cardAccount} onChange={setCardAccount} label="Cuenta de la tarjeta" />}
               {amt(mixedTransfer) > 0 && <BankAccountSelect storeId={storeId} method="transfer" value={transferAccount} onChange={setTransferAccount} label="Cuenta de la transferencia" />}
             </div>
-            <Summary currency={currency} paid={s.paid} pending={s.credit} change={s.change} pendingLabel={canCredit ? 'Falta (queda al crédito)' : 'Falta por cobrar'} />
+            <Summary currency={currency} paid={s.paid} pending={s.credit} change={hideCashReceived ? 0 : s.change} pendingLabel={canCredit ? 'Falta (queda al crédito)' : 'Falta por cobrar'} />
           </div>
         )}
 

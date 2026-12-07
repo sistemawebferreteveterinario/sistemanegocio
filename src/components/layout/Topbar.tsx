@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronDown, LogOut, Menu, Repeat, UserRound } from 'lucide-react'
+import { ChevronDown, LogOut, Menu, Repeat, UserRound, UsersRound } from 'lucide-react'
+import { getDevice, onDeviceChange } from '@/features/auth/device'
 import { useAuth } from '@/features/auth/useAuth'
 import { initials } from '@/lib/format'
 
@@ -9,6 +10,9 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const name = context?.profile?.full_name || context?.profile?.email || 'Usuario'
+  // En un equipo autorizado, salir = volver al panel para que entre otra persona.
+  const hasDevice = useSyncExternalStore(onDeviceChange, () => getDevice()?.storeId === store?.store_id)
+  const switchUser = () => { setOpen(false); void signOut() }
 
   useEffect(() => {
     if (!open) return
@@ -31,6 +35,12 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
       </button>
       <p className="min-w-0 flex-1 truncate text-sm font-semibold text-graphite lg:hidden">{store?.store_name}</p>
       <div className="hidden flex-1 lg:block" />
+      {hasDevice && (
+        <button type="button" onClick={switchUser} data-testid="switch-user"
+          className="inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-medium text-graphite hover:bg-mist">
+          <UsersRound className="size-4" /> <span className="hidden sm:inline">Cambiar usuario</span>
+        </button>
+      )}
       <div className="relative" ref={menuRef}>
         <button
           type="button"
@@ -56,9 +66,15 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
                 <Repeat className="size-4" /> Cambiar establecimiento
               </Link>
             )}
-            <button role="menuitem" type="button" onClick={() => void signOut()} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50">
-              <LogOut className="size-4" /> Cerrar sesión
-            </button>
+            {hasDevice ? (
+              <button role="menuitem" type="button" onClick={switchUser} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-mist">
+                <UsersRound className="size-4" /> Cambiar usuario
+              </button>
+            ) : (
+              <button role="menuitem" type="button" onClick={() => void signOut()} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50">
+                <LogOut className="size-4" /> Cerrar sesión
+              </button>
+            )}
           </div>
         )}
       </div>

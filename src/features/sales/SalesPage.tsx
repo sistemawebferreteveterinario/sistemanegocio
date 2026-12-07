@@ -108,7 +108,9 @@ export function SalesPage() {
                 { header: 'Pago', cell: (s) => <TypeBadge type={s.sale_type} /> },
                 { header: 'Total', cell: (s) => <span className="font-medium">{formatMoney(s.total, sym)}</span>, align: 'right', mobile: 'value' },
                 { header: 'Saldo crédito', cell: (s) => (Number(s.credit_amount) > 0 ? formatMoney(s.credit_amount, sym) : '—'), align: 'right' },
-                { header: 'Estado', cell: (s) => (s.status === 'voided' ? <Badge tone="danger">Anulada</Badge> : <Badge tone="success">Completada</Badge>) },
+                { header: 'Estado', cell: (s) => (s.status === 'voided'
+                  ? (s.replaced_by_sale_id ? <Badge tone="neutral">Editada</Badge> : <Badge tone="danger">Anulada</Badge>)
+                  : s.replaces_sale_id ? <Badge tone="brand">Corregida</Badge> : <Badge tone="success">Completada</Badge>) },
               ]} />
             <div className="flex items-center justify-between border-t border-line px-4 py-3 text-sm text-gray-600">
               <span>{total} ventas</span>

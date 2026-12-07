@@ -42,6 +42,7 @@ export const salesReportSchema = z.object({
     profit_sales: nnum, profit_from_payments: nnum, profit_pending: nnum,
   }),
   voided: z.object({ count: num, total: num }),
+  edited: z.object({ count: num }).default({ count: 0 }),
   by_method: z.object({ cash: num, card: num, transfer: num, credit: num }),
   collections: z.object({ count: num, total: num, cash: num, card: num, transfer: num }),
   by_day: z.array(z.object({ day: z.string(), count: num, total: num, cash_total: num, credit: num, profit: nnum })),

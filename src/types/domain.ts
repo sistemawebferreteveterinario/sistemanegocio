@@ -13,6 +13,10 @@ export const storeContextSchema = z.object({
   role_code: z.string(),
   role_name: z.string(),
   session_idle_minutes: z.number().int(),
+  /** 'pin': entra solo con código desde un equipo autorizado. */
+  login_kind: z.enum(['email', 'pin']).default('email'),
+  is_owner: z.boolean().default(false),
+  has_pin: z.boolean().default(false),
   permissions: z.array(z.string()),
 })
 

@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { ArrowLeft, Ban, Boxes, CreditCard, Landmark, Printer, Wallet } from 'lucide-react'
+import { ArrowLeft, Ban, Boxes, CreditCard, History, Landmark, Pencil, Printer, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -17,6 +17,7 @@ import { useAuth, useStore } from '@/features/auth/useAuth'
 import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { cashKey, openTicket } from '@/features/pos/shared'
+import { withinEditWindow } from './editSale'
 import { fetchSale, fetchSaleCosts, PAYMENT_LABEL, TYPE_LABEL, voidSale, type SaleDetail } from './sales.service'
 
 export function SaleDetailPage() {
@@ -28,12 +29,15 @@ export function SaleDetailPage() {
   const showCost = can('products.view_cost')
   const costs = useQuery({ queryKey: ['sale-costs', id], queryFn: () => fetchSaleCosts(id), enabled: showCost && !!sale.data })
   const [voiding, setVoiding] = useState(false)
+  const navigate = useNavigate()
 
   if (sale.isLoading) return <Spinner />
   if (sale.error || !sale.data) return <Alert tone="error">{toUserMessage(sale.error)}</Alert>
   const s = sale.data
   const costByLine = new Map(costs.data?.lines.map((l) => [l.line_no, l]) ?? [])
   const voided = s.status === 'voided'
+  const edited = voided && !!s.replaced_by_sale_id
+  const canEdit = !voided && can('sales.edit') && withinEditWindow(s.created_at)
 
   return (
     <>
@@ -43,10 +47,24 @@ export function SaleDetailPage() {
         description={`${formatDateTime(s.created_at, store.timezone)} · ${s.seller_name}`}
         actions={<>
           <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openTicket(s.id)}>{voided ? 'Ver ticket' : 'Reimprimir ticket'}</Button>
+          {canEdit && <Button variant="secondary" icon={<Pencil className="size-4" />} onClick={() => navigate(`/ventas/${s.id}/editar`)} data-testid="edit-sale">Editar venta</Button>}
           {!voided && can('sales.void') && <Button variant="danger" icon={<Ban className="size-4" />} onClick={() => setVoiding(true)}>Anular</Button>}
         </>}
       />
-      {voided && (
+      {s.replaces_sale_id && (
+        <Alert tone="info" title="Venta corregida" className="mb-4">
+          Reemplaza a la venta <Link to={`/ventas/${s.replaces_sale_id}`} className="font-medium underline">{s.replaces_invoice}</Link>
+          {s.edited_by_name ? `, corregida por ${s.edited_by_name}` : ''}.
+        </Alert>
+      )}
+      {edited && (
+        <Alert tone="warning" title="Esta venta fue editada" className="mb-4">
+          <span className="flex items-center gap-1.5"><History className="size-4 shrink-0" aria-hidden="true" />
+            {formatDateTime(s.voided_at, store.timezone)} por {s.voided_by_name || 'usuario'} · {s.void_reason}</span>
+          <Link to={`/ventas/${s.replaced_by_sale_id}`} className="mt-1 inline-block font-medium underline">Ver la versión vigente: {s.replaced_by_invoice}</Link>
+        </Alert>
+      )}
+      {voided && !edited && (
         <Alert tone="error" title="Venta anulada" className="mb-4">
           {formatDateTime(s.voided_at, store.timezone)} por {s.voided_by_name || 'usuario'} · Motivo: {s.void_reason}
         </Alert>
@@ -75,7 +93,7 @@ export function SaleDetailPage() {
         </Card>
         <div className="space-y-4">
           <Card className="space-y-2 p-4 text-sm">
-            <Row label="Estado">{voided ? <Badge tone="danger">Anulada</Badge> : <Badge tone="success">Completada</Badge>}</Row>
+            <Row label="Estado">{edited ? <Badge tone="neutral">Editada</Badge> : voided ? <Badge tone="danger">Anulada</Badge> : s.replaces_sale_id ? <Badge tone="brand">Corregida</Badge> : <Badge tone="success">Completada</Badge>}</Row>
             <Row label="Tipo">{TYPE_LABEL[s.sale_type] ?? s.sale_type}</Row>
             <Row label="Cliente">{s.customer_name ?? 'Consumidor final'}</Row>
             <hr className="border-line" />

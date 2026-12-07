@@ -126,6 +126,39 @@ Deno.serve(async (req) => {
       return json({ user_id: userId, existing: !created }, 200, origin)
     }
 
+    // Usuario que entra solo con código de 4 dígitos (sin correo propio).
+    // Se crea con un correo interno no entregable y una contraseña aleatoria
+    // que nadie conoce: solo puede ingresar con su código desde un equipo autorizado.
+    if (action === 'create_profile') {
+      const fullName = typeof body.full_name === 'string' ? body.full_name.trim().slice(0, 60) : ''
+      const pin = body.pin
+      const isAdmin = body.admin === true
+      const perms = Array.isArray(body.permissions) ? body.permissions.filter((p): p is string => typeof p === 'string' && /^[a-z_.]{3,40}$/.test(p)).slice(0, 100) : []
+      if (fullName.length < 2) return json({ error: 'Escriba el nombre del usuario' }, 400, origin)
+      if (typeof pin !== 'string' || !/^\d{4}$/.test(pin)) return json({ error: 'El código debe tener exactamente 4 números' }, 400, origin)
+      if (!isAdmin && perms.length === 0) return json({ error: 'Marque al menos un permiso' }, 400, origin)
+
+      const random = crypto.getRandomValues(new Uint8Array(32))
+      const password = btoa(String.fromCharCode(...random))
+      const { data: createdUser, error: createError } = await admin.auth.admin.createUser({
+        email: `perfil-${crypto.randomUUID()}@pin.invalid`,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: fullName, pin_profile: true },
+      })
+      if (createError || !createdUser.user) return json({ error: 'No fue posible crear el usuario' }, 400, origin)
+      const userId = createdUser.user.id
+      const { data: memberId, error: memberError } = await admin.rpc('svc_create_pin_member', {
+        p_store: storeId, p_user: userId, p_actor: actorId, p_full_name: fullName, p_pin: pin, p_admin: isAdmin, p_permissions: perms,
+      })
+      if (memberError) {
+        await admin.auth.admin.deleteUser(userId) // compensación: no dejar usuarios huérfanos
+        const msg = memberError.code === '23514' || memberError.code === '23503' ? memberError.message : 'No fue posible registrar el usuario'
+        return json({ error: msg }, 400, origin)
+      }
+      return json({ member_id: memberId, user_id: userId }, 200, origin)
+    }
+
     if (action === 'reset_password') {
       const targetId = body.user_id
       if (typeof targetId !== 'string' || !UUID_RE.test(targetId)) return json({ error: 'Usuario no válido' }, 400, origin)

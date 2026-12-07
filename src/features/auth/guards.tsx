@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { toUserMessage } from '@/lib/errors'
 import { useAuth } from './useAuth'
 import type { PermissionRequirement } from './permissions'
+import { getDevice, setupSkipped } from './device'
 
 /** Exige sesión iniciada. */
 export function RequireAuth() {
@@ -15,7 +16,20 @@ export function RequireAuth() {
   const location = useLocation()
   if (initializing) return <PageLoader label="Verificando sesión…" />
   if (recoveryMode) return <Navigate to="/restablecer-contrasena" replace />
-  if (!session) return <Navigate to="/ingresar" replace state={{ from: location.pathname }} />
+  // En un equipo autorizado se vuelve al panel de usuarios; si no, al ingreso con correo.
+  if (!session) return getDevice() ? <Navigate to="/perfiles" replace /> : <Navigate to="/ingresar" replace state={{ from: location.pathname }} />
+  return <Outlet />
+}
+
+/**
+ * Un administrador que entró con correo en un equipo nuevo: se le ofrece
+ * crear su código y activar el panel de usuarios (puede dejarlo para después).
+ */
+export function RequireDeviceSetup() {
+  const { store, can } = useAuth()
+  if (store && store.login_kind === 'email' && can('users.manage') && getDevice()?.storeId !== store.store_id && !setupSkipped()) {
+    return <Navigate to="/configurar-equipo" replace />
+  }
   return <Outlet />
 }
 
@@ -50,7 +64,7 @@ export function RequirePermission({ need, children }: { need: PermissionRequirem
       <EmptyState
         icon={ShieldAlert}
         title="Acceso restringido"
-        description="Su rol no tiene permiso para ver esta sección. Si lo necesita, solicítelo al administrador."
+        description="Usted no tiene permiso para entrar aquí. Si lo necesita, pídaselo al administrador."
       />
     )
   }

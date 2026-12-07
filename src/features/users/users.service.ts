@@ -1,90 +1,83 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
+import { z } from 'zod'
 import { getSupabase } from '@/lib/supabase'
 import { AppError, unwrap } from '@/lib/errors'
 
-export async function fetchMembers(storeId: string) {
-  return unwrap(
-    await getSupabase()
-      .from('store_members')
-      .select('id, user_id, active, created_at, role_id, profile:profiles(full_name, email, phone), role:roles(id, code, name, is_system)')
-      .eq('store_id', storeId)
-      .order('created_at', { ascending: true }),
-  )
-}
-export type MemberRow = Awaited<ReturnType<typeof fetchMembers>>[number]
+const userSchema = z.object({
+  member_id: z.string().uuid(),
+  user_id: z.string().uuid(),
+  full_name: z.string(),
+  email: z.string().nullable(),
+  active: z.boolean(),
+  is_owner: z.boolean(),
+  login_kind: z.enum(['email', 'pin']),
+  is_admin: z.boolean(),
+  role_name: z.string(),
+  has_pin: z.boolean(),
+  pin_failed_attempts: z.number(),
+  locked: z.boolean(),
+  locked_until: z.string().nullable(),
+  last_login_at: z.string().nullable(),
+  created_at: z.string(),
+  permissions: z.array(z.string()),
+})
+export type StoreUser = z.infer<typeof userSchema>
 
-export async function fetchRoles(storeId: string) {
-  return unwrap(
-    await getSupabase()
-      .from('roles')
-      .select('id, code, name, description, is_system, role_permissions(permission_code)')
-      .eq('store_id', storeId)
-      .order('is_system', { ascending: false })
-      .order('name'),
-  )
+export async function fetchStoreUsers(storeId: string): Promise<StoreUser[]> {
+  const { data, error } = await getSupabase().rpc('list_store_users', { p_store_id: storeId })
+  if (error) throw error
+  const parsed = z.array(userSchema).safeParse(data)
+  if (!parsed.success) throw new AppError('Respuesta de usuarios con formato inesperado.')
+  return parsed.data
 }
-export type RoleRow = Awaited<ReturnType<typeof fetchRoles>>[number]
 
 export async function fetchPermissionCatalog() {
   return unwrap(await getSupabase().from('permissions').select('code, module, description, sort_order').order('sort_order'))
 }
 export type PermissionRow = Awaited<ReturnType<typeof fetchPermissionCatalog>>[number]
 
-export async function updateMember(memberId: string, roleId: string, active: boolean): Promise<void> {
-  const { error } = await getSupabase().rpc('update_store_member', { p_member_id: memberId, p_role_id: roleId, p_active: active })
-  if (error) throw error
-}
-
-export interface SaveRoleInput {
+export interface AccessInput {
   storeId: string
-  roleId: string | null
-  code: string
-  name: string
-  description: string
+  fullName: string
+  admin: boolean
   permissions: string[]
 }
 
-export async function saveRole(input: SaveRoleInput): Promise<string> {
-  const { data, error } = await getSupabase().rpc('save_role', {
-    p_store_id: input.storeId,
-    // La RPC acepta NULL para crear un rol nuevo (los tipos generados no expresan parámetros NULL).
-    p_role_id: input.roleId as string,
-    p_code: input.code,
-    p_name: input.name,
-    p_description: input.description,
-    p_permissions: input.permissions,
+/** Nuevo usuario que entra solo con su código (Edge Function `admin-users`). */
+export async function createPinUser(input: AccessInput & { pin: string }): Promise<void> {
+  const { error } = await getSupabase().functions.invoke('admin-users', {
+    body: { action: 'create_profile', store_id: input.storeId, full_name: input.fullName, pin: input.pin, admin: input.admin, permissions: input.admin ? [] : input.permissions },
+  })
+  if (error) throw await functionError(error)
+}
+
+export async function saveMemberAccess(memberId: string, input: AccessInput): Promise<void> {
+  const { error } = await getSupabase().rpc('save_member_access', {
+    p_store_id: input.storeId, p_member_id: memberId, p_full_name: input.fullName, p_admin: input.admin,
+    p_permissions: input.admin ? [] : input.permissions,
   })
   if (error) throw error
-  return data
 }
 
-export interface CreateUserInput {
-  store_id: string
-  email: string
-  full_name: string
-  role_id: string
-  password: string
+export async function setMemberActive(storeId: string, memberId: string, active: boolean): Promise<void> {
+  const { error } = await getSupabase().rpc('set_member_active', { p_store_id: storeId, p_member_id: memberId, p_active: active })
+  if (error) throw error
 }
 
-/**
- * Crea (o vincula) un usuario mediante la Edge Function `admin-users`.
- * La clave service_role vive solo en el servidor de Supabase; el frontend
- * envía el JWT del administrador y la función verifica users.manage.
- */
-export async function createUser(input: CreateUserInput): Promise<{ user_id: string; existing: boolean }> {
-  const { data, error } = await getSupabase().functions.invoke<{ user_id: string; existing: boolean }>('admin-users', {
-    body: { action: 'create_user', ...input },
-  })
-  if (error) throw await functionError(error)
-  if (!data) throw new AppError('Respuesta vacía del servidor.')
-  return data
+export async function unlockMember(storeId: string, memberId: string): Promise<void> {
+  const { error } = await getSupabase().rpc('unlock_member_pin', { p_store_id: storeId, p_member_id: memberId })
+  if (error) throw error
 }
 
-export async function resetMemberPassword(storeId: string, userId: string, password: string): Promise<void> {
-  const { error } = await getSupabase().functions.invoke('admin-users', {
-    body: { action: 'reset_password', store_id: storeId, user_id: userId, password },
-  })
-  if (error) throw await functionError(error)
+export async function fetchDevices(storeId: string) {
+  return unwrap(await getSupabase().from('pos_devices').select('id, name, created_at, last_used_at, revoked_at')
+    .eq('store_id', storeId).is('revoked_at', null).order('created_at', { ascending: false }))
+}
+export type DeviceRow = Awaited<ReturnType<typeof fetchDevices>>[number]
+
+export async function revokeDevice(storeId: string, deviceId: string): Promise<void> {
+  const { error } = await getSupabase().rpc('revoke_pos_device', { p_store_id: storeId, p_device_id: deviceId })
+  if (error) throw error
 }
 
 async function functionError(error: unknown): Promise<AppError> {
@@ -98,7 +91,7 @@ async function functionError(error: unknown): Promise<AppError> {
   }
   const msg = (error as { message?: string } | null)?.message ?? ''
   if (/Failed to send a request|Failed to fetch|not found/i.test(msg)) {
-    return new AppError('El servicio de usuarios no está disponible. Verifique que la Edge Function "admin-users" esté desplegada.')
+    return new AppError('El servicio de usuarios no está disponible. Revise su conexión a internet.')
   }
   return new AppError('No fue posible completar la operación de usuarios.')
 }

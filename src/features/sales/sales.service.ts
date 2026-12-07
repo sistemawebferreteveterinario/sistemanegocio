@@ -1,12 +1,14 @@
 import { z } from 'zod'
 import { getSupabase } from '@/lib/supabase'
 import { AppError, unwrap } from '@/lib/errors'
+import type { Json } from '@/types/database'
 import { dayStartIso, nextDay, sanitizeSearch } from '@/features/catalog/catalog.service'
+import type { PaymentInput } from '@/features/pos/cart'
 
 // Columnas visibles (los costos no se exponen por permisos de columna).
 const SALE_COLUMNS =
-  'id, invoice_code, sale_number, customer_id, cash_session_id, sale_type, status, subtotal, discount_total, total, paid_amount, credit_amount, cash_received, change_amount, customer_prev_balance, customer_new_balance, due_date, notes, created_by, created_at, voided_by, voided_at, void_reason'
-const ITEM_COLUMNS = 'id, line_no, product_id, product_name, product_sku, unit_name, quantity, base_quantity, unit_price, discount_amount, line_total'
+  'id, invoice_code, sale_number, customer_id, cash_session_id, sale_type, status, subtotal, discount_total, total, paid_amount, credit_amount, cash_received, change_amount, customer_prev_balance, customer_new_balance, due_date, notes, created_by, created_at, voided_by, voided_at, void_reason, replaces_sale_id, replaced_by_sale_id, edited_by'
+const ITEM_COLUMNS = 'id, line_no, product_id, product_unit_id, product_name, product_sku, unit_name, quantity, base_quantity, unit_price, discount_amount, line_total'
 
 export interface SaleFilters {
   search: string
@@ -59,7 +61,7 @@ export async function fetchSale(saleId: string) {
   const [items, payments, names] = await Promise.all([
     supa.from('sale_items').select(ITEM_COLUMNS).eq('sale_id', saleId).order('line_no'),
     supa.from('sale_payments').select('id, method, amount, reference, bank_account_id').eq('sale_id', saleId),
-    namesFor(sale.customer_id ? [sale.customer_id] : [], [sale.created_by, ...(sale.voided_by ? [sale.voided_by] : [])]),
+    namesFor(sale.customer_id ? [sale.customer_id] : [], [sale.created_by, ...(sale.voided_by ? [sale.voided_by] : []), ...(sale.edited_by ? [sale.edited_by] : [])]),
   ])
   const pays = unwrap(payments)
   // Nombre de la cuenta bancaria; quien no tiene «Bancos» solo ve las activas (si no, «Cuenta bancaria»).
@@ -75,12 +77,79 @@ export async function fetchSale(saleId: string) {
     customer_name: sale.customer_id ? names.customer.get(sale.customer_id) ?? '' : null,
     seller_name: names.user.get(sale.created_by) ?? '',
     voided_by_name: sale.voided_by ? names.user.get(sale.voided_by) ?? '' : null,
+    edited_by_name: sale.edited_by ? names.user.get(sale.edited_by) ?? '' : null,
+    // Número de la venta que reemplazó a esta, o de la que esta reemplaza (ediciones).
+    replaced_by_invoice: sale.replaced_by_sale_id ? await invoiceOf(sale.replaced_by_sale_id) : null,
+    replaces_invoice: sale.replaces_sale_id ? await invoiceOf(sale.replaces_sale_id) : null,
     items: unwrap(items),
     payments: pays.map((p) => ({ ...p, bank_account_name: p.bank_account_id ? accName.get(p.bank_account_id) ?? 'Cuenta bancaria' : null })),
     paid_on_credit: paidOnCredit,
   }
 }
 export type SaleDetail = Awaited<ReturnType<typeof fetchSale>>
+
+async function invoiceOf(saleId: string): Promise<string> {
+  const { data } = await getSupabase().from('sales').select('invoice_code').eq('id', saleId).maybeSingle()
+  return data?.invoice_code ?? ''
+}
+
+/** Datos extra de las presentaciones de la venta (¿admite fracciones?). */
+export async function fetchUnitFlags(unitIds: string[]): Promise<Map<string, boolean>> {
+  if (unitIds.length === 0) return new Map()
+  const rows = unwrap(await getSupabase().from('product_units').select('id, allows_fraction').in('id', unitIds))
+  return new Map(rows.map((r) => [r.id, r.allows_fraction]))
+}
+
+export interface EditSaleInput {
+  clientOpId: string
+  reason: string
+  items: Array<{ product_unit_id: string; quantity: number; discount_amount: number; source_item_id?: string }>
+  payments: PaymentInput[]
+  customerId: string | null
+  /** ISO; null = conservar la fecha original. */
+  saleDate: string | null
+  dueDate: string | null
+  notes: string | null
+  creditOverride: boolean
+}
+
+const editResultSchema = z.object({
+  sale_id: z.string(),
+  invoice_code: z.string(),
+  total: z.coerce.number(),
+  previous_invoice: z.string().optional(),
+  previous_total: z.coerce.number().optional(),
+  existing: z.boolean(),
+})
+export type EditSaleResult = z.infer<typeof editResultSchema>
+
+/**
+ * Edita una venta: el servidor anula la original y registra la corregida
+ * con un número nuevo, en una sola transacción. Si se repite con el mismo
+ * clientOpId (doble clic, internet intermitente), devuelve la misma edición.
+ */
+export async function editSale(storeId: string, saleId: string, e: EditSaleInput): Promise<EditSaleResult> {
+  const payments = e.payments.filter((p) => p.amount > 0)
+    .map((p) => ({ method: p.method, amount: p.amount, reference: p.reference ?? null, bank_account_id: p.bank_account_id ?? null }))
+  const { data, error } = await getSupabase().rpc('edit_sale', {
+    p_store_id: storeId,
+    p_sale_id: saleId,
+    p_client_op_id: e.clientOpId,
+    p_reason: e.reason,
+    p_items: e.items as unknown as Json,
+    p_payments: payments as unknown as Json,
+    // La RPC acepta NULL en los opcionales (los tipos generados no lo expresan).
+    p_customer_id: e.customerId as string,
+    p_sale_date: e.saleDate as string,
+    p_due_date: e.dueDate as string,
+    p_notes: e.notes as string,
+    p_credit_override: e.creditOverride,
+  })
+  if (error) throw error
+  const parsed = editResultSchema.safeParse(data)
+  if (!parsed.success) throw new AppError('Respuesta de edición con formato inesperado.')
+  return parsed.data
+}
 
 const costsSchema = z.object({
   cost_total: z.coerce.number(),

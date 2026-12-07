@@ -5,6 +5,7 @@ import { getSupabase } from '@/lib/supabase'
 import type { StoreContext } from '@/types/domain'
 import { fetchMyContext, signOut as doSignOut } from './auth.service'
 import { satisfies } from './permissions'
+import { getDevice } from './device'
 import { AuthContext, type AuthState } from './authContext'
 
 
@@ -59,6 +60,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const store = useMemo<StoreContext | null>(() => {
     if (!context || context.stores.length === 0) return null
     const chosen = context.stores.find((s) => s.store_id === selectedStoreId)
+      // En un equipo autorizado, la tienda del equipo.
+      ?? context.stores.find((s) => s.store_id === getDevice()?.storeId)
     if (chosen) return chosen
     return context.stores.length === 1 ? (context.stores[0] ?? null) : null
   }, [context, selectedStoreId])

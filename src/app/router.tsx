@@ -1,6 +1,8 @@
 import { createBrowserRouter } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { RequireAuth, RequirePermission, RequireStore } from '@/features/auth/guards'
+import { RequireAuth, RequireDeviceSetup, RequirePermission, RequireStore } from '@/features/auth/guards'
+import { ProfilePanelPage } from '@/features/auth/ProfilePanelPage'
+import { DeviceSetupPage } from '@/features/auth/DeviceSetupPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
@@ -17,6 +19,7 @@ import { InventoryPage } from '@/features/inventory/InventoryPage'
 import { PosPage } from '@/features/pos/PosPage'
 import { SalesPage } from '@/features/sales/SalesPage'
 import { SaleDetailPage } from '@/features/sales/SaleDetailPage'
+import { EditSalePage } from '@/features/sales/EditSalePage'
 import { TicketPage } from '@/features/sales/TicketPage'
 import { CustomersPage } from '@/features/customers/CustomersPage'
 import { CustomerDetailPage } from '@/features/customers/CustomerDetailPage'
@@ -39,6 +42,7 @@ import { NotFoundPage } from './NotFoundPage'
 
 export const router = createBrowserRouter([
   { path: '/ingresar', element: <LoginPage /> },
+  { path: '/perfiles', element: <ProfilePanelPage /> },
   { path: '/recuperar-contrasena', element: <ForgotPasswordPage /> },
   { path: '/restablecer-contrasena', element: <ResetPasswordPage /> },
   {
@@ -56,7 +60,10 @@ export const router = createBrowserRouter([
           { path: 'recibo/:id', element: <RequirePermission need="customers.view"><ReceiptPage /></RequirePermission> },
           { path: 'estado-cuenta/:id', element: <RequirePermission need="customers.view"><StatementPrintPage /></RequirePermission> },
           { path: 'cierre/:id', element: <RequirePermission need={{ anyOf: ['cash.operate', 'cash.manage'] }}><CashReportPage /></RequirePermission> },
+          { path: 'configurar-equipo', element: <DeviceSetupPage /> },
           {
+            element: <RequireDeviceSetup />,
+            children: [{
             element: <AppLayout />,
             children: [
               { index: true, element: <HomeRoute /> },
@@ -68,6 +75,7 @@ export const router = createBrowserRouter([
                 children: [
                   { index: true, element: <SalesPage /> },
                   { path: ':id', element: <SaleDetailPage /> },
+                  { path: ':id/editar', element: <RequirePermission need="sales.edit"><EditSalePage /></RequirePermission> },
                 ],
               },
               {
@@ -130,6 +138,7 @@ export const router = createBrowserRouter([
               },
               { path: '*', element: <NotFoundPage /> },
             ],
+            }],
           },
         ],
       },

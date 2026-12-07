@@ -49,7 +49,7 @@ export const NAVIGATION: NavSection[] = [
     items: [
       { label: 'Reportes', to: '/reportes', icon: BarChart3, need: 'reports.view', availableInPhase: 6 },
       { label: 'Auditoría', to: '/auditoria', icon: ScrollText, need: 'audit.view', availableInPhase: 6 },
-      { label: 'Usuarios y roles', to: '/usuarios', icon: UserCog, need: 'users.manage' },
+      { label: 'Usuarios', to: '/usuarios', icon: UserCog, need: 'users.manage' },
       { label: 'Configuración', to: '/configuracion', icon: Settings, need: 'settings.manage', availableInPhase: 6 },
     ],
   },

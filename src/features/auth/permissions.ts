@@ -12,6 +12,8 @@ export const PERMISSIONS = [
   'sales.discount',
   'sales.discount_override',
   'sales.void',
+  'sales.edit',
+  'sales.edit_date',
   'customers.view',
   'customers.manage',
   'credit.sell',

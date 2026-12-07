@@ -31,6 +31,8 @@ Orden (carpeta `supabase/migrations/`):
 15. `20261207013935_barcode_unique.sql` (Lector de código de barras: un código no puede repetirse entre productos y presentaciones)
 16. `20261207015521_cash_basis_profit.sql` (Ganancia cobrada: el crédito suma a la ganancia conforme el cliente abona)
 17. `20261207020202_product_images.sql` (Imágenes de productos: máximo 500 KB por archivo ya comprimido; la ruta debe estar en la carpeta del producto)
+18. `20261207023129_edit_sale.sql` (Editar ventas: la original queda «Editada» y la corregida recibe un número nuevo; permisos `sales.edit` y `sales.edit_date`; ventana de 30 días)
+19. `20261207023627_pin_profiles.sql` (Multiusuario: código de 4 dígitos por usuario, equipos autorizados, bloqueo por intentos, cierre por inactividad de 15 minutos)
 
 Opción A — Supabase CLI:
 ```bash
@@ -42,11 +44,15 @@ Opción B — SQL Editor del Dashboard: pegar y ejecutar cada archivo en orden.
 
 Antes de aplicarlas, se pueden probar localmente: `npm run test:db`.
 
-## 3. Desplegar la Edge Function de usuarios
+## 3. Desplegar las Edge Functions
 
 ```bash
 npx supabase functions deploy admin-users
+npx supabase functions deploy pin-auth --no-verify-jwt
 ```
+- `admin-users`: crear usuarios (con correo, o solo con código) y cambiar contraseñas. Exige sesión y el permiso `users.manage`.
+- `pin-auth`: panel de perfiles e ingreso con código. Va **sin** verificación de JWT (`verify_jwt = false` en `supabase/config.toml`) porque se usa antes de iniciar sesión; en su lugar exige el token del equipo autorizado (en la base solo se guarda su hash SHA-256) y el código, con bloqueo tras 5, 10 y 15 intentos fallidos. Autorizar un equipo sí exige la sesión de un administrador.
+
 `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` las inyecta Supabase automáticamente. Opcional: restringir CORS a su dominio:
 ```bash
 npx supabase secrets set ALLOWED_ORIGINS=https://pos.sudominio.com
@@ -74,7 +80,8 @@ npx supabase secrets set ALLOWED_ORIGINS=https://pos.sudominio.com
    );
    ```
    Crea: tienda, configuración, roles Administrador/Vendedor, unidades (unidad, libra, media libra, quintal = 100 lb, saco, kg, g, L, ml, galón), categorías iniciales y "Caja principal".
-3. Ingresar a la app con ese usuario. Los demás usuarios se crean desde **Usuarios y roles**.
+3. Ingresar a la app con ese usuario. Los demás usuarios se crean desde **Usuarios**.
+4. En ese primer ingreso el sistema le pide crear su código de 4 números y activar el equipo. Desde entonces, en ese equipo se muestra el panel de perfiles: cada persona toca su nombre y escribe su código.
 
 ## 6. Regenerar tipos tras aplicar migraciones
 ```bash

@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import { useAuth } from '@/features/auth/useAuth'
 import { useIdleLogout } from '@/features/auth/useIdleLogout'
+import { getDevice } from '@/features/auth/device'
 import { ScannerProvider } from '@/features/scanner/ScannerProvider'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
@@ -10,8 +11,8 @@ export function AppLayout() {
   const { store, signOut } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
   const onIdle = useCallback(() => {
-    void signOut('Su sesión se cerró por inactividad.')
-  }, [signOut])
+    void signOut(getDevice() ? `Se bloqueó tras ${store?.session_idle_minutes ?? 15} minutos sin uso.` : 'Su sesión se cerró por inactividad.')
+  }, [signOut, store?.session_idle_minutes])
   useIdleLogout(store?.session_idle_minutes ?? null, onIdle)
 
   return (

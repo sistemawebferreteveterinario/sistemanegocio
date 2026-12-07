@@ -856,6 +856,50 @@ export type Database = {
         }
         Relationships: []
       }
+      pos_devices: {
+        Row: {
+          id: string
+          store_id: string
+          token_hash: string
+          name: string
+          created_by: string
+          created_at: string
+          last_used_at: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+        }
+        Insert: {
+          id?: string
+          store_id: string
+          token_hash: string
+          name: string
+          created_by: string
+          created_at?: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+        }
+        Update: {
+          id?: string
+          store_id?: string
+          token_hash?: string
+          name?: string
+          created_by?: string
+          created_at?: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pos_devices_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_costs: {
         Row: {
           product_id: string
@@ -1560,6 +1604,9 @@ export type Database = {
           voided_by: string | null
           voided_at: string | null
           void_reason: string | null
+          replaces_sale_id: string | null
+          replaced_by_sale_id: string | null
+          edited_by: string | null
         }
         Insert: {
           id?: string
@@ -1590,6 +1637,9 @@ export type Database = {
           voided_by?: string | null
           voided_at?: string | null
           void_reason?: string | null
+          replaces_sale_id?: string | null
+          replaced_by_sale_id?: string | null
+          edited_by?: string | null
         }
         Update: {
           id?: string
@@ -1620,8 +1670,25 @@ export type Database = {
           voided_by?: string | null
           voided_at?: string | null
           void_reason?: string | null
+          replaces_sale_id?: string | null
+          replaced_by_sale_id?: string | null
+          edited_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "sales_replaced_by_fk"
+            columns: ["replaced_by_sale_id"]
+            isOneToOne: true
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_replaces_fk"
+            columns: ["replaces_sale_id"]
+            isOneToOne: true
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "sales_store_id_cash_session_id_fkey"
             columns: ["store_id", "cash_session_id"]
@@ -1682,6 +1749,13 @@ export type Database = {
           created_by: string | null
           updated_at: string
           updated_by: string | null
+          pin_hash: string | null
+          pin_set_at: string | null
+          pin_failed_attempts: number
+          pin_locked_until: string | null
+          login_kind: string
+          is_owner: boolean
+          last_login_at: string | null
         }
         Insert: {
           id?: string
@@ -1693,6 +1767,13 @@ export type Database = {
           created_by?: string | null
           updated_at?: string
           updated_by?: string | null
+          pin_hash?: string | null
+          pin_set_at?: string | null
+          pin_failed_attempts?: number
+          pin_locked_until?: string | null
+          login_kind?: string
+          is_owner?: boolean
+          last_login_at?: string | null
         }
         Update: {
           id?: string
@@ -1704,12 +1785,19 @@ export type Database = {
           created_by?: string | null
           updated_at?: string
           updated_by?: string | null
+          pin_hash?: string | null
+          pin_set_at?: string | null
+          pin_failed_attempts?: number
+          pin_locked_until?: string | null
+          login_kind?: string
+          is_owner?: boolean
+          last_login_at?: string | null
         }
         Relationships: [
           {
             foreignKeyName: "store_members_store_id_fkey"
             columns: ["store_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "stores"
             referencedColumns: ["id"]
           },
@@ -1995,12 +2083,14 @@ export type Database = {
       create_sale: { Args: { p_store_id: string; p_client_op_id: string; p_items: Json; p_payments?: Json; p_customer_id?: string; p_global_discount?: number; p_cash_received?: number; p_due_date?: string; p_notes?: string; p_credit_override?: boolean }; Returns: Json }
       dashboard_summary: { Args: { p_store_id: string }; Returns: Json }
       deposit_cash_to_bank: { Args: { p_store_id: string; p_account_id: string; p_amount: number; p_description: string; p_client_op_id: string }; Returns: number }
+      edit_sale: { Args: { p_store_id: string; p_sale_id: string; p_client_op_id: string; p_reason: string; p_items: Json; p_payments?: Json; p_customer_id?: string; p_sale_date?: string; p_due_date?: string; p_notes?: string; p_credit_override?: boolean }; Returns: Json }
       get_audit_log: { Args: { p_store_id: string; p_from: string; p_to: string; p_user_id?: string; p_entity?: string; p_search?: string; p_limit?: number; p_offset?: number }; Returns: Json }
       get_cash_session: { Args: { p_session_id: string }; Returns: Json }
       get_inventory_movements: { Args: { p_store_id: string; p_product_id?: string; p_type?: string; p_from?: string; p_to?: string; p_limit?: number; p_offset?: number }; Returns: Json }
       get_my_cash_session: { Args: { p_store_id: string }; Returns: Json }
       get_my_context: { Args: Record<PropertyKey, never>; Returns: Json }
       get_sale_costs: { Args: { p_sale_id: string }; Returns: Json }
+      list_store_users: { Args: { p_store_id: string }; Returns: Json }
       open_cash_session: { Args: { p_store_id: string; p_register_id: string; p_opening_amount: number; p_notes?: string }; Returns: string }
       provision_store: { Args: { p_store_name: string; p_admin_user_id: string; p_admin_full_name?: string }; Returns: string }
       register_bank_movement: { Args: { p_store_id: string; p_account_id: string; p_type: string; p_amount: number; p_description: string; p_client_op_id: string }; Returns: number }
@@ -2012,12 +2102,21 @@ export type Database = {
       report_purchases: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
       report_receivables: { Args: { p_store_id: string }; Returns: Json }
       report_sales: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
+      revoke_pos_device: { Args: { p_store_id: string; p_device_id: string }; Returns: undefined }
       sales_totals: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
+      save_member_access: { Args: { p_store_id: string; p_member_id: string; p_full_name: string; p_admin: boolean; p_permissions: string[] }; Returns: undefined }
       save_role: { Args: { p_store_id: string; p_role_id: string; p_code: string; p_name: string; p_description: string; p_permissions: string[] }; Returns: string }
+      set_member_active: { Args: { p_store_id: string; p_member_id: string; p_active: boolean }; Returns: undefined }
+      set_member_pin: { Args: { p_store_id: string; p_member_id: string; p_pin: string }; Returns: undefined }
       svc_add_store_member: { Args: { p_store: string; p_user: string; p_role: string; p_actor: string; p_full_name?: string }; Returns: string }
+      svc_create_pin_member: { Args: { p_store: string; p_user: string; p_actor: string; p_full_name: string; p_pin: string; p_admin: boolean; p_permissions: string[] }; Returns: string }
+      svc_device_profiles: { Args: { p_token_hash: string }; Returns: Json }
       svc_find_user_by_email: { Args: { p_email: string }; Returns: string }
+      svc_pin_check: { Args: { p_token_hash: string; p_member_id: string; p_pin: string }; Returns: Json }
+      svc_register_device: { Args: { p_user: string; p_store: string; p_token_hash: string; p_name: string }; Returns: Json }
       svc_user_has_permission: { Args: { p_user: string; p_store: string; p_perm: string }; Returns: boolean }
       unit_conversion_factor: { Args: { p_from: string; p_to: string }; Returns: number }
+      unlock_member_pin: { Args: { p_store_id: string; p_member_id: string }; Returns: undefined }
       update_store_member: { Args: { p_member_id: string; p_role_id: string; p_active: boolean }; Returns: undefined }
       void_customer_payment: { Args: { p_store_id: string; p_payment_id: string; p_reason: string }; Returns: undefined }
       void_purchase: { Args: { p_store_id: string; p_purchase_id: string; p_reason: string }; Returns: undefined }

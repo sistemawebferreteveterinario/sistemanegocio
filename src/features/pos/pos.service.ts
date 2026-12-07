@@ -150,6 +150,15 @@ export async function searchCustomers(storeId: string, search: string): Promise<
   return rows.map((r) => ({ ...r, credit_limit: Number(r.credit_limit), balance: balances.get(r.id) ?? 0 }))
 }
 
+/** Un cliente por id, con su saldo (para editar una venta ya hecha). Inactivo o sin permiso → null. */
+export async function fetchPosCustomer(storeId: string, id: string): Promise<PosCustomer | null> {
+  const row = unwrap(await getSupabase().from('customers').select('id, full_name, phone, id_number, credit_limit, credit_days, credit_blocked')
+    .eq('store_id', storeId).eq('id', id).maybeSingle())
+  if (!row) return null
+  const balances = await fetchBalances([row.id])
+  return { ...row, credit_limit: Number(row.credit_limit), balance: balances.get(row.id) ?? 0 }
+}
+
 async function fetchBalances(ids: string[]): Promise<Map<string, number>> {
   if (ids.length === 0) return new Map()
   const rows = unwrap(await getSupabase().from('customer_accounts').select('customer_id, balance').in('customer_id', ids))

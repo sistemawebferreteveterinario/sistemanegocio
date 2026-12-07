@@ -12,6 +12,7 @@ const sales: SalesReport = {
   cost_visible: true,
   totals: { count: 6, total: 1254, subtotal: 1254, discounts: 0, paid: 1054, credit: 200, cash_count: 5, cash_total: 1054, credit_count: 1, credit_sales_total: 200, average: 209, cost: 967.88, profit: 250.5, profit_sales: 286.12, profit_from_payments: 10, profit_pending: 45.62 },
   voided: { count: 1, total: 36 },
+  edited: { count: 0 },
   by_method: { cash: 1054, card: 0, transfer: 0, credit: 200 },
   collections: { count: 1, total: 50, cash: 50, card: 0, transfer: 0 },
   by_day: [day('2026-01-15', 400), day('2026-01-20', 254, 200), day('2026-03-02', 600)],

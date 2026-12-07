@@ -14,6 +14,7 @@ import { useAuth, useStore } from '@/features/auth/useAuth'
 import { changePassword } from '@/features/auth/auth.service'
 import { passwordSchema } from '@/features/auth/passwordPolicy'
 import { getSupabase } from '@/lib/supabase'
+import { MyPinCard } from './MyPinCard'
 import { AppError, toUserMessage } from '@/lib/errors'
 
 const profileSchema = z.object({
@@ -65,13 +66,17 @@ export function ProfilePage() {
           <CardBody>
             <form noValidate onSubmit={pForm.handleSubmit((v) => saveProfile.mutate(v))} className="space-y-4">
               {saveProfile.error && <Alert tone="error">{toUserMessage(saveProfile.error)}</Alert>}
-              <TextField label="Correo electrónico" value={profile?.email ?? ''} disabled hint="El correo solo puede cambiarlo el administrador del sistema." />
+              {store.login_kind === 'email' && (
+                <TextField label="Correo electrónico" value={profile?.email ?? ''} disabled hint="El correo solo puede cambiarlo el administrador del sistema." />
+              )}
               <TextField label="Nombre completo" required error={pForm.formState.errors.full_name?.message} {...pForm.register('full_name')} />
               <TextField label="Teléfono" type="tel" error={pForm.formState.errors.phone?.message} {...pForm.register('phone')} />
               <Button type="submit" loading={saveProfile.isPending} icon={<Save className="size-4" />}>Guardar</Button>
             </form>
           </CardBody>
         </Card>
+        <MyPinCard />
+        {store.login_kind === 'email' && (
         <Card>
           <CardHeader title="Cambiar contraseña" description="Mínimo 10 caracteres, con mayúscula, minúscula y número." />
           <CardBody>
@@ -84,6 +89,7 @@ export function ProfilePage() {
             </form>
           </CardBody>
         </Card>
+        )}
       </div>
     </>
   )
