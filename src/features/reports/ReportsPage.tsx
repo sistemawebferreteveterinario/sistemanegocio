@@ -105,11 +105,10 @@ function SalesReportView({ range }: { range: DateRange }) {
   return (
     <div className="space-y-4">
       <div className="flex justify-end"><ExportButtons build={() => salesDoc(d, ctx)} /></div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {/* Igual que el panel principal: lo cobrado no incluye el crédito; los abonos sí. */}
         <Metric tone="dark" label="Cobrado" value={formatMoney(t.paid + d.collections.total, sym)} hint={`Contado ${formatMoney(t.paid, sym)} + abonos ${formatMoney(d.collections.total, sym)}`} />
         <Metric label="Vendido al crédito" value={formatMoney(t.credit, sym)} tone={t.credit > 0 ? 'warn' : undefined} hint={`${t.credit_count} ventas con saldo · aparte, no suma a lo cobrado`} />
-        <Metric label="Total vendido" value={formatMoney(t.total, sym)} hint={`Contado + crédito · ${t.count} ${t.count === 1 ? 'venta' : 'ventas'}`} />
         {d.cost_visible
           ? <Metric label="Ganancia cobrada" value={formatMoney(t.profit, sym)} hint={(t.profit_pending ?? 0) > 0 ? `Falta cobrar ${formatMoney(t.profit_pending, sym)} de ganancia` : 'Contado + abonos recibidos'} />
           : <Metric label="Descuentos" value={formatMoney(t.discounts, sym)} />}
