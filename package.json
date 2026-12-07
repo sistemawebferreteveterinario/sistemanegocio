@@ -23,11 +23,14 @@
     "@supabase/supabase-js": "^2.120.0",
     "@tanstack/react-query": "^5.108.4",
     "clsx": "^2.1.1",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "^1.87.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.92.0",
     "react-router-dom": "^7.18.7",
+    "write-excel-file": "4.1.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

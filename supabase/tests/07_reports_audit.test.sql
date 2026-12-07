@@ -83,7 +83,9 @@ select tests.eq(jsonb_array_length(:'rs'::jsonb->'by_day'), 1, 'un día con vent
 select tests.eq(jsonb_array_length(:'rs'::jsonb->'by_seller'), 2, 'dos vendedores');
 select tests.eq(:'rs'::jsonb#>>'{by_seller,0,name}', 'Admin Reportes', 'el que más vendió va primero');
 select tests.throws(format($$select public.report_sales(%L, %L, %L)$$, :'st', :'today', (:'today'::date - 1)), '22023', 'rango invertido');
-select tests.throws(format($$select public.report_sales(%L, %L, %L)$$, :'st', (:'today'::date - 400), :'today'), '22023', 'rango mayor a un año');
+select tests.eq((public.report_sales(:'st', (:'today'::date - 800), :'today')#>>'{totals,count}')::int, (:'rs'::jsonb#>>'{totals,count}')::int, 'rango de más de un año permitido (2 años)');
+select tests.eq((public.report_products(:'st', (:'today'::date - 3000), :'today', 5000)#>>'{product_count}')::int, 1, 'productos en un rango de varios años');
+select tests.throws(format($$select public.report_sales(%L, %L, %L)$$, :'st', '1999-12-31', :'today'), '22023', 'fecha anterior al 2000 rechazada');
 select tests.eq((public.report_sales(:'st', (:'today'::date - 30), (:'today'::date - 1))#>>'{totals,count}')::int, 0, 'días sin ventas');
 
 -- Productos

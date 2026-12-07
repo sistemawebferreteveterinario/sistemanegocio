@@ -15,9 +15,12 @@ import { todayIn } from '@/features/customers/shared'
 import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { cn } from '@/lib/cn'
-import { downloadCsv, toCsv } from './csv'
-import { rangeFor } from './range'
-import { DailyBars, Metric, periodLabel, RangeFilter, ReportActions, SectionTitle, ShareRow, type DateRange } from './components'
+import { rangeDays, rangeFor } from './range'
+import { DailyBars, Metric, periodLabel, RangeFilter, SectionTitle, ShareRow, type DateRange } from './components'
+import { ExportButtons } from './export/ExportButtons'
+import { useDocContext } from './export/useDocContext'
+import { monthLabel } from './export/doc'
+import { cashDoc, inventoryDoc, productsDoc, purchasesDoc, receivablesDoc, salesByMonth, salesDoc } from './export/builders'
 import {
   fetchCashReport, fetchInventoryReport, fetchProductsReport, fetchPurchasesReport, fetchReceivablesReport, fetchSalesReport,
 } from './reports.service'
@@ -87,6 +90,7 @@ const fileStamp = (r: DateRange) => (r.from === r.to ? r.from : `${r.from}_a_${r
 function SalesReportView({ range }: { range: DateRange }) {
   const store = useStore()
   const sym = store.currency_symbol
+  const ctx = useDocContext(periodLabel(range, store.timezone), fileStamp(range))
   const q = useQuery({ queryKey: ['report-sales', store.store_id, range.from, range.to], queryFn: () => fetchSalesReport(store.store_id, range.from, range.to) })
   if (!q.data) return <Loading q={q} />
   const d = q.data
@@ -95,18 +99,12 @@ function SalesReportView({ range }: { range: DateRange }) {
     return <Card><EmptyState icon={BarChart3} title="Sin ventas en este periodo" description="Elija otro periodo para ver resultados." /></Card>
   }
   const methodMax = Math.max(d.by_method.cash, d.by_method.card, d.by_method.transfer, d.by_method.credit)
-  const exportCsv = () => downloadCsv(`ventas_${fileStamp(range)}`, toCsv(d.by_day, [
-    { header: 'Fecha', value: (r) => r.day },
-    { header: 'Ventas', value: (r) => r.count },
-    { header: 'Total', value: (r) => r.total },
-    { header: 'De contado', value: (r) => r.cash_total },
-    { header: 'Al crédito', value: (r) => r.credit },
-    ...(d.cost_visible ? [{ header: 'Ganancia', value: (r: (typeof d.by_day)[number]) => r.profit }] : []),
-  ]))
-
+  // Periodos largos (más de 2 meses): gráfico y tabla por mes para que se lean bien.
+  const monthly = rangeDays(range.from, range.to) > 62
+  const months = monthly ? salesByMonth(d.by_day) : []
   return (
     <div className="space-y-4">
-      <div className="flex justify-end"><ReportActions onExport={exportCsv} /></div>
+      <div className="flex justify-end"><ExportButtons build={() => salesDoc(d, ctx)} /></div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Metric tone="dark" label="Total vendido" value={formatMoney(t.total, sym)} hint={`${t.count} ${t.count === 1 ? 'venta' : 'ventas'} · promedio ${formatMoney(t.average, sym)}`} />
         <Metric label="De contado" value={formatMoney(t.cash_total, sym)} hint={`${t.cash_count} ventas pagadas completas`} />
@@ -118,9 +116,11 @@ function SalesReportView({ range }: { range: DateRange }) {
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card className="p-4">
-          {d.by_day.length >= 2
-            ? <DailyBars days={d.by_day} currency={sym} timeZone={store.timezone} />
-            : <p className="text-sm text-gray-500">El gráfico por día aparece al elegir un periodo de varios días.</p>}
+          {monthly && months.length >= 2
+            ? <DailyBars days={months.map((m) => ({ day: `${m.month}-01`, total: m.total, count: m.count }))} currency={sym} timeZone={store.timezone} title="Ventas por mes" labelOf={monthLabel} />
+            : d.by_day.length >= 2
+              ? <DailyBars days={d.by_day} currency={sym} timeZone={store.timezone} />
+              : <p className="text-sm text-gray-500">El gráfico aparece al elegir un periodo de varios días.</p>}
         </Card>
         <Card className="space-y-3 p-4">
           <SectionTitle>¿Cómo pagaron?</SectionTitle>
@@ -135,9 +135,18 @@ function SalesReportView({ range }: { range: DateRange }) {
         </Card>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 2xl:grid-cols-2">
         <Card>
-          <div className="p-4 pb-0"><SectionTitle>Por día</SectionTitle></div>
+          <div className="p-4 pb-0"><SectionTitle aside={monthly ? <span className="text-xs text-gray-500">El detalle por día está en el Excel y el PDF</span> : undefined}>{monthly ? 'Por mes' : 'Por día'}</SectionTitle></div>
+          {monthly ? (
+            <DataTable rows={[...months].reverse()} rowKey={(r) => r.month} columns={[
+              { header: 'Mes', cell: (r) => <span className="whitespace-nowrap capitalize">{monthLabel(r.month)}</span>, mobile: 'title' },
+              { header: 'Ventas', cell: (r) => r.count, align: 'right' },
+              { header: 'Contado', cell: (r) => formatMoney(r.cash_total, sym), align: 'right' },
+              { header: 'Crédito', cell: (r) => formatMoney(r.credit, sym), align: 'right' },
+              { header: 'Total', cell: (r) => formatMoney(r.total, sym), align: 'right', mobile: 'value' },
+            ]} />
+          ) : (
           <DataTable rows={[...d.by_day].reverse()} rowKey={(r) => r.day} columns={[
             { header: 'Fecha', cell: (r) => <span className="whitespace-nowrap">{formatDate(r.day, store.timezone)}</span>, mobile: 'title' },
             { header: 'Ventas', cell: (r) => r.count, align: 'right' },
@@ -145,6 +154,7 @@ function SalesReportView({ range }: { range: DateRange }) {
             { header: 'Crédito', cell: (r) => formatMoney(r.credit, sym), align: 'right' },
             { header: 'Total', cell: (r) => formatMoney(r.total, sym), align: 'right', mobile: 'value' },
           ]} />
+          )}
         </Card>
         <Card>
           <div className="p-4 pb-0"><SectionTitle>Por vendedor</SectionTitle></div>
@@ -167,19 +177,15 @@ function ProductsReportView({ range }: { range: DateRange }) {
   const store = useStore()
   const navigate = useNavigate()
   const sym = store.currency_symbol
+  const ctx = useDocContext(periodLabel(range, store.timezone), fileStamp(range))
   const q = useQuery({ queryKey: ['report-products', store.store_id, range.from, range.to], queryFn: () => fetchProductsReport(store.store_id, range.from, range.to) })
   if (!q.data) return <Loading q={q} />
   const d = q.data
   if (d.products.length === 0) return <Card><EmptyState icon={Package} title="Sin ventas en este periodo" description="Elija otro periodo para ver los productos vendidos." /></Card>
   const catMax = Math.max(...d.categories.map((c) => c.revenue), 1)
-  const exportCsv = () => downloadCsv(`productos_${fileStamp(range)}`, toCsv(d.products, [
-    { header: 'Código', value: (r) => r.sku }, { header: 'Producto', value: (r) => r.name }, { header: 'Categoría', value: (r) => r.category },
-    { header: 'Cantidad', value: (r) => r.quantity }, { header: 'Unidad', value: (r) => r.unit }, { header: 'Vendido', value: (r) => r.revenue },
-    ...(d.cost_visible ? [{ header: 'Costo', value: (r: (typeof d.products)[number]) => r.cost }, { header: 'Ganancia', value: (r: (typeof d.products)[number]) => r.profit }] : []),
-  ]))
   return (
     <div className="space-y-4">
-      <div className="flex justify-end"><ReportActions onExport={exportCsv} /></div>
+      <div className="flex justify-end"><ExportButtons build={async () => productsDoc(await fetchProductsReport(store.store_id, range.from, range.to, 5000), ctx)} /></div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card>
           <div className="p-4 pb-0"><SectionTitle aside={<span className="text-xs text-gray-500">{d.product_count} productos vendidos</span>}>Más vendidos</SectionTitle></div>
@@ -207,15 +213,11 @@ function InventoryReportView() {
   const navigate = useNavigate()
   const sym = store.currency_symbol
   const [onlyLow, setOnlyLow] = useState(false)
+  const ctx = useDocContext(null, todayIn(store.timezone))
   const q = useQuery({ queryKey: ['report-inventory', store.store_id], queryFn: () => fetchInventoryReport(store.store_id) })
   if (!q.data) return <Loading q={q} />
   const d = q.data
   const rows = onlyLow ? d.rows.filter((r) => r.low) : d.rows
-  const exportCsv = () => downloadCsv(`inventario_${todayIn(store.timezone)}`, toCsv(rows, [
-    { header: 'Código', value: (r) => r.sku }, { header: 'Producto', value: (r) => r.name }, { header: 'Categoría', value: (r) => r.category },
-    { header: 'Existencia', value: (r) => r.stock }, { header: 'Unidad', value: (r) => r.unit }, { header: 'Mínimo', value: (r) => r.min_stock },
-    ...(d.cost_visible ? [{ header: 'Costo promedio', value: (r: (typeof rows)[number]) => r.avg_cost }, { header: 'Valor', value: (r: (typeof rows)[number]) => r.value }] : []),
-  ]))
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -229,7 +231,7 @@ function InventoryReportView() {
           <input type="checkbox" className="size-4 accent-ink" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} />
           Mostrar sólo los que hay que reponer
         </label>
-        <ReportActions onExport={exportCsv} />
+        <ExportButtons build={() => inventoryDoc(d, ctx)} />
       </div>
       <Card>
         {rows.length === 0 ? <EmptyState icon={Boxes} title={onlyLow ? 'Nada por reponer' : 'Sin productos con inventario'} /> : (
@@ -257,16 +259,12 @@ function ReceivablesReportView() {
   const store = useStore()
   const navigate = useNavigate()
   const sym = store.currency_symbol
+  const ctx = useDocContext(null, todayIn(store.timezone))
   const q = useQuery({ queryKey: ['report-receivables', store.store_id], queryFn: () => fetchReceivablesReport(store.store_id) })
   if (!q.data) return <Loading q={q} />
   const d = q.data
   const t = d.totals
   const overdue = t.d30 + t.d60 + t.d90 + t.d90p
-  const exportCsv = () => downloadCsv(`cuentas_por_cobrar_${d.as_of}`, toCsv(d.rows, [
-    { header: 'Cliente', value: (r) => r.name }, { header: 'Teléfono', value: (r) => r.phone }, { header: 'Al día', value: (r) => r.current },
-    { header: '1-30 días', value: (r) => r.d30 }, { header: '31-60 días', value: (r) => r.d60 }, { header: '61-90 días', value: (r) => r.d90 },
-    { header: 'Más de 90', value: (r) => r.d90p }, { header: 'Total', value: (r) => r.total }, { header: 'Días de atraso', value: (r) => r.max_late },
-  ]))
   if (d.rows.length === 0) return <Card><EmptyState icon={ReceiptText} title="Nadie debe" description="No hay saldos pendientes de clientes." /></Card>
   return (
     <div className="space-y-4">
@@ -276,7 +274,7 @@ function ReceivablesReportView() {
         <Metric label="Vencido" value={formatMoney(overdue, sym)} tone={overdue > 0 ? 'warn' : undefined} hint={`Al ${formatDate(d.as_of, store.timezone)}`} />
         <Metric label="Más de 90 días" value={formatMoney(t.d90p, sym)} tone={t.d90p > 0 ? 'bad' : undefined} hint="Difícil de cobrar" />
       </div>
-      <div className="flex justify-end"><ReportActions onExport={exportCsv} /></div>
+      <div className="flex justify-end"><ExportButtons build={() => receivablesDoc(d, ctx)} /></div>
       <Card>
         <DataTable rows={d.rows} rowKey={(r) => r.customer_id} onRowClick={(r) => navigate(`/clientes/${r.customer_id}`)}
           columns={[
@@ -302,13 +300,11 @@ const money0 = (v: number, sym: string) => (v ? formatMoney(v, sym) : '—')
 function PurchasesReportView({ range }: { range: DateRange }) {
   const store = useStore()
   const sym = store.currency_symbol
+  const ctx = useDocContext(periodLabel(range, store.timezone), fileStamp(range))
   const q = useQuery({ queryKey: ['report-purchases', store.store_id, range.from, range.to], queryFn: () => fetchPurchasesReport(store.store_id, range.from, range.to) })
   if (!q.data) return <Loading q={q} />
   const d = q.data
   if (d.totals.count === 0) return <Card><EmptyState icon={Truck} title="Sin compras en este periodo" /></Card>
-  const exportCsv = () => downloadCsv(`compras_${fileStamp(range)}`, toCsv(d.by_supplier, [
-    { header: 'Proveedor', value: (r) => r.name }, { header: 'Compras', value: (r) => r.count }, { header: 'Total', value: (r) => r.total }, { header: 'Última', value: (r) => r.last_date },
-  ]))
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
@@ -316,7 +312,7 @@ function PurchasesReportView({ range }: { range: DateRange }) {
         <Metric label="Pagado con efectivo de caja" value={formatMoney(d.totals.from_cash, sym)} />
         <Metric label="Proveedores" value={d.by_supplier.length} />
       </div>
-      <div className="flex justify-end"><ReportActions onExport={exportCsv} /></div>
+      <div className="flex justify-end"><ExportButtons build={() => purchasesDoc(d, ctx)} /></div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <Card>
           <div className="p-4 pb-0"><SectionTitle>Por proveedor</SectionTitle></div>
@@ -347,15 +343,11 @@ function CashReportView({ range }: { range: DateRange }) {
   const store = useStore()
   const navigate = useNavigate()
   const sym = store.currency_symbol
+  const ctx = useDocContext(periodLabel(range, store.timezone), fileStamp(range))
   const q = useQuery({ queryKey: ['report-cash', store.store_id, range.from, range.to], queryFn: () => fetchCashReport(store.store_id, range.from, range.to) })
   if (!q.data) return <Loading q={q} />
   const d = q.data
   if (d.totals.sessions === 0) return <Card><EmptyState icon={Wallet} title="Sin cierres de caja en este periodo" /></Card>
-  const exportCsv = () => downloadCsv(`cierres_${fileStamp(range)}`, toCsv(d.rows, [
-    { header: 'Caja', value: (r) => r.register }, { header: 'Cajero', value: (r) => r.cashier }, { header: 'Apertura', value: (r) => r.opened_at },
-    { header: 'Cierre', value: (r) => r.closed_at }, { header: 'Esperado', value: (r) => r.expected }, { header: 'Contado', value: (r) => r.counted },
-    { header: 'Diferencia', value: (r) => r.difference },
-  ]))
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -364,7 +356,7 @@ function CashReportView({ range }: { range: DateRange }) {
         <Metric label="Faltantes" value={formatMoney(d.totals.shortage, sym)} tone={d.totals.shortage < 0 ? 'bad' : undefined} />
         <Metric label="Sobrantes" value={formatMoney(d.totals.overage, sym)} tone={d.totals.overage > 0 ? 'warn' : undefined} />
       </div>
-      <div className="flex justify-end"><ReportActions onExport={exportCsv} /></div>
+      <div className="flex justify-end"><ExportButtons build={() => cashDoc(d, ctx)} /></div>
       <Card>
         <DataTable rows={d.rows} rowKey={(r) => r.session_id} onRowClick={(r) => navigate(`/caja/${r.session_id}`)}
           rowClassName={(r) => (r.difference < 0 ? 'bg-red-50/60' : undefined)}

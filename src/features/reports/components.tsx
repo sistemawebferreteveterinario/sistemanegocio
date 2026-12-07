@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { Download, Printer } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/Field'
 import { formatDate, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/cn'
-import { RANGE_LABEL, rangeError, rangeFor, type RangeKey } from './range'
+import { MIN_REPORT_DATE, RANGE_LABEL, rangeError, rangeFor, type RangeKey } from './range'
 
 export interface DateRange { key: RangeKey; from: string; to: string }
 
@@ -13,7 +12,7 @@ export function RangeFilter({ value, today, onChange }: { value: DateRange; toda
   const [from, setFrom] = useState(value.from)
   const [to, setTo] = useState(value.to)
   const err = value.key === 'custom' ? rangeError(from, to) : null
-  const keys: RangeKey[] = ['today', 'yesterday', 'week', 'month', 'last_month', 'custom']
+  const keys: RangeKey[] = ['today', 'yesterday', 'week', 'month', 'last_month', 'year', 'last_year', 'custom']
   return (
     <div className="space-y-3 print:hidden">
       <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Periodo">
@@ -31,8 +30,8 @@ export function RangeFilter({ value, today, onChange }: { value: DateRange; toda
       </div>
       {value.key === 'custom' && (
         <div className="flex flex-wrap items-end gap-3">
-          <TextField label="Desde" type="date" value={from} max={today} onChange={(e) => setFrom(e.target.value)} />
-          <TextField label="Hasta" type="date" value={to} max={today} onChange={(e) => setTo(e.target.value)} />
+          <TextField label="Desde" type="date" value={from} min={MIN_REPORT_DATE} max={today} onChange={(e) => setFrom(e.target.value)} />
+          <TextField label="Hasta" type="date" value={to} min={MIN_REPORT_DATE} max={today} onChange={(e) => setTo(e.target.value)} />
           <Button variant="secondary" disabled={!!err} onClick={() => onChange({ key: 'custom', from, to })}>Ver</Button>
           {err && <p className="w-full text-sm text-red-600">{err}</p>}
         </div>
@@ -43,16 +42,6 @@ export function RangeFilter({ value, today, onChange }: { value: DateRange; toda
 
 export function periodLabel(r: DateRange, tz: string) {
   return r.from === r.to ? formatDate(r.from, tz) : `${formatDate(r.from, tz)} al ${formatDate(r.to, tz)}`
-}
-
-/** Botones de exportar e imprimir. */
-export function ReportActions({ onExport }: { onExport?: () => void }) {
-  return (
-    <div className="flex flex-wrap gap-2 print:hidden">
-      {onExport && <Button variant="secondary" size="sm" icon={<Download className="size-4" />} onClick={onExport}>Exportar a Excel</Button>}
-      <Button variant="secondary" size="sm" icon={<Printer className="size-4" />} onClick={() => window.print()}>Imprimir</Button>
-    </div>
-  )
 }
 
 /** Cifra destacada con explicación corta. */
@@ -86,7 +75,11 @@ export function ShareRow({ label, amount, max, currency, extra }: { label: strin
  * Ventas por día: una sola serie (barras finas, sin leyenda; el título la nombra).
  * Al pasar el cursor o tocar una barra se muestra fecha, monto y n.º de ventas.
  */
-export function DailyBars({ days, currency, timeZone }: { days: Array<{ day: string; total: number; count: number }>; currency: string; timeZone: string }) {
+export function DailyBars({ days, currency, timeZone, title = 'Ventas por día', labelOf }: {
+  days: Array<{ day: string; total: number; count: number }>; currency: string; timeZone: string
+  title?: string; labelOf?: (day: string) => string
+}) {
+  const label = labelOf ?? ((d: string) => formatDate(d, timeZone))
   const [hover, setHover] = useState<number | null>(null)
   if (days.length < 2) return null
   const max = Math.max(...days.map((d) => d.total), 1)
@@ -95,13 +88,13 @@ export function DailyBars({ days, currency, timeZone }: { days: Array<{ day: str
   return (
     <figure className="space-y-2">
       <figcaption className="flex items-baseline justify-between gap-3 text-sm">
-        <span className="font-semibold">Ventas por día</span>
+        <span className="font-semibold">{title}</span>
         <span className="text-xs text-gray-500">Máximo {formatMoney(max, currency)}</span>
       </figcaption>
       <div className="relative">
         <div className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-line" aria-hidden="true" />
         <div className="flex h-40 items-end gap-[2px] border-b border-gray-300" role="img"
-          aria-label={`Ventas por día. Día más alto: ${formatDate(days[peak]!.day, timeZone)} con ${formatMoney(days[peak]!.total, currency)}. El detalle está en la tabla.`}
+          aria-label={`${title}. Lo más alto: ${label(days[peak]!.day)} con ${formatMoney(days[peak]!.total, currency)}. El detalle está en la tabla.`}
           onMouseLeave={() => setHover(null)}>
           {days.map((d, i) => (
             <button key={d.day} type="button" tabIndex={-1} aria-hidden="true"
@@ -115,14 +108,14 @@ export function DailyBars({ days, currency, timeZone }: { days: Array<{ day: str
         {h && hover !== null && (
           <div className="pointer-events-none absolute -top-2 z-10 -translate-y-full rounded-lg bg-ink px-3 py-2 text-xs text-white shadow-lg"
             style={{ left: `clamp(0px, calc(${((hover + 0.5) / days.length) * 100}% - 70px), calc(100% - 140px))` }}>
-            <p className="font-medium">{formatDate(h.day, timeZone)}</p>
+            <p className="font-medium">{label(h.day)}</p>
             <p className="tabular">{formatMoney(h.total, currency)} · {h.count} {h.count === 1 ? 'venta' : 'ventas'}</p>
           </div>
         )}
       </div>
       <div className="flex justify-between text-xs text-gray-500">
-        <span>{formatDate(days[0]!.day, timeZone)}</span>
-        <span>{formatDate(days[days.length - 1]!.day, timeZone)}</span>
+        <span>{label(days[0]!.day)}</span>
+        <span>{label(days[days.length - 1]!.day)}</span>
       </div>
     </figure>
   )

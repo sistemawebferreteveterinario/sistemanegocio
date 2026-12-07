@@ -62,8 +62,9 @@ export const productsReportSchema = z.object({
   categories: z.array(z.object({ category: z.string(), revenue: num, products: num, profit: nnum })),
 })
 export type ProductsReport = z.infer<typeof productsReportSchema>
-export const fetchProductsReport = (storeId: string, from: string, to: string) =>
-  rpc('report_products', { p_store_id: storeId, p_from: from, p_to: to, p_limit: 200 }, productsReportSchema)
+/** En pantalla se muestran los 200 más vendidos; al exportar se piden todos (hasta 5,000). */
+export const fetchProductsReport = (storeId: string, from: string, to: string, limit = 200) =>
+  rpc('report_products', { p_store_id: storeId, p_from: from, p_to: to, p_limit: limit }, productsReportSchema)
 
 // ---------------------------------------------------------------------
 // Inventario

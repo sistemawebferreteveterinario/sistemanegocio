@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rangeError, rangeFor } from './range'
+import { rangeDays, rangeError, rangeFor } from './range'
 import { toCsv } from './csv'
 
 describe('rangos de fechas', () => {
@@ -11,10 +11,15 @@ describe('rangos de fechas', () => {
     expect(rangeFor('month', '2026-12-05')).toEqual({ from: '2026-12-01', to: '2026-12-05' })
     expect(rangeFor('last_month', '2026-03-15')).toEqual({ from: '2026-02-01', to: '2026-02-28' })
     expect(rangeFor('last_month', '2027-01-10')).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+    expect(rangeFor('year', '2026-12-05')).toEqual({ from: '2026-01-01', to: '2026-12-05' })
+    expect(rangeFor('last_year', '2026-12-05')).toEqual({ from: '2025-01-01', to: '2025-12-31' })
   })
   it('valida rangos personalizados', () => {
     expect(rangeError('2026-12-05', '2026-12-01')).toMatch(/posterior/)
-    expect(rangeError('2025-01-01', '2026-12-01')).toMatch(/un año/)
+    expect(rangeError('2020-01-01', '2026-12-01')).toBeNull()
+    expect(rangeError('1999-12-31', '2026-12-01')).toMatch(/2000/)
+    expect(rangeDays('2026-01-01', '2026-12-31')).toBe(365)
+    expect(rangeDays('2026-12-05', '2026-12-05')).toBe(1)
     expect(rangeError('', '2026-12-01')).toMatch(/dos fechas/)
     expect(rangeError('2026-01-01', '2026-12-31')).toBeNull()
   })

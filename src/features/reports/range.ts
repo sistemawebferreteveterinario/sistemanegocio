@@ -1,5 +1,5 @@
 /** Rangos de fechas rápidos para reportes (fechas locales YYYY-MM-DD). */
-export type RangeKey = 'today' | 'yesterday' | 'week' | 'month' | 'last_month' | 'custom'
+export type RangeKey = 'today' | 'yesterday' | 'week' | 'month' | 'last_month' | 'year' | 'last_year' | 'custom'
 
 export const RANGE_LABEL: Record<RangeKey, string> = {
   today: 'Hoy',
@@ -7,6 +7,8 @@ export const RANGE_LABEL: Record<RangeKey, string> = {
   week: 'Esta semana',
   month: 'Este mes',
   last_month: 'Mes anterior',
+  year: 'Este año',
+  last_year: 'Año pasado',
   custom: 'Otras fechas',
 }
 
@@ -26,13 +28,21 @@ export function rangeFor(key: Exclude<RangeKey, 'custom'>, today: string): { fro
       const end = addDays(first, -1)
       return { from: `${end.slice(0, 8)}01`, to: end }
     }
+    case 'year': return { from: `${today.slice(0, 4)}-01-01`, to: today }
+    case 'last_year': { const y = Number(today.slice(0, 4)) - 1; return { from: `${y}-01-01`, to: `${y}-12-31` } }
   }
 }
 
-/** Valida un rango personalizado igual que el servidor (máximo un año). */
+/** Primera fecha que acepta el servidor. */
+export const MIN_REPORT_DATE = '2000-01-01'
+
+/** Valida un rango personalizado igual que el servidor (sin límite de duración). */
 export function rangeError(from: string, to: string): string | null {
   if (!from || !to) return 'Elija las dos fechas.'
   if (from > to) return 'La fecha inicial es posterior a la final.'
-  if ((toDate(to).getTime() - toDate(from).getTime()) / 86_400_000 > 366) return 'El rango máximo es de un año.'
+  if (from < MIN_REPORT_DATE) return 'La fecha inicial debe ser del año 2000 en adelante.'
   return null
 }
+
+/** Días que abarca el rango (ambos extremos incluidos). */
+export const rangeDays = (from: string, to: string) => Math.round((toDate(to).getTime() - toDate(from).getTime()) / 86_400_000) + 1
