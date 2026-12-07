@@ -82,10 +82,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(
     async (reason?: string) => {
       setSignOutReason(reason ?? null)
+      // Se limpia ANTES de cerrar sesión: limpiar después borraba la consulta que el
+      // panel de perfiles ya había iniciado y lo dejaba cargando sin fin.
+      queryClient.clear()
       try {
         await doSignOut()
       } finally {
-        queryClient.clear()
         setSession(null)
       }
     },
