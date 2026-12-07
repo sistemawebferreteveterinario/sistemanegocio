@@ -40,6 +40,7 @@ export const dashboardSummarySchema = z.object({
   sales_today_count: z.coerce.number(),
   sales_month_total: z.coerce.number().nullable(),
   profit_month_estimate: z.coerce.number().nullable(),
+  profit_today: z.coerce.number().nullable().optional(),
   purchases_month_total: z.coerce.number().nullable(),
   receivables_total: z.coerce.number().nullable(),
   customers_count: z.coerce.number(),

@@ -67,24 +67,26 @@ export function salesDoc(d: SalesReport, ctx: DocContext): ReportDoc {
   }]
   const dayCols = [
     { header: 'Ventas', kind: 'int' as const }, { header: 'De contado', kind: 'money' as const }, { header: 'Al crédito', kind: 'money' as const },
-    { header: 'Total vendido', kind: 'money' as const }, ...(cost ? [{ header: 'Ganancia', kind: 'money' as const }, { header: 'Margen', kind: 'pct' as const }] : []),
+    { header: 'Total vendido', kind: 'money' as const }, ...(cost ? [{ header: 'Ganancia cobrada', kind: 'money' as const }] : []),
   ]
-  const totalsRow = ['Total', t.count, sum(d.by_day, (x) => x.cash_total), t.credit, t.total, ...(cost ? [t.profit, marginPct(t.profit, t.total)] : [])]
+  const totalsRow = ['Total', t.count, sum(d.by_day, (x) => x.cash_total), t.credit, t.total, ...(cost ? [t.profit] : [])]
   const months = salesByMonth(d.by_day)
   if (months.length > 1) {
     tables.push({
       title: 'Ventas por mes',
       columns: [{ header: 'Mes', kind: 'month', width: 18 }, ...dayCols],
-      rows: months.map((m) => [m.month, m.count, m.cash_total, m.credit, m.total, ...(cost ? [m.profit, marginPct(m.profit, m.total)] : [])]),
+      rows: months.map((m) => [m.month, m.count, m.cash_total, m.credit, m.total, ...(cost ? [m.profit] : [])]),
       totals: totalsRow,
     })
   }
   tables.push({
     title: 'Ventas por día',
     columns: [{ header: 'Fecha', kind: 'date', width: 14 }, ...dayCols],
-    rows: d.by_day.map((x) => [x.day, x.count, x.cash_total, x.credit, x.total, ...(cost ? [x.profit, marginPct(x.profit, x.total)] : [])]),
+    rows: d.by_day.map((x) => [x.day, x.count, x.cash_total, x.credit, x.total, ...(cost ? [x.profit] : [])]),
     totals: totalsRow,
-    note: 'Solo aparecen los días con ventas.',
+    note: cost
+      ? 'Solo aparecen los días con ventas o abonos. «Ganancia cobrada»: la de lo vendido de contado ese día más la parte de cada abono recibido ese día.'
+      : 'Solo aparecen los días con ventas.',
   })
   tables.push({
     title: 'Ventas por vendedor',
@@ -98,7 +100,12 @@ export function salesDoc(d: SalesReport, ctx: DocContext): ReportDoc {
       { label: 'Total vendido', value: t.total, kind: 'money', hint: `${n(t.count, 'venta', 'ventas')} · promedio ${formatMoney(t.average, ctx.currency)}` },
       { label: 'De contado', value: t.cash_total, kind: 'money', hint: `${n(t.cash_count, 'venta pagada', 'ventas pagadas')} completas` },
       { label: 'Quedó al crédito', value: t.credit, kind: 'money', hint: `${n(t.credit_count, 'venta', 'ventas')} con saldo` },
-      ...(cost ? [{ label: 'Ganancia estimada', value: t.profit, kind: 'money' as const, hint: t.total > 0 ? `Margen ${marginPct(t.profit, t.total)?.toFixed(1)}%` : undefined }] : []),
+      ...(cost ? [
+        { label: 'Ganancia cobrada', value: t.profit, kind: 'money' as const, hint: 'Contado + la parte de los abonos recibidos. El crédito suma cuando el cliente abona.' },
+        { label: 'Ganancia que vino de abonos', value: t.profit_from_payments, kind: 'money' as const, hint: 'Incluida en la ganancia cobrada' },
+        { label: 'Ganancia de lo vendido', value: t.profit_sales, kind: 'money' as const, hint: t.total > 0 ? `Cobrada o no · margen ${marginPct(t.profit_sales, t.total)?.toFixed(1)}%` : 'Cobrada o no' },
+        { label: 'Ganancia por cobrar', value: t.profit_pending, kind: 'money' as const, hint: 'De las ventas al crédito de este periodo' },
+      ] : []),
       { label: 'Descuentos', value: t.discounts, kind: 'money' },
       { label: 'Abonos recibidos', value: d.collections.total, kind: 'money', hint: `${n(d.collections.count, 'abono', 'abonos')} de clientes` },
       { label: 'Ventas anuladas', value: d.voided.total, kind: 'money', hint: `${n(d.voided.count, 'anulada', 'anuladas')} (no suman)` },
@@ -120,7 +127,7 @@ export function productsDoc(d: ProductsReport, ctx: DocContext): ReportDoc {
       { label: 'Total vendido', value: revenue, kind: 'money' },
       { label: 'Productos distintos', value: d.product_count, kind: 'int' },
       { label: 'Categorías', value: d.categories.length, kind: 'int' },
-      ...(cost ? [{ label: 'Ganancia estimada', value: profit, kind: 'money' as const, hint: `Margen ${marginPct(profit, revenue)?.toFixed(1) ?? '0.0'}%` }] : []),
+      ...(cost ? [{ label: 'Ganancia de lo vendido', value: profit, kind: 'money' as const, hint: `Margen ${marginPct(profit, revenue)?.toFixed(1) ?? '0.0'}% · incluye ventas al crédito aún no cobradas` }] : []),
     ],
     tables: [
       {

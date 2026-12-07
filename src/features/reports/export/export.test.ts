@@ -10,7 +10,7 @@ const ctx: DocContext = { store: 'Agroveterinaria El Campo', currency: 'C$', tim
 const day = (d: string, total: number, credit = 0, profit: number | null = total * 0.2) => ({ day: d, count: 2, total, cash_total: total - credit, credit, profit })
 const sales: SalesReport = {
   cost_visible: true,
-  totals: { count: 6, total: 1254, subtotal: 1254, discounts: 0, paid: 1054, credit: 200, cash_count: 5, cash_total: 1054, credit_count: 1, credit_sales_total: 200, average: 209, cost: 967.88, profit: 286.12 },
+  totals: { count: 6, total: 1254, subtotal: 1254, discounts: 0, paid: 1054, credit: 200, cash_count: 5, cash_total: 1054, credit_count: 1, credit_sales_total: 200, average: 209, cost: 967.88, profit: 250.5, profit_sales: 286.12, profit_from_payments: 10, profit_pending: 45.62 },
   voided: { count: 1, total: 36 },
   by_method: { cash: 1054, card: 0, transfer: 0, credit: 200 },
   collections: { count: 1, total: 50, cash: 50, card: 0, transfer: 0 },
@@ -32,16 +32,18 @@ describe('reporte de ventas exportable', () => {
   const doc = salesDoc(sales, ctx)
   it('trae las cifras y tablas esperadas', () => {
     expect(doc.title).toBe('Reporte de ventas')
-    expect(doc.metrics.find((m) => m.label === 'Ganancia estimada')?.value).toBe(286.12)
+    expect(doc.metrics.find((m) => m.label === 'Ganancia cobrada')?.value).toBe(250.5)
+    expect(doc.metrics.find((m) => m.label === 'Ganancia de lo vendido')?.value).toBe(286.12)
+    expect(doc.metrics.find((m) => m.label === 'Ganancia por cobrar')?.value).toBe(45.62)
     expect(doc.tables.map((t) => t.title)).toEqual(['Cómo pagaron', 'Ventas por mes', 'Ventas por día', 'Ventas por vendedor'])
     const porDia = doc.tables[2]!
     expect(porDia.rows).toHaveLength(3)
     expect(porDia.totals?.[4]).toBe(1254)
   })
   it('sin permiso de costos no aparece la ganancia', () => {
-    const d = salesDoc({ ...sales, cost_visible: false, totals: { ...sales.totals, cost: null, profit: null } }, ctx)
+    const d = salesDoc({ ...sales, cost_visible: false, totals: { ...sales.totals, cost: null, profit: null, profit_sales: null, profit_from_payments: null, profit_pending: null } }, ctx)
     expect(d.metrics.some((m) => m.label.includes('Ganancia'))).toBe(false)
-    expect(d.tables.flatMap((t) => t.columns.map((c) => c.header))).not.toContain('Ganancia')
+    expect(d.tables.flatMap((t) => t.columns.map((c) => c.header))).not.toContain('Ganancia cobrada')
   })
 })
 

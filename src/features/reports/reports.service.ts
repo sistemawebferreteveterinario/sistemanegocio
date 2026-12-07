@@ -38,6 +38,8 @@ export const salesReportSchema = z.object({
     count: num, total: num, subtotal: num, discounts: num, paid: num, credit: num,
     cash_count: num, cash_total: num, credit_count: num, credit_sales_total: num, average: num,
     cost: nnum, profit: nnum,
+    /** Ganancia de lo vendido en el periodo (cobrada o no), parte que vino de abonos y lo que falta cobrar. */
+    profit_sales: nnum, profit_from_payments: nnum, profit_pending: nnum,
   }),
   voided: z.object({ count: num, total: num }),
   by_method: z.object({ cash: num, card: num, transfer: num, credit: num }),

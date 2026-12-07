@@ -75,7 +75,8 @@ select tests.eq((:'tot'::jsonb#>>'{by_method,card}')::numeric, 90::numeric, 'tar
 -- ---------------------------------------------------------------------
 select public.report_sales(:'st', :'today', :'today') as rs \gset
 select tests.eq((:'rs'::jsonb#>>'{totals,count}')::int, 4, 'reporte: 4 ventas');
-select tests.eq((:'rs'::jsonb#>>'{totals,profit}')::numeric, 108::numeric, 'utilidad 648 − 36 lb × 15');
+select tests.eq((:'rs'::jsonb#>>'{totals,profit_sales}')::numeric, 108::numeric, 'ganancia de lo vendido 648 − 36 lb × 15');
+select tests.eq((:'rs'::jsonb#>>'{totals,profit}')::numeric, 48::numeric, 'ganancia cobrada: sin la venta al crédito (108 − 60)');
 select tests.eq((:'rs'::jsonb#>>'{totals,average}')::numeric, 162::numeric, 'ticket promedio 648 / 4');
 select tests.eq((:'rs'::jsonb#>>'{voided,count}')::int, 1, 'una venta anulada');
 select tests.eq((:'rs'::jsonb#>>'{voided,total}')::numeric, 36::numeric, 'monto anulado 36');

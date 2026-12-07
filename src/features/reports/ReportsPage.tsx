@@ -110,9 +110,17 @@ function SalesReportView({ range }: { range: DateRange }) {
         <Metric label="De contado" value={formatMoney(t.cash_total, sym)} hint={`${t.cash_count} ventas pagadas completas`} />
         <Metric label="Quedó al crédito" value={formatMoney(t.credit, sym)} tone={t.credit > 0 ? 'warn' : undefined} hint={`${t.credit_count} ventas con saldo`} />
         {d.cost_visible
-          ? <Metric label="Ganancia estimada" value={formatMoney(t.profit, sym)} hint={t.total > 0 ? `Margen ${(((t.profit ?? 0) / t.total) * 100).toFixed(1)}%` : undefined} />
+          ? <Metric label="Ganancia cobrada" value={formatMoney(t.profit, sym)} hint={(t.profit_pending ?? 0) > 0 ? `Falta cobrar ${formatMoney(t.profit_pending, sym)} de ganancia` : 'Contado + abonos recibidos'} />
           : <Metric label="Descuentos" value={formatMoney(t.discounts, sym)} />}
       </div>
+      {d.cost_visible && (
+        <p className="rounded-lg bg-mist px-3 py-2 text-xs text-graphite" data-testid="profit-note">
+          <span className="font-semibold">Cómo se calcula la ganancia:</span> lo vendido de contado cuenta el día de la venta; lo vendido al crédito
+          cuenta conforme el cliente abona. En este periodo: ganancia de todo lo vendido {formatMoney(t.profit_sales, sym)}
+          {t.total > 0 ? ` (margen ${(((t.profit_sales ?? 0) / t.total) * 100).toFixed(1)}%)` : ''}; {formatMoney(t.profit_from_payments, sym)} de la ganancia cobrada vino de abonos
+          {(t.profit_pending ?? 0) > 0 ? <>; faltan {formatMoney(t.profit_pending, sym)} por cobrar.</> : '.'}
+        </p>
+      )}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card className="p-4">
@@ -193,7 +201,7 @@ function ProductsReportView({ range }: { range: DateRange }) {
             { header: 'Producto', cell: (r) => <><span className="font-medium">{r.name}</span><span className="block text-xs text-gray-500">{r.sku}{r.category ? ` · ${r.category}` : ''}</span></>, mobile: 'title' },
             { header: 'Cantidad', cell: (r) => `${formatQty(r.quantity)} ${r.unit}`, align: 'right' },
             { header: 'Vendido', cell: (r) => formatMoney(r.revenue, sym), align: 'right', mobile: 'value' },
-            ...(d.cost_visible ? [{ header: 'Ganancia', cell: (r: (typeof d.products)[number]) => formatMoney(r.profit, sym), align: 'right' as const }] : []),
+            ...(d.cost_visible ? [{ header: 'Ganancia de lo vendido', cell: (r: (typeof d.products)[number]) => formatMoney(r.profit, sym), align: 'right' as const }] : []),
           ]} />
         </Card>
         <Card className="h-fit space-y-3 p-4">

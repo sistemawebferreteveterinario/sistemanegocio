@@ -59,7 +59,8 @@ export function DashboardPage() {
         {s?.financials_visible !== false && (
           <>
             <StatCard label="Ventas del mes" icon={TrendingUp} loading={summary.isLoading} value={formatMoney(s?.sales_month_total, sym)} hint="Contado + crédito, sin anuladas" />
-            <StatCard label="Ganancia estimada (mes)" icon={Wallet} loading={summary.isLoading} value={formatMoney(s?.profit_month_estimate, sym)} hint="Venta − costo promedio al vender" />
+            <StatCard label="Ganancia cobrada (mes)" icon={Wallet} loading={summary.isLoading} value={formatMoney(s?.profit_month_estimate, sym)}
+              hint={s?.profit_today != null ? `Hoy ${formatMoney(s.profit_today, sym)} · el crédito suma al abonar` : 'El crédito suma cuando el cliente abona'} />
             <StatCard label="Compras del mes" icon={Truck} loading={summary.isLoading} value={formatMoney(s?.purchases_month_total, sym)} />
           </>
         )}
