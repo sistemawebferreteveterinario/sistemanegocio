@@ -2219,6 +2219,7 @@ export type Database = {
       get_my_cash_session: { Args: { p_store_id: string }; Returns: Json }
       get_my_context: { Args: Record<PropertyKey, never>; Returns: Json }
       get_sale_costs: { Args: { p_sale_id: string }; Returns: Json }
+      inventory_summary: { Args: { p_store_id: string }; Returns: Json }
       keepalive: { Args: Record<PropertyKey, never>; Returns: Json }
       list_offline_ops: { Args: { p_store_id: string; p_state?: string; p_kind?: string; p_limit?: number; p_offset?: number }; Returns: Json }
       list_store_users: { Args: { p_store_id: string }; Returns: Json }

@@ -1,7 +1,7 @@
 import { useDeferredValue, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { AlertTriangle, Boxes, ChevronLeft, ChevronRight, ClipboardList, Search, SlidersHorizontal, X } from 'lucide-react'
+import { AlertTriangle, Boxes, Coins, PackageCheck, Tags, TrendingUp, ChevronLeft, ChevronRight, ClipboardList, Search, SlidersHorizontal, X } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -20,6 +20,8 @@ import { fetchKardex, fetchProduct, fetchProducts } from '@/features/catalog/cat
 import { catalogKeys } from '@/features/catalog/hooks'
 import { AdjustStockDialog, type AdjustTarget } from './AdjustStockDialog'
 import { KardexTable } from './KardexTable'
+import { StatCard } from '@/components/ui/StatCard'
+import { fetchInventorySummary } from '@/features/reports/reports.service'
 
 const PAGE_SIZE = 25
 
@@ -71,6 +73,7 @@ function StockView() {
 
   return (
     <>
+      <InventoryTotals />
       <Card className="mb-4 p-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
           <div className="relative">
@@ -204,6 +207,34 @@ function Pager({ page, pages, total, label, onPage }: { page: number; pages: num
         <span className="tabular">{page + 1} / {pages}</span>
         <Button size="sm" variant="secondary" aria-label="Página siguiente" disabled={page + 1 >= pages} onClick={() => onPage(page + 1)} icon={<ChevronRight className="size-4" />} />
       </div>
+    </div>
+  )
+}
+
+/** Totales de todo el inventario: unidades, valor a precio de venta y costo (si tiene permiso). */
+function InventoryTotals() {
+  const store = useStore()
+  const sym = store.currency_symbol
+  const q = useQuery({ queryKey: [...catalogKeys.products(store.store_id), 'summary'], queryFn: () => fetchInventorySummary(store.store_id) })
+  if (q.error) return null // sin internet u otro error: la lista sigue funcionando
+  const d = q.data
+  const loading = q.isLoading
+  const cost = d?.cost_visible ? d.cost_value : null
+  return (
+    <div className={cn('mb-4 grid gap-3 sm:grid-cols-2', d?.cost_visible !== false && 'xl:grid-cols-4')} data-testid="inventory-totals">
+      <StatCard label="Productos disponibles" icon={PackageCheck} loading={loading}
+        value={d ? formatQty(d.units) : '—'}
+        hint={d ? `Suma de existencias en unidad base (lb, unidades…) · ${d.in_stock} de ${d.products} productos con existencia` : undefined} />
+      <StatCard label="Total de referencia (precio de venta)" icon={Tags} loading={loading}
+        value={d ? formatMoney(d.sale_value, sym) : '—'} hint="Lo que vale el inventario vendido al precio de la unidad base" />
+      {d?.cost_visible !== false && (
+        <>
+          <StatCard label="Costo total del inventario" icon={Coins} loading={loading}
+            value={cost !== null && cost !== undefined ? formatMoney(cost, sym) : '—'} hint="Existencias × costo promedio de compra" />
+          <StatCard label="Ganancia estimada" icon={TrendingUp} loading={loading}
+            value={d && cost !== null && cost !== undefined ? formatMoney(d.sale_value - cost, sym) : '—'} hint="Total de referencia menos el costo" />
+        </>
+      )}
     </div>
   )
 }

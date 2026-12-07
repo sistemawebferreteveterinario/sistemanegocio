@@ -84,6 +84,17 @@ export type InventoryReport = z.infer<typeof inventoryReportSchema>
 export const fetchInventoryReport = (storeId: string) => rpc('report_inventory', { p_store_id: storeId }, inventoryReportSchema)
 
 // ---------------------------------------------------------------------
+// Resumen del inventario (pantalla Inventario → Existencias)
+// ---------------------------------------------------------------------
+export const inventorySummarySchema = z.object({
+  cost_visible: z.boolean(),
+  products: num, in_stock: num, out: num, low: num,
+  units: num, sale_value: num, cost_value: nnum,
+})
+export type InventorySummary = z.infer<typeof inventorySummarySchema>
+export const fetchInventorySummary = (storeId: string) => rpc('inventory_summary', { p_store_id: storeId }, inventorySummarySchema)
+
+// ---------------------------------------------------------------------
 // Cartera (cuentas por cobrar)
 // ---------------------------------------------------------------------
 const aging = { current: num, d30: num, d60: num, d90: num, d90p: num, total: num }
