@@ -30,7 +30,7 @@ export function StatCard({ label, value, icon: Icon, hint, tone = 'default', loa
           <Icon className="size-4" aria-hidden="true" />
         </span>
       </div>
-      <div className="mt-3 truncate text-lg font-bold tabular sm:text-2xl">
+      <div className="mt-3 break-words text-base font-bold leading-tight tabular min-[380px]:text-lg sm:text-2xl">
         {loading ? <span className="inline-block h-7 w-28 animate-pulse rounded bg-current opacity-10" /> : value}
       </div>
       {hint && <p className={cn('mt-1 text-xs', tone === 'brand' ? 'text-white/60' : 'text-gray-500')}>{hint}</p>}

@@ -32,7 +32,7 @@ export function UpdateBanner() {
         <strong>Hay una versión nueva ({u.version}).</strong>{' '}
         {u.kind === 'windows'
           ? busy ? `Descargando${pct !== null ? ` ${pct} %` : '…'} El programa se reiniciará solo; lo guardado no se pierde.` : 'Se instala en un momento y el programa se reinicia. Lo guardado no se pierde.'
-          : 'Toque «Descargar» y luego «Instalar». Se instala encima: no se pierden los datos.'}
+          : 'Descárguela e instálela encima; no se pierden los datos.'}
         {error && <span className="block font-medium text-red-800">No se pudo actualizar: {error}</span>}
       </p>
       <Button size="sm" variant="dark" onClick={() => void run()} loading={busy} data-testid="update-now">
