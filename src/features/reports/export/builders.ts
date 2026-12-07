@@ -97,9 +97,9 @@ export function salesDoc(d: SalesReport, ctx: DocContext): ReportDoc {
   return {
     ...base(ctx, 'Reporte de ventas', 'ventas'),
     metrics: [
-      { label: 'Total vendido', value: t.total, kind: 'money', hint: `${n(t.count, 'venta', 'ventas')} · promedio ${formatMoney(t.average, ctx.currency)}` },
-      { label: 'De contado', value: t.cash_total, kind: 'money', hint: `${n(t.cash_count, 'venta pagada', 'ventas pagadas')} completas` },
-      { label: 'Quedó al crédito', value: t.credit, kind: 'money', hint: `${n(t.credit_count, 'venta', 'ventas')} con saldo` },
+      { label: 'Cobrado', value: r2(t.paid + d.collections.total), kind: 'money', hint: `Contado ${formatMoney(t.paid, ctx.currency)} + abonos ${formatMoney(d.collections.total, ctx.currency)}` },
+      { label: 'Vendido al crédito', value: t.credit, kind: 'money', hint: `${n(t.credit_count, 'venta', 'ventas')} con saldo · aparte, no suma a lo cobrado` },
+      { label: 'Total vendido', value: t.total, kind: 'money', hint: `Contado + crédito · ${n(t.count, 'venta', 'ventas')} · promedio ${formatMoney(t.average, ctx.currency)}` },
       ...(cost ? [
         { label: 'Ganancia cobrada', value: t.profit, kind: 'money' as const, hint: 'Contado + la parte de los abonos recibidos. El crédito suma cuando el cliente abona.' },
         { label: 'Ganancia que vino de abonos', value: t.profit_from_payments, kind: 'money' as const, hint: 'Incluida en la ganancia cobrada' },
