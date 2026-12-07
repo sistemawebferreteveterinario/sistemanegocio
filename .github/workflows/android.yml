@@ -47,6 +47,8 @@ jobs:
         with:
           workspaces: src-tauri -> target
       - run: npm ci
+      # Cada compilación es una versión nueva (1.0.N): la app avisa cuando hay una más nueva.
+      - run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version --allow-same-version
       - name: Preparar proyecto Android
         run: |
           echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"

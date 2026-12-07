@@ -62,6 +62,16 @@ jobs:
           built=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" -q '.updated_at')
           printf '{"version":"%s","file":"SistemaPOS-setup.exe","size":%s,"sha256":"%s","built_at":"%s"}\n' "$version" "$size" "$sha" "$built" > dist/descargas/escritorio.json
           cat dist/descargas/escritorio.json
+          # Actualización automática del programa instalado (solo si el instalador viene firmado).
+          sig=$(find "$RUNNER_TEMP/inst" -name '*-setup.exe.sig' | head -1)
+          if [ -n "$sig" ]; then
+            url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/descargas/SistemaPOS-setup.exe"
+            jq -n --arg v "$version" --arg d "$built" --arg s "$(cat "$sig")" --arg u "$url" \
+              '{version:$v, notes:"Versión nueva del Sistema POS.", pub_date:$d, platforms:{"windows-x86_64":{signature:$s, url:$u}}}' > dist/descargas/latest.json
+            cat dist/descargas/latest.json
+          else
+            echo "::warning::El instalador no trae firma de actualización: no se publica latest.json."
+          fi
       # App de Android firmada de la última compilación correcta (Configuración → App para Android).
       - name: Agregar la app de Android
         env:

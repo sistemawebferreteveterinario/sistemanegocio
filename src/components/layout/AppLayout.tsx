@@ -7,6 +7,7 @@ import { ScannerProvider } from '@/features/scanner/ScannerProvider'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { useOfflineSync } from '@/desktop/useOfflineSync'
+import { UpdateBanner } from '@/desktop/UpdateBanner'
 
 export function AppLayout() {
   const { store, signOut } = useAuth()
@@ -35,6 +36,7 @@ export function AppLayout() {
         </div>
       )}
       <div className="flex min-w-0 flex-col">
+        <UpdateBanner />
         <Topbar onOpenMenu={() => setMobileOpen(true)} />
         <main id="contenido" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <Outlet />

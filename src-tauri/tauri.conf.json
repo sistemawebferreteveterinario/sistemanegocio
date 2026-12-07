@@ -30,21 +30,49 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi", "deb", "appimage"],
+    "targets": [
+      "nsis",
+      "msi",
+      "deb",
+      "appimage"
+    ],
     "publisher": "TechWorld Studio",
     "copyright": "© TechWorld Studio",
     "category": "Business",
     "shortDescription": "Punto de venta para ferretería veterinaria",
     "longDescription": "Sistema de punto de venta e inventario. Funciona con o sin internet y sincroniza con la nube cuando hay conexión.",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
     "windows": {
-      "webviewInstallMode": { "type": "embedBootstrapper" },
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
       "nsis": {
-        "languages": ["Spanish"],
+        "languages": [
+          "Spanish"
+        ],
         "installMode": "currentUser",
         "displayLanguageSelector": false
       },
-      "wix": { "language": "es-ES" }
+      "wix": {
+        "language": "es-ES"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRDRUMyODU5NERBMEZFNzcKUldSMy9xQk5XU2pzVE9zQmhmYVYza3RGNjF4VSsxc3hRaXlkdlhjZ0tSU0lLa0tYdUdHMHZTUGcK",
+      "endpoints": [
+        "https://sistemawebferreteveterinario.github.io/sistemanegocio/descargas/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

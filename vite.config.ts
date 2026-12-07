@@ -15,12 +15,15 @@ const version = (JSON.parse(readFileSync(new URL('./package.json', import.meta.u
  */
 function securityHeaders(): Plugin {
   let supabase = ''
+  let web = ''
   return {
     name: 'security-headers',
     apply: 'build',
     configResolved(cfg) {
       const url = loadEnv(cfg.mode, process.cwd(), 'VITE_').VITE_SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? ''
       try { supabase = new URL(url).origin } catch { supabase = '' }
+      // App de Android: revisa si hay versión nueva en el sistema web publicado.
+      try { web = desktop && process.env.VITE_WEB_URL ? new URL(process.env.VITE_WEB_URL).origin : '' } catch { web = '' }
     },
     transformIndexHtml(html) {
       const ws = supabase.replace(/^http/, 'ws')
@@ -31,7 +34,7 @@ function securityHeaders(): Plugin {
         `img-src 'self' data: blob: ${supabase}`,
         "font-src 'self' data:",
         // Programa de escritorio: además el canal interno de Tauri (ipc).
-        `connect-src 'self' ${supabase} ${ws}${desktop ? ' ipc: http://ipc.localhost' : ''}`,
+        `connect-src 'self' ${supabase} ${ws}${desktop ? ' ipc: http://ipc.localhost' : ''}${web ? ` ${web}` : ''}`,
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",

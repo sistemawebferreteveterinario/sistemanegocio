@@ -136,6 +136,20 @@ Sin ellos el APK se compila pero no se publica. Huella SHA-256 del certificado d
 de GitHub: si se pierde, los teléfonos no aceptan la actualización y hay que desinstalar
 (se pierde lo guardado en el teléfono que no se haya enviado).
 
+## Actualizaciones automáticas
+
+Cada compilación tiene su propio número de versión (`1.0.N`, N = número de la compilación).
+
+- **Windows:** al abrir (y cada 6 horas) el programa revisa `descargas/latest.json`. Si hay una
+  versión nueva aparece un aviso amarillo «Actualizar ahora»: baja el instalador **firmado**, lo
+  instala y reinicia el programa. Lo guardado en la computadora no se pierde.
+  Necesita los secretos `TAURI_SIGNING_PRIVATE_KEY` (contenido de `sistemapos-updater.key`) y
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Sin ellos el instalador se publica igual, pero sin
+  actualización automática. La llave pública está en `tauri.conf.json` (plugins → updater).
+- **Android:** la app compara su versión con `descargas/android.json` y muestra «Descargar»;
+  Android pide confirmar «Instalar» (se instala encima, sin perder datos).
+- La primera vez hay que instalar a mano la versión que ya trae el aviso.
+
 ## Seguridad
 
 - El programa solo incluye la URL del proyecto y la clave **publicable**, igual que la web. Nunca la `service_role`.

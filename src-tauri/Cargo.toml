@@ -18,6 +18,8 @@ tauri = { version = "2", features = [] }
 tauri-plugin-sql = { version = "2", features = ["sqlite"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
+# Abrir la descarga de una versión nueva en el navegador (Android).
+tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
@@ -25,6 +27,9 @@ serde_json = "1"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2"
+# Actualizaciones del programa de Windows (firmadas) y reinicio al terminar.
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 
 # Impresión directa (ESC/POS) a la impresora de tickets instalada en Windows.
 [target.'cfg(windows)'.dependencies]

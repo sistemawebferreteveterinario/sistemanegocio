@@ -1,8 +1,18 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "desktop",
-  "description": "Solo en computadoras: recordar tamaño y posición de la ventana.",
-  "platforms": ["windows", "linux", "macOS"],
-  "windows": ["main"],
-  "permissions": ["window-state:default"]
+  "description": "Solo en computadoras: recordar la ventana y actualizar el programa (versiones firmadas).",
+  "platforms": [
+    "windows",
+    "linux",
+    "macOS"
+  ],
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "window-state:default",
+    "updater:default",
+    "process:allow-restart"
+  ]
 }
