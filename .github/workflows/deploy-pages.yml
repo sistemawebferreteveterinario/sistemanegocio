@@ -4,9 +4,14 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Al terminar un instalador nuevo, se vuelve a publicar para incluirlo.
+  workflow_run:
+    workflows: ['Programa de escritorio (Windows)']
+    types: [completed]
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -16,6 +21,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     env:
       BASE_PATH: /${{ github.event.repository.name }}/
@@ -36,6 +42,26 @@ jobs:
       - run: npm run build
       # Fallback SPA: GitHub Pages sirve 404.html para rutas desconocidas (/ingresar, /usuarios…)
       - run: cp dist/index.html dist/404.html
+      # Instalador de Windows de la última compilación correcta (Configuración → Programa de escritorio).
+      - name: Agregar el instalador de Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/desktop.yml/runs?status=success&per_page=1" -q '.workflow_runs[0].id // empty')
+          if [ -z "$run_id" ] || ! gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n SistemaPOS-Windows -D "$RUNNER_TEMP/inst"; then
+            echo "::warning::No hay instalador disponible: genérelo en Actions → «Programa de escritorio (Windows)»."
+            exit 0
+          fi
+          exe=$(find "$RUNNER_TEMP/inst" -name '*-setup.exe' | head -1)
+          [ -n "$exe" ] || { echo "::warning::La compilación no trae el .exe"; exit 0; }
+          mkdir -p dist/descargas
+          cp "$exe" dist/descargas/SistemaPOS-setup.exe
+          version=$(basename "$exe" | sed -E 's/^.*_([0-9]+\.[0-9]+\.[0-9]+)_x64-setup\.exe$/\1/')
+          size=$(stat -c%s dist/descargas/SistemaPOS-setup.exe)
+          sha=$(sha256sum dist/descargas/SistemaPOS-setup.exe | cut -d' ' -f1)
+          built=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" -q '.updated_at')
+          printf '{"version":"%s","file":"SistemaPOS-setup.exe","size":%s,"sha256":"%s","built_at":"%s"}\n' "$version" "$size" "$sha" "$built" > dist/descargas/escritorio.json
+          cat dist/descargas/escritorio.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -37,6 +37,7 @@ Orden (carpeta `supabase/migrations/`):
 21. `20261207053516_offline_sales.sql` (Ventas sin internet: envío seguro y sin duplicados, registro de diferencias para revisar, existencias negativas solo por ventas sin internet)
 22. `20261207060859_offline_cash_payments.sql` (Caja y abonos sin internet: abrir y cerrar caja, ingresos/egresos y abonos con recibo de la serie del equipo; envío en orden con sync_offline_op)
 23. `20261207162350_offline_review.sql` (Revisión de lo hecho sin internet: permiso `offline.review`, lista con motivo y monto, marcar como revisado con nota obligatoria y bitácora)
+24. `20261207164712_keepalive.sql` (Latido para que el plan gratuito de Supabase no pause el proyecto por inactividad)
 
 Opción A — Supabase CLI:
 ```bash
@@ -92,6 +93,14 @@ npx supabase secrets set ALLOWED_ORIGINS=https://pos.sudominio.com
 npx supabase gen types typescript --project-id <project-ref> > src/types/database.ts
 ```
 (Equivalente local sin conexión: `npm run gen:types:local`.)
+
+## Mantener activo el plan gratuito de Supabase
+
+Supabase pausa los proyectos gratuitos tras 7 días sin actividad. La acción **«Mantener Supabase activo»** (`.github/workflows/supabase-keepalive.yml`) llama a `public.keepalive()` lunes, miércoles y viernes: hace una consulta y una escritura real en la base (como mucho una vez cada 10 minutos) y no devuelve datos del negocio. Usa la clave publicable, nunca la `service_role`.
+
+- Para probarla: Actions → «Mantener Supabase activo» → **Run workflow**.
+- GitHub desactiva las acciones programadas de repositorios sin cambios durante 60 días; la acción se vuelve a habilitar sola en cada ejecución. Si aun así GitHub la desactiva, avisa por correo: actívela con **Enable workflow**.
+- Si falla (correo de GitHub), revise en supabase.com que el proyecto no esté pausado y, si lo está, use **Restore project**.
 
 ## Despliegue en GitHub Pages
 

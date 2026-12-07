@@ -1,12 +1,23 @@
 name: Programa de escritorio (Windows)
 
 # Genera el instalador de Windows (.exe y .msi).
+#  * Automático con cada cambio en main (y el día 1 de cada mes, para que la copia
+#    guardada no venza a los 90 días). Al terminar, «Desplegar en GitHub Pages» lo
+#    publica junto al sistema web: se descarga en Configuración → Programa de escritorio.
 #  * Manual: Actions → «Programa de escritorio (Windows)» → Run workflow.
 #  * Al publicar una etiqueta vX.Y.Z se crea además un borrador de versión (Release) con los instaladores.
 on:
   workflow_dispatch:
   push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**/*.md', 'supabase/**', '.github/workflows/supabase-keepalive.yml']
     tags: ['v*']
+  schedule:
+    - cron: '17 9 1 * *'
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -19,6 +30,8 @@ jobs:
       # NUNCA colocar aquí la service_role / secret key.
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://tcelzlpyisskrleqnyhm.supabase.co' }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_XuULUEoiDhybrhJZMjIOTA_susi6uT6' }}
+      # Dirección del sistema web (para «instalar en otra computadora» desde el programa).
+      VITE_WEB_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

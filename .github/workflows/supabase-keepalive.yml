@@ -1,0 +1,50 @@
+name: Mantener Supabase activo
+
+# El plan gratuito de Supabase pausa el proyecto tras 7 días sin actividad.
+# Esta acción llama a public.keepalive() (una consulta y una escritura real en la
+# base de datos) lunes, miércoles y viernes. Si falla, GitHub envía un correo al
+# dueño del repositorio: revise que el proyecto no esté pausado en supabase.com.
+on:
+  schedule:
+    - cron: '41 15 * * 1,3,5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Para mantener habilitada esta misma acción (ver el último paso).
+  actions: write
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Valores PÚBLICOS por diseño (los mismos de la web). NUNCA la service_role / secret key.
+      SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://tcelzlpyisskrleqnyhm.supabase.co' }}
+      SUPABASE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_XuULUEoiDhybrhJZMjIOTA_susi6uT6' }}
+    steps:
+      - name: Latido a la base de datos
+        run: |
+          for i in 1 2 3 4; do
+            if out=$(curl -fsS --max-time 30 -X POST "$SUPABASE_URL/rest/v1/rpc/keepalive" \
+                 -H "apikey: $SUPABASE_KEY" -H "Content-Type: application/json" -d '{}'); then
+              echo "Respuesta: $out"
+              echo "$out" | grep -q '"ok": *true' && exit 0
+            fi
+            echo "Intento $i falló; reintento en $((i * 20)) s"
+            sleep $((i * 20))
+          done
+          echo "::error::Supabase no respondió. Revise en supabase.com si el proyecto está pausado (Restore project)."
+          exit 1
+
+      # GitHub deshabilita las acciones programadas de repositorios sin actividad
+      # durante 60 días. Volver a habilitarla en cada ejecución lo evita.
+      - name: Mantener habilitada esta acción
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/supabase-keepalive.yml/enable" || echo "No se pudo (no impide el latido)."

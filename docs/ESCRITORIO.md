@@ -19,13 +19,11 @@ Usa la misma nube (Supabase): los datos, usuarios y permisos son los mismos.
 
 ## Obtener el instalador
 
-1. GitHub → **Actions** → «Programa de escritorio (Windows)» → **Run workflow**.
-2. Al terminar (unos 15 minutos), abra la ejecución y descargue **SistemaPOS-Windows** (archivo .zip).
-3. Dentro están:
-   - `Sistema POS_X.Y.Z_x64-setup.exe` — instalador recomendado (no pide permisos de administrador).
-   - `Sistema POS_X.Y.Z_x64_es-ES.msi` — para instalar en varias computadoras con herramientas de TI.
-
-Para publicar una versión: cree la etiqueta `vX.Y.Z` (igual a la versión de `package.json`). Se genera un borrador en **Releases** con los dos instaladores.
+- **En el sistema:** Configuración → **Programa de escritorio (Windows)** → **Descargar para Windows**. Muestra versión, tamaño, fecha y huella SHA-256.
+- Se genera solo con cada cambio en `main` (unos 15 minutos) y el día 1 de cada mes; al terminar, «Desplegar en GitHub Pages» lo publica junto al sistema web en `descargas/SistemaPOS-setup.exe`.
+- El archivo está en la misma dirección pública del sistema web: quien tenga el enlace puede descargarlo. No contiene claves secretas (solo la URL y la clave publicable, igual que la web) y sin un usuario autorizado no da acceso a nada.
+- Manual: GitHub → **Actions** → «Programa de escritorio (Windows)» → **Run workflow**; al terminar, también se puede bajar **SistemaPOS-Windows** (.zip con el `.exe` y el `.msi`) desde esa ejecución.
+- Para publicar una versión: cree la etiqueta `vX.Y.Z` (igual a la versión de `package.json`). Se genera un borrador en **Releases** con los dos instaladores.
 
 ## Instalar
 
