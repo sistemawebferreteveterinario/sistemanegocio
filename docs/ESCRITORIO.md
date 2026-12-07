@@ -131,7 +131,8 @@ Settings → Secrets and variables → Actions:
 | `ANDROID_KEYSTORE_BASE64` | La llave `sistemapos-release.jks` en base64 |
 | `ANDROID_KEYSTORE_PASSWORD` | La contraseña de la llave (alias `sistemapos`) |
 
-Sin ellos el APK se compila pero no se publica. Guarde la llave y su contraseña fuera
+Sin ellos el APK se compila pero no se publica. Huella SHA-256 del certificado de firma:
+`5D:D9:F4:BA:57:44:09:A6:14:25:BA:A2:9A:EA:D4:47:E5:FB:D4:C8:37:B4:12:22:1E:04:64:99:45:6E:48:8C`. Guarde la llave y su contraseña fuera
 de GitHub: si se pierde, los teléfonos no aceptan la actualización y hay que desinstalar
 (se pierde lo guardado en el teléfono que no se haya enviado).
 
