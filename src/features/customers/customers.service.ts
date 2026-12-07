@@ -203,6 +203,32 @@ export interface StatementLine {
   document: string
   sale_id: string | null
   payment_id: string | null
+  /** Productos de la venta (solo en cargos por venta; vacío si el usuario no puede ver esa venta). */
+  items: StatementItem[]
+}
+
+export interface StatementItem {
+  product_name: string
+  quantity: number
+  unit_name: string
+  unit_symbol: string | null
+  line_total: number
+}
+
+/** Productos de cada venta, en el orden en que se facturaron. */
+async function saleItemsBySale(saleIds: string[]) {
+  const out = new Map<string, StatementItem[]>()
+  for (let i = 0; i < saleIds.length; i += 200) {
+    const rows = unwrap(await getSupabase().from('sale_items')
+      .select('sale_id, line_no, product_name, quantity, unit_name, unit_symbol, line_total')
+      .in('sale_id', saleIds.slice(i, i + 200)).order('line_no'))
+    for (const r of rows) {
+      const list = out.get(r.sale_id) ?? []
+      list.push({ product_name: r.product_name, quantity: Number(r.quantity), unit_name: r.unit_name, unit_symbol: r.unit_symbol, line_total: Number(r.line_total) })
+      out.set(r.sale_id, list)
+    }
+  }
+  return out
 }
 
 /** Estado de cuenta: saldo inicial al comienzo del período + movimientos del libro mayor. */
@@ -222,9 +248,11 @@ export async function fetchStatement(customerId: string, from: string, to: strin
   }
   const saleIds = [...new Set(rows.map((r) => r.sale_id).filter((x): x is string => !!x))]
   const payIds = [...new Set(rows.map((r) => r.payment_id).filter((x): x is string => !!x))]
-  const [codes, pays] = await Promise.all([
+  const chargeSaleIds = [...new Set(rows.filter((r) => r.movement_type === 'charge' && r.sale_id).map((r) => r.sale_id as string))]
+  const [codes, pays, items] = await Promise.all([
     invoiceCodes(saleIds),
     payIds.length ? supa.from('customer_payments').select('id, payment_number').in('id', payIds) : Promise.resolve({ data: [], error: null }),
+    saleItemsBySale(chargeSaleIds),
   ])
   const payNum = new Map(unwrap(pays).map((p) => [p.id, receiptCode(p.payment_number)]))
   const lines: StatementLine[] = rows.map((r) => ({
@@ -232,6 +260,7 @@ export async function fetchStatement(customerId: string, from: string, to: strin
     amount: Number(r.amount),
     balance_after: Number(r.balance_after),
     document: r.sale_id ? codes.get(r.sale_id) ?? '—' : r.payment_id ? payNum.get(r.payment_id) ?? '—' : '—',
+    items: r.movement_type === 'charge' && r.sale_id ? items.get(r.sale_id) ?? [] : [],
   }))
   const charges = lines.filter((l) => l.amount > 0).reduce((a, l) => a + l.amount, 0)
   const credits = lines.filter((l) => l.amount < 0).reduce((a, l) => a - l.amount, 0)

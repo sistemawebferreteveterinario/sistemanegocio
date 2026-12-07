@@ -1722,6 +1722,7 @@ export type Database = {
           replaced_by_sale_id: string | null
           edited_by: string | null
           offline_device_id: string | null
+          customer_label: string | null
         }
         Insert: {
           id?: string
@@ -1756,6 +1757,7 @@ export type Database = {
           replaced_by_sale_id?: string | null
           edited_by?: string | null
           offline_device_id?: string | null
+          customer_label?: string | null
         }
         Update: {
           id?: string
@@ -1790,6 +1792,7 @@ export type Database = {
           replaced_by_sale_id?: string | null
           edited_by?: string | null
           offline_device_id?: string | null
+          customer_label?: string | null
         }
         Relationships: [
           {
@@ -2205,7 +2208,7 @@ export type Database = {
       configure_pos_device: { Args: { p_store_id: string; p_device_id: string; p_name: string; p_register_id: string; p_series: string }; Returns: undefined }
       create_product: { Args: { p_store_id: string; p_product: Json; p_presentations?: Json; p_initial_qty?: number; p_initial_cost?: number; p_client_op_id?: string }; Returns: string }
       create_purchase: { Args: { p_store_id: string; p_client_op_id: string; p_items: Json; p_supplier_id?: string; p_document_number?: string; p_purchase_date?: string; p_notes?: string; p_paid_from_cash?: boolean }; Returns: Json }
-      create_sale: { Args: { p_store_id: string; p_client_op_id: string; p_items: Json; p_payments?: Json; p_customer_id?: string; p_global_discount?: number; p_cash_received?: number; p_due_date?: string; p_notes?: string; p_credit_override?: boolean }; Returns: Json }
+      create_sale: { Args: { p_store_id: string; p_client_op_id: string; p_items: Json; p_payments?: Json; p_customer_id?: string; p_global_discount?: number; p_cash_received?: number; p_due_date?: string; p_notes?: string; p_credit_override?: boolean; p_customer_label?: string }; Returns: Json }
       dashboard_summary: { Args: { p_store_id: string }; Returns: Json }
       deposit_cash_to_bank: { Args: { p_store_id: string; p_account_id: string; p_amount: number; p_description: string; p_client_op_id: string }; Returns: number }
       device_snapshot: { Args: { p_store_id: string; p_device_token: string }; Returns: Json }

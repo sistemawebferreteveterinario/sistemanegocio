@@ -3,10 +3,11 @@ import { useQuery } from '@tanstack/react-query'
 import { Alert } from '@/components/ui/Alert'
 import { Spinner } from '@/components/ui/Spinner'
 import { toUserMessage } from '@/lib/errors'
-import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
+import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { fetchTicketStore } from '@/features/sales/sales.service'
 import { Line, PrintFrame, Sep, StoreHeader } from '@/features/sales/PrintFrame'
 import { fetchCustomer, fetchOpenReceivables, fetchStatement, MOVEMENT_LABEL } from './customers.service'
+import { ticketUnit } from '@/features/sales/ticketUnit'
 
 const d = (iso: string, tz: string) => formatDate(`${iso}T12:00:00Z`, tz)
 
@@ -46,6 +47,19 @@ export function StatementPrintPage() {
         <div key={l.id} className="py-0.5">
           <p>{formatDate(l.created_at, tz)} {l.document}</p>
           <Line label={`  ${MOVEMENT_LABEL[l.movement_type] ?? l.movement_type}`} value={`${l.amount > 0 ? '+' : '-'}${formatMoney(Math.abs(l.amount), sym)}`} />
+          {l.items.length > 0 && (
+            <div className="pl-2" data-testid="statement-items">
+              {l.items.map((it, n) => {
+                const u = ticketUnit(it)
+                return (
+                  <div key={n} className="flex justify-between gap-2">
+                    <span className="min-w-0 break-words">{formatQty(it.quantity)} {u.qtySuffix} {it.product_name}{u.detail ? ` (${u.detail})` : ''}</span>
+                    <span className="whitespace-nowrap">{formatMoney(it.line_total, sym)}</span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
           <Line label="  Saldo" value={formatMoney(l.balance_after, sym)} />
         </div>
       ))}

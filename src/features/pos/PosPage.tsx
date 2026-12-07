@@ -41,8 +41,8 @@ type ScanStatus =
 
 const SCAN_CACHE_MS = 60_000
 
-interface CartState { lines: CartLine[]; customer: PosCustomer | null; globalDiscount: string; opId: string }
-const emptyCart = (): CartState => ({ lines: [], customer: null, globalDiscount: '', opId: newOpId() })
+interface CartState { lines: CartLine[]; customer: PosCustomer | null; walkIn: string; globalDiscount: string; opId: string }
+const emptyCart = (): CartState => ({ lines: [], customer: null, walkIn: '', globalDiscount: '', opId: newOpId() })
 const storageKey = (storeId: string) => `pos-cart:${storeId}`
 
 function loadCart(storeId: string): CartState {
@@ -201,7 +201,7 @@ export function PosPage() {
 
   const sale = useSafeMutation({
     mutationFn: (d: CheckoutData) => createSale(store.store_id, {
-      clientOpId: cart.opId, lines: cart.lines, customerId: cart.customer?.id ?? null,
+      clientOpId: cart.opId, lines: cart.lines, customerId: cart.customer?.id ?? null, customerLabel: cart.customer ? null : cart.walkIn || null,
       globalDiscount: totals.globalDiscount, ...d,
     }),
     onSuccess: (r) => {
@@ -308,9 +308,10 @@ export function PosPage() {
             <div className="space-y-3 border-b border-line p-4">
               <div className="flex items-center justify-between">
                 <h2 className="flex items-center gap-2 font-semibold"><ShoppingCart className="size-5" /> Venta actual</h2>
-                {cart.lines.length > 0 && <Button size="sm" variant="ghost" onClick={() => setCart((c) => ({ ...emptyCart(), customer: c.customer }))}>Vaciar</Button>}
+                {cart.lines.length > 0 && <Button size="sm" variant="ghost" onClick={() => setCart((c) => ({ ...emptyCart(), customer: c.customer, walkIn: c.walkIn }))}>Vaciar</Button>}
               </div>
-              <CustomerPicker storeId={store.store_id} currency={sym} value={cart.customer} onChange={(customer) => setCart((c) => ({ ...c, customer }))} />
+              <CustomerPicker storeId={store.store_id} currency={sym} value={cart.customer} onChange={(customer) => setCart((c) => ({ ...c, customer, walkIn: customer ? '' : c.walkIn }))}
+                walkIn={cart.walkIn} onWalkInChange={(walkIn) => setCart((c) => ({ ...c, walkIn }))} />
             </div>
             <ul className="min-h-24 flex-1 divide-y divide-line overflow-y-auto">
               {cart.lines.length === 0 && <li className="p-6 text-center text-sm text-gray-500">Agregue productos desde la lista o escanee un código.<span className="mt-1 block text-xs">¿Varias unidades? Escriba <kbd className="rounded border border-line px-1 font-mono">3*</kbd> y escanee.</span></li>}
@@ -407,7 +408,7 @@ export function PosPage() {
 
       {paying && (
         <PaymentDialog storeId={store.store_id} total={totals.total} currency={sym} customer={cart.customer}
-          onCustomerChange={(customer) => setCart((c) => ({ ...c, customer }))} busy={sale.isPending} error={sale.error}
+          onCustomerChange={(customer) => setCart((c) => ({ ...c, customer, walkIn: customer ? '' : c.walkIn }))} busy={sale.isPending} error={sale.error}
           onConfirm={(d) => sale.mutate(d)} onClose={() => { setPaying(false); setScan((x) => (x?.kind === 'error' && x.paying ? null : x)) }}
           scanNotice={scan?.kind === 'error' && scan.paying ? scan.message : null} />
       )}

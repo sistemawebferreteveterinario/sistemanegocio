@@ -29,6 +29,8 @@ export interface OfflineSaleOp {
   items: Array<{ product_unit_id: string; quantity: number; discount_amount: number; unit_price: number }>
   payments: Array<{ method: PaymentMethodCode; amount: number; reference: string | null; bank_account_id: string | null }>
   customer_id: string | null
+  /** Cliente ocasional: solo el nombre (sin registrarlo). */
+  customer_label?: string | null
   global_discount: number
   cash_received: number | null
   due_date: string | null

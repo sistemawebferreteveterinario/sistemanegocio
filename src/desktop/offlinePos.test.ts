@@ -69,6 +69,18 @@ describe('venta sin internet', () => {
       items: [{ product_unit_id: 'u1', quantity: 3, unit_price: 16, discount_amount: 0 }] })
     expect(receipt).toMatchObject({ total: 48, change: 2, credit: 0, lines: [{ base_qty: 3, total: 48 }] })
   })
+  it('cliente ocasional: el nombre viaja con la venta y sale en el ticket, sin cliente', () => {
+    const { data, receipt } = buildOfflineSale(sale({ customerLabel: '  Don   Pedro ' }), ctx, 'F1-1')
+    expect(data).toMatchObject({ customer_id: null, customer_label: 'Don Pedro' })
+    expect(receipt).toMatchObject({ customer_id: null, customer_name: 'Don Pedro' })
+    const { data: d2 } = buildOfflineSale(sale({ customerLabel: '' }), ctx, 'F1-2')
+    expect(d2.customer_label).toBeNull()
+  })
+  it('con cliente registrado no se envía nombre ocasional', () => {
+    const c = { id: 'c1', full_name: 'José', phone: null, id_number: null, credit_limit: 1000, credit_days: 15, credit_blocked: false, balance: 200 }
+    const { data } = buildOfflineSale(sale({ customerId: 'c1', customerLabel: 'Otro' }), { ...ctx, customer: c }, 'F1-1')
+    expect(data).toMatchObject({ customer_id: 'c1', customer_label: null })
+  })
   it('el ticket lleva la unidad abreviada de la presentación', () => {
     const l = line({ presentationId: 'u2', quantity: 1 })
     const { receipt } = buildOfflineSale(sale({ lines: [l], payments: [{ method: 'cash', amount: 1500 }], cashReceived: 1500 }), ctx, 'F1-1')

@@ -7,7 +7,7 @@ import type { PaymentInput } from '@/features/pos/cart'
 
 // Columnas visibles (los costos no se exponen por permisos de columna).
 const SALE_COLUMNS =
-  'id, invoice_code, sale_number, customer_id, cash_session_id, sale_type, status, subtotal, discount_total, total, paid_amount, credit_amount, cash_received, change_amount, customer_prev_balance, customer_new_balance, due_date, notes, created_by, created_at, voided_by, voided_at, void_reason, replaces_sale_id, replaced_by_sale_id, edited_by'
+  'id, invoice_code, sale_number, customer_id, cash_session_id, sale_type, status, subtotal, discount_total, total, paid_amount, credit_amount, cash_received, change_amount, customer_prev_balance, customer_new_balance, due_date, notes, created_by, created_at, voided_by, voided_at, void_reason, replaces_sale_id, replaced_by_sale_id, edited_by, customer_label'
 const ITEM_COLUMNS = 'id, line_no, product_id, product_unit_id, product_name, product_sku, unit_name, unit_symbol, quantity, base_quantity, unit_price, discount_amount, line_total'
 
 export interface SaleFilters {
@@ -49,7 +49,7 @@ export async function fetchSales(storeId: string, f: SaleFilters, timeZone: stri
   )
   return {
     total: res.count ?? 0,
-    rows: rows.map((r) => ({ ...r, customer_name: r.customer_id ? names.customer.get(r.customer_id) ?? '' : null, seller_name: names.user.get(r.created_by) ?? '' })),
+    rows: rows.map((r) => ({ ...r, customer_name: r.customer_id ? names.customer.get(r.customer_id) ?? '' : r.customer_label, seller_name: names.user.get(r.created_by) ?? '' })),
   }
 }
 export type SaleRow = Awaited<ReturnType<typeof fetchSales>>['rows'][number]
@@ -74,7 +74,7 @@ export async function fetchSale(saleId: string) {
     : 0
   return {
     ...sale,
-    customer_name: sale.customer_id ? names.customer.get(sale.customer_id) ?? '' : null,
+    customer_name: sale.customer_id ? names.customer.get(sale.customer_id) ?? '' : sale.customer_label,
     seller_name: names.user.get(sale.created_by) ?? '',
     voided_by_name: sale.voided_by ? names.user.get(sale.voided_by) ?? '' : null,
     edited_by_name: sale.edited_by ? names.user.get(sale.edited_by) ?? '' : null,

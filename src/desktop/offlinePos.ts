@@ -7,6 +7,7 @@
  * Las existencias y los saldos que se muestran ya descuentan lo vendido en este
  * equipo que todavía no está reflejado en la nube.
  */
+import { cleanWalkIn } from '@/features/pos/walkIn'
 import { AppError } from '@/lib/errors'
 import type { CartLine, PaymentInput } from '@/features/pos/cart'
 import { cartTotals, lineBaseQty, lineNet, presentationOf, round2 } from '@/features/pos/cart'
@@ -147,6 +148,7 @@ export function buildOfflineSale(input: CreateSaleInput, ctx: OfflineSaleContext
   if (input.lines.length === 0) throw new AppError('La venta no tiene productos.')
   const totals = cartTotals(input.lines, input.globalDiscount)
   const payments = input.payments.filter((p) => p.amount > 0)
+  const walkIn = ctx.customer ? null : cleanWalkIn(input.customerLabel ?? '')
   const paid = round2(payments.reduce((a, p) => a + p.amount, 0))
   if (paid > totals.total + 0.001) throw new AppError('Los pagos superan el total.')
   const cash = round2(payments.filter((p) => p.method === 'cash').reduce((a, p) => a + p.amount, 0))
@@ -171,6 +173,7 @@ export function buildOfflineSale(input: CreateSaleInput, ctx: OfflineSaleContext
     })),
     payments: payments.map((p: PaymentInput) => ({ method: p.method, amount: p.amount, reference: p.reference ?? null, bank_account_id: p.bank_account_id ?? null })),
     customer_id: ctx.customer?.id ?? null,
+    customer_label: ctx.customer ? null : walkIn,
     global_discount: totals.globalDiscount,
     cash_received: cash > 0 ? received : null,
     due_date: due,
@@ -182,7 +185,7 @@ export function buildOfflineSale(input: CreateSaleInput, ctx: OfflineSaleContext
     created_at: at,
     seller_name: ctx.seller.name,
     customer_id: ctx.customer?.id ?? null,
-    customer_name: ctx.customer?.full_name ?? null,
+    customer_name: ctx.customer?.full_name ?? walkIn,
     prev_balance: prev,
     credit,
     new_balance: round2(prev + credit),

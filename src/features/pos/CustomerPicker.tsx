@@ -1,7 +1,7 @@
 import { useDeferredValue, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { Search, UserPlus, UserRound, X } from 'lucide-react'
+import { Search, UserPen, UserPlus, UserRound, X } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
 import { Alert } from '@/components/ui/Alert'
@@ -13,24 +13,39 @@ import { toUserMessage } from '@/lib/errors'
 import { formatMoney } from '@/lib/format'
 import { isValidAmount, parseDecimal } from '@/lib/numbers'
 import { createCustomer, searchCustomers, type PosCustomer } from './pos.service'
+import { cleanWalkIn, WALK_IN_MAX, WALK_IN_MIN } from './walkIn'
 
 interface Props {
   storeId: string
   currency: string
   value: PosCustomer | null
   onChange: (c: PosCustomer | null) => void
+  /** Cliente ocasional: solo un nombre para el ticket (no se registra en Clientes). */
+  walkIn?: string
+  onWalkInChange?: (name: string) => void
 }
 
-export function CustomerPicker({ storeId, currency, value, onChange }: Props) {
+export function CustomerPicker({ storeId, currency, value, onChange, walkIn = '', onWalkInChange }: Props) {
   const { can } = useAuth()
   const [open, setOpen] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [naming, setNaming] = useState(false)
+  const canView = can('customers.view')
+  const canWalkIn = !!onWalkInChange
 
-  if (!can('customers.view')) return null
+  if (!canView && !canWalkIn) return null
 
   return (
     <>
-      {value ? (
+      {!value && walkIn ? (
+        <div className="flex items-start justify-between gap-2 rounded-lg border border-line bg-white p-3" data-testid="walk-in">
+          <div className="min-w-0 text-sm">
+            <p className="flex items-center gap-1.5 font-medium"><UserPen className="size-4 text-gray-400" /><span className="truncate">{walkIn}</span></p>
+            <p className="mt-0.5 text-xs text-gray-500">Cliente ocasional · solo en el ticket, no se guarda en Clientes</p>
+          </div>
+          <Button size="sm" variant="ghost" aria-label="Quitar nombre" icon={<X className="size-4" />} onClick={() => onWalkInChange?.('')} />
+        </div>
+      ) : value ? (
         <div className="flex items-start justify-between gap-2 rounded-lg border border-line bg-white p-3">
           <div className="min-w-0 text-sm">
             <p className="flex items-center gap-1.5 font-medium"><UserRound className="size-4 text-gray-400" />{value.full_name}</p>
@@ -42,13 +57,17 @@ export function CustomerPicker({ storeId, currency, value, onChange }: Props) {
           <Button size="sm" variant="ghost" aria-label="Quitar cliente" icon={<X className="size-4" />} onClick={() => onChange(null)} />
         </div>
       ) : (
-        <Button variant="secondary" className="w-full justify-start" icon={<UserRound className="size-4" />} onClick={() => setOpen(true)}>
-          Cliente: consumidor final <span className="ml-auto text-xs font-normal text-gray-500">cambiar</span>
+        <Button variant="secondary" className="w-full justify-start" icon={<UserRound className="size-4" />} onClick={() => (canView ? setOpen(true) : setNaming(true))}>
+          Cliente: consumidor final <span className="ml-auto text-xs font-normal text-gray-500">{canView ? 'cambiar' : 'poner nombre'}</span>
         </Button>
       )}
       {open && (
         <SearchDialog storeId={storeId} currency={currency} canCreate={can('customers.manage')}
-          onPick={(c) => { onChange(c); setOpen(false) }} onCreate={() => { setOpen(false); setCreating(true) }} onClose={() => setOpen(false)} />
+          onPick={(c) => { onChange(c); setOpen(false) }} onCreate={() => { setOpen(false); setCreating(true) }} onClose={() => setOpen(false)}
+          onWalkIn={canWalkIn ? (name) => { onChange(null); onWalkInChange?.(name); setOpen(false) } : undefined} />
+      )}
+      {naming && (
+        <WalkInDialog initial={walkIn} onClose={() => setNaming(false)} onSave={(name) => { onChange(null); onWalkInChange?.(name); setNaming(false) }} />
       )}
       {creating && (
         <NewCustomerDialog storeId={storeId} canCredit={can('credit.manage')} onClose={() => setCreating(false)}
@@ -58,18 +77,32 @@ export function CustomerPicker({ storeId, currency, value, onChange }: Props) {
   )
 }
 
-function SearchDialog({ storeId, currency, canCreate, onPick, onCreate, onClose }: { storeId: string; currency: string; canCreate: boolean; onPick: (c: PosCustomer) => void; onCreate: () => void; onClose: () => void }) {
+function SearchDialog({ storeId, currency, canCreate, onPick, onCreate, onClose, onWalkIn }: { storeId: string; currency: string; canCreate: boolean; onPick: (c: PosCustomer) => void; onCreate: () => void; onClose: () => void; onWalkIn?: (name: string) => void }) {
   const [q, setQ] = useState('')
   const dq = useDeferredValue(q)
   const results = useQuery({ queryKey: ['pos-customers', storeId, dq], queryFn: () => searchCustomers(storeId, dq) })
+  const walkName = cleanWalkIn(q)
+  const footer = (canCreate || onWalkIn) ? (
+    <>
+      {onWalkIn && (
+        <Button variant="secondary" icon={<UserPen className="size-4" />} disabled={!walkName} onClick={() => walkName && onWalkIn(walkName)}
+          title={walkName ? undefined : 'Escriba el nombre en «Buscar»'}>
+          {walkName ? `Solo nombre: «${walkName.length > 24 ? `${walkName.slice(0, 24)}…` : walkName}»` : 'Solo nombre (ocasional)'}
+        </Button>
+      )}
+      {canCreate && <Button variant="secondary" icon={<UserPlus className="size-4" />} onClick={onCreate}>Nuevo cliente</Button>}
+    </>
+  ) : undefined
   return (
-    <Dialog open onClose={onClose} title="Seleccionar cliente"
-      footer={canCreate ? <Button variant="secondary" icon={<UserPlus className="size-4" />} onClick={onCreate}>Nuevo cliente</Button> : undefined}>
+    <Dialog open onClose={onClose} title="Seleccionar cliente" footer={footer}>
       <div className="space-y-3">
         <div className="relative">
           <TextField label="Buscar" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre, teléfono o cédula" className="pl-9" autoFocus />
           <Search className="pointer-events-none absolute bottom-3 left-3 size-4 text-gray-400" aria-hidden="true" />
         </div>
+        {onWalkIn && (
+          <p className="text-xs text-gray-500">¿Cliente de paso? Escriba su nombre y elija «Solo nombre»: sale en el ticket sin registrarlo (no sirve para crédito).</p>
+        )}
         {results.isLoading ? <Spinner /> : results.error ? <Alert tone="error">{toUserMessage(results.error)}</Alert> : (results.data?.length ?? 0) === 0 ? (
           <p className="py-4 text-center text-sm text-gray-500">Sin resultados.</p>
         ) : (
@@ -134,6 +167,26 @@ function NewCustomerDialog({ storeId, canCredit, onClose, onCreated }: { storeId
           <p className="text-xs text-gray-500 sm:col-span-2">El límite de crédito lo asigna un usuario con permiso de gestión de crédito.</p>
         )}
       </div>
+    </Dialog>
+  )
+}
+
+function WalkInDialog({ initial, onSave, onClose }: { initial: string; onSave: (name: string) => void; onClose: () => void }) {
+  const [name, setName] = useState(initial)
+  const [error, setError] = useState<string | null>(null)
+  const submit = () => {
+    const v = cleanWalkIn(name)
+    if (!v) return setError(`Escriba un nombre de ${WALK_IN_MIN} a ${WALK_IN_MAX} caracteres.`)
+    onSave(v)
+  }
+  return (
+    <Dialog open onClose={onClose} title="Nombre del cliente"
+      description="Sale en el ticket. No se registra en Clientes ni sirve para crédito."
+      footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit} icon={<UserPen className="size-4" />}>Usar nombre</Button></>}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); submit() }}>
+        {error && <Alert tone="error">{error}</Alert>}
+        <TextField label="Nombre" value={name} onChange={(e) => setName(e.target.value)} maxLength={WALK_IN_MAX} autoFocus />
+      </form>
     </Dialog>
   )
 }

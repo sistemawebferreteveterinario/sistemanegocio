@@ -284,6 +284,8 @@ export interface CreateSaleInput {
   lines: CartLine[]
   payments: PaymentInput[]
   customerId: string | null
+  /** Cliente ocasional (solo nombre); se ignora si hay cliente registrado. */
+  customerLabel?: string | null
   globalDiscount: number
   cashReceived: number | null
   dueDate: string | null
@@ -310,6 +312,7 @@ export async function createSale(storeId: string, s: CreateSaleInput): Promise<S
     p_due_date: s.dueDate as string,
     p_notes: s.notes,
     p_credit_override: s.creditOverride,
+    ...(s.customerLabel && !s.customerId ? { p_customer_label: s.customerLabel } : {}),
   })
   if (error) throw error
   const parsed = saleResultSchema.safeParse(data)

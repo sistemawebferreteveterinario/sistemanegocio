@@ -39,6 +39,7 @@ Orden (carpeta `supabase/migrations/`):
 23. `20261207162350_offline_review.sql` (Revisión de lo hecho sin internet: permiso `offline.review`, lista con motivo y monto, marcar como revisado con nota obligatoria y bitácora)
 24. `20261207164712_keepalive.sql` (Latido para que el plan gratuito de Supabase no pause el proyecto por inactividad)
 25. `20261207170013_ticket_unit_symbol.sql` (Unidad de medida abreviada en cada línea del ticket: lb, saco, gal, L, kg)
+26. `20261207172047_walk_in_customer.sql` (Cliente ocasional: nombre en el ticket sin registrar cliente; solo ventas de contado)
 
 Opción A — Supabase CLI:
 ```bash
