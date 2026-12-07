@@ -96,6 +96,22 @@ En `/equipo` («Datos sin internet») está la lista de ventas hechas sin intern
 - Permisos: ver la lista con «Revisar lo hecho sin internet» (`offline.review`) o «Bitácora»; marcar solo con `offline.review`. Lo tienen el Administrador y la plantilla Supervisor; se puede dar a otros en **Usuarios** (Ventas e historial).
 - Necesita internet.
 
+## Impresora de tickets (impresión directa)
+
+En **Este equipo → Impresora de tickets** se elige la impresora térmica instalada en
+Windows, el papel (58 mm / 80 mm) y si se imprime el logo, los acentos y si se abre la
+gaveta. La configuración es de cada computadora. Con impresora elegida, el ticket se
+envía directo (ESC/POS, sin el cuadro de Windows); si falla, se avisa y el ticket se
+abre para imprimir con el cuadro de Windows como antes.
+
+- Logo: el de Configuración → Datos del negocio (con «Imprimir el logo» activado). Se
+  convierte a blanco y negro y se guarda en la computadora para imprimirlo sin internet.
+- Gaveta: pulso al cobrar con efectivo (solo si está conectada a la impresora).
+- «Imprimir prueba» muestra el ancho exacto, los acentos y el logo. Si salen símbolos
+  raros en lugar de á/ñ, desactive «Acentos y ñ».
+- Código: `src/desktop/escpos.ts` (comandos), `ticketEscpos.ts` (ticket), `directPrint.ts`
+  y `src-tauri/src/printer.rs` (envío RAW con la cola de impresión de Windows).
+
 ## Seguridad
 
 - El programa solo incluye la URL del proyecto y la clave **publicable**, igual que la web. Nunca la `service_role`.

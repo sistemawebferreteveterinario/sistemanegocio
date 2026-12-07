@@ -27,6 +27,7 @@ import { beep } from '@/features/scanner/feedback'
 import { parseMultiplier } from '@/lib/scanner'
 import { CustomerPicker } from './CustomerPicker'
 import { getAutoPrint, setAutoPrint } from './autoPrint'
+import { directPrintReady, openCashDrawer } from '@/desktop/directPrint'
 import { OfflinePosBanner } from '@/desktop/OfflinePosBanner'
 import { PaymentDialog, type CheckoutData } from './PaymentDialog'
 import {
@@ -208,10 +209,13 @@ export function PosPage() {
       clientOpId: cart.opId, lines: cart.lines, customerId: cart.customer?.id ?? null, customerLabel: cart.customer ? null : cart.walkIn || null,
       globalDiscount: totals.globalDiscount, ...d,
     }),
-    onSuccess: (r) => {
+    onSuccess: (r, d) => {
       setPaying(false)
       const printed = getAutoPrint()
-      if (printed) openTicket(r.sale_id)
+      // Gaveta de dinero (si está conectada a la impresora de tickets): se abre al cobrar en efectivo.
+      const cash = !r.existing && d.payments.some((p) => p.method === 'cash' && p.amount > 0)
+      if (printed) openTicket(r.sale_id, true, toast, { openDrawer: cash })
+      else if (cash && directPrintReady()) void openCashDrawer().catch((e) => toast.error(toUserMessage(e)))
       setDone({ ...r, expectedTotal: totals.total, printed })
       setCart(emptyCart())
       setScan(null)
@@ -427,7 +431,7 @@ export function PosPage() {
       {done && (
         <Dialog open onClose={() => { setDone(null); searchRef.current?.focus() }} size="sm" title="Venta registrada"
           footer={<>
-            <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openTicket(done.sale_id)}>Imprimir ticket</Button>
+            <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openTicket(done.sale_id, true, toast)}>Imprimir ticket</Button>
             <Button onClick={() => { setDone(null); searchRef.current?.focus() }}>Nueva venta</Button>
           </>}>
           <div className="space-y-3 text-center">

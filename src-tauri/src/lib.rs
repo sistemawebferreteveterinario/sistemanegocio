@@ -7,9 +7,12 @@
 //!  * Recordar el tamaño y la posición de la ventana.
 //!  * Guardar reportes con el cuadro «Guardar como» de Windows.
 //!  * Tickets y recibos en su propia ventana para imprimir.
+//!  * Impresión directa a la impresora de tickets (ESC/POS), sin el cuadro de Windows.
 //!
 //! No contiene claves secretas: solo la URL pública del proyecto y la clave
 //! publicable, igual que la versión web.
+mod printer;
+
 use tauri::Manager;
 use tauri_plugin_sql::{Migration, MigrationKind};
 
@@ -51,6 +54,7 @@ pub fn run() {
                 .add_migrations("sqlite:pos-local.db", migrations())
                 .build(),
         )
+        .invoke_handler(tauri::generate_handler![printer::list_printers, printer::print_raw])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar el Sistema POS");
 }

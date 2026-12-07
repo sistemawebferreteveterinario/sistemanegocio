@@ -30,6 +30,7 @@ export function SaleDetailPage() {
   const costs = useQuery({ queryKey: ['sale-costs', id], queryFn: () => fetchSaleCosts(id), enabled: showCost && !!sale.data })
   const [voiding, setVoiding] = useState(false)
   const navigate = useNavigate()
+  const toast = useToast()
 
   if (sale.isLoading) return <Spinner />
   if (sale.error || !sale.data) return <Alert tone="error">{toUserMessage(sale.error)}</Alert>
@@ -46,7 +47,7 @@ export function SaleDetailPage() {
         title={`Venta ${s.invoice_code}`}
         description={`${formatDateTime(s.created_at, store.timezone)} · ${s.seller_name}`}
         actions={<>
-          <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openTicket(s.id)}>{voided ? 'Ver ticket' : 'Reimprimir ticket'}</Button>
+          <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openTicket(s.id, !voided, toast)}>{voided ? 'Ver ticket' : 'Reimprimir ticket'}</Button>
           {canEdit && <Button variant="secondary" icon={<Pencil className="size-4" />} onClick={() => navigate(`/ventas/${s.id}/editar`)} data-testid="edit-sale">Editar venta</Button>}
           {!voided && can('sales.void') && <Button variant="danger" icon={<Ban className="size-4" />} onClick={() => setVoiding(true)}>Anular</Button>}
         </>}

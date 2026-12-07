@@ -12,6 +12,7 @@ import { isDesktop } from './platform'
 import { useConnection } from './connection'
 import { isStale, refreshSnapshot, useOfflineData } from './offlineData'
 import { OfflineOpsList } from './OfflineOpsList'
+import { PrinterSettingsCard } from './PrinterSettingsCard'
 import { formatInvoice, localLastNumber, useQueueState } from './offlineQueue'
 
 /** «Datos sin internet»: qué tiene guardado esta computadora y cuándo se descargó. */
@@ -95,6 +96,8 @@ export function OfflineDataPage() {
           {busy ? 'Descargando los datos de la tienda…' : 'Aún no hay datos guardados en esta computadora. Se descargan automáticamente al tener internet.'}
         </Card>
       )}
+
+      <PrinterSettingsCard />
 
       {status !== 'no-device' && <OfflineOpsList storeId={store.store_id} timeZone={store.timezone} currency={store.currency_symbol} />}
 
