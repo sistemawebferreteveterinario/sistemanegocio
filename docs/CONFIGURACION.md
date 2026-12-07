@@ -28,6 +28,7 @@ Orden (carpeta `supabase/migrations/`):
 12. `20261205221340_hardening.sql` (auditoría de seguridad: privilegios internos, caja idempotente)
 13. `20261206004616_banks.sql` (Bancos: tarjeta y transferencia entran a cuentas bancarias, no a la caja)
 14. `20261207012311_reports_unlimited.sql` (Reportes sin límite de periodo; exportación de hasta 5,000 productos)
+15. `20261207013935_barcode_unique.sql` (Lector de código de barras: un código no puede repetirse entre productos y presentaciones)
 
 Opción A — Supabase CLI:
 ```bash

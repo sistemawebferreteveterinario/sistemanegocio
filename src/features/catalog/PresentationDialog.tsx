@@ -13,6 +13,8 @@ import { isValidAmount, parseDecimal } from '@/lib/numbers'
 import { addPresentation, updatePresentation, type PresentationRow, type UnitRow } from './catalog.service'
 import { catalogKeys } from './hooks'
 import { conversionFactor, pricePerBase } from './unitMath'
+import { useScanHandler } from '@/features/scanner/scanContext'
+import { beep } from '@/features/scanner/feedback'
 
 interface Props {
   storeId: string
@@ -35,6 +37,8 @@ export function PresentationDialog({ storeId, productId, baseUnit, units, existi
   const [price, setPrice] = useState(presentation ? String(presentation.price) : '')
   const [fraction, setFraction] = useState(presentation?.allows_fraction ?? false)
   const [barcode, setBarcode] = useState(presentation?.barcode ?? '')
+  // Lector de código de barras: el código va al campo «Código de barras», esté donde esté el cursor.
+  useScanHandler(({ code }) => { setBarcode(code); beep('ok') })
   const [active, setActive] = useState(presentation?.active ?? true)
   const [error, setError] = useState<string | null>(null)
 
@@ -113,7 +117,7 @@ export function PresentationDialog({ storeId, productId, baseUnit, units, existi
           <TextField label="Precio de venta" required inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)}
             hint={f && p !== null && !Number.isNaN(p) && f > 0 ? `≈ ${formatMoney(pricePerBase(p, f), currency)} por ${baseUnit.symbol}` : undefined} />
         </div>
-        <TextField label="Código de barras de la presentación" value={barcode} onChange={(e) => setBarcode(e.target.value)} maxLength={64} />
+        <TextField label="Código de barras de la presentación" value={barcode} onChange={(e) => setBarcode(e.target.value)} maxLength={64} data-barcode-field="" hint="Ej.: el código del saco o de la caja. Escanéelo con el lector." />
         {(presentation ? units.find((u) => u.id === presentation.unit_id)?.allows_fraction : unit?.allows_fraction) && (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="size-4 accent-ink" checked={fraction} onChange={(e) => setFraction(e.target.checked)} />

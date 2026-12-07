@@ -49,6 +49,7 @@ export function toUserMessage(error: unknown): string {
     case '42501':
       return msg && isOwnDbMessage(msg) ? msg : 'No tiene permiso para realizar esta operación.'
     case '23505':
+      if (msg && isOwnDbMessage(msg)) return msg
       return 'Ya existe un registro con esos datos (código, nombre o identificador repetido).'
     case '23503':
       return msg && isOwnDbMessage(msg) ? msg : 'El registro hace referencia a datos inexistentes o en uso.'

@@ -53,11 +53,12 @@ export interface PurchaseProduct {
   presentations: Array<{ id: string; name: string; factor: number; allowsFraction: boolean; isBase: boolean }>
 }
 
-export async function searchPurchaseProducts(storeId: string, search: string): Promise<PurchaseProduct[]> {
+export async function searchPurchaseProducts(storeId: string, search: string, productId?: string): Promise<PurchaseProduct[]> {
   let q = getSupabase().from('v_product_list').select('id, name, sku, barcode, base_unit_symbol, quantity, avg_cost')
     .eq('store_id', storeId).eq('active', true).eq('track_inventory', true)
   const s = sanitizeSearch(search)
-  if (s) q = q.or(`name.ilike.*${s}*,sku.ilike.*${s}*,barcode.eq.${s}`)
+  if (productId) q = q.eq('id', productId)
+  else if (s) q = q.or(`name.ilike.*${s}*,sku.ilike.*${s}*,barcode.eq.${s}`)
   const rows = unwrap(await q.order('name').limit(20))
   const ids = rows.map((r) => r.id).filter((x): x is string => !!x)
   if (ids.length === 0) return []

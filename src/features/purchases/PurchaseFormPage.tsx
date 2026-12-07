@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from 'react'
+import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
@@ -23,6 +23,9 @@ import {
   type PurchaseLine, type PurchaseProduct,
 } from './purchases.service'
 import { SupplierDialog } from './SuppliersPage'
+import { useScanHandler } from '@/features/scanner/scanContext'
+import { resolveCode } from '@/features/scanner/scanner.service'
+import { beep } from '@/features/scanner/feedback'
 
 const presOf = (l: PurchaseLine) => l.presentations.find((p) => p.id === l.presentationId) ?? l.presentations[0]!
 
@@ -41,6 +44,8 @@ export function PurchaseFormPage() {
   const [notes, setNotes] = useState('')
   const [paidFromCash, setPaidFromCash] = useState(false)
   const [lines, setLines] = useState<PurchaseLine[]>([])
+  const linesRef = useRef(lines)
+  useEffect(() => { linesRef.current = lines }, [lines])
   const [search, setSearch] = useState('')
   const [newSupplier, setNewSupplier] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -65,6 +70,35 @@ export function PurchaseFormPage() {
     if (next.mode === 'total') next.unitCost = costText(costFromInvoiceTotal(next.quantity, next.invoiceTotal ?? ''))
     return next
   }))
+  /** Lector de código de barras: agrega el producto o suma 1 si ya está en la compra. */
+  useScanHandler(({ code }) => {
+    setSearch('')
+    void (async () => {
+      try {
+        const m = await resolveCode(store.store_id, code)
+        if (!m) { beep('error'); return toast.error(`El código ${code} no está registrado. Regístrelo en Productos y vuelva a escanear.`) }
+        if (m.inactive) { beep('error'); return toast.error(`«${m.productName}» está desactivado.`) }
+        const [p] = await searchPurchaseProducts(store.store_id, '', m.productId)
+        if (!p) { beep('error'); return toast.error(`«${m.productName}» no lleva control de inventario; no se registra en compras.`) }
+        const presId = m.presentationId ?? p.presentations.find((x) => x.isBase)?.id ?? p.presentations[0]!.id
+        const pres = p.presentations.find((x) => x.id === presId)
+        if (!pres) { beep('error'); return toast.error(`La presentación de «${p.name}» con este código está desactivada.`) }
+        const existing = linesRef.current.find((l) => l.productId === p.id && l.presentationId === presId)
+        const q = existing ? parseDecimal(existing.quantity) : null
+        if (existing && q !== null && !Number.isNaN(q)) {
+          update(existing.key, { quantity: String(Math.round((q + 1) * 10000) / 10000) })
+          toast.success(`${p.name} (${pres.name}): ahora ${formatQty(q + 1)}`)
+        } else {
+          add(p, presId)
+          toast.success(`Agregado: ${p.name} (${pres.name})`)
+        }
+        beep('ok')
+      } catch (err) {
+        beep('error')
+        toast.error(`${toUserMessage(err)} Vuelva a escanear.`)
+      }
+    })()
+  })
   const setMode = (l: PurchaseLine, mode: 'unit' | 'total') => {
     if (mode === 'total') {
       const t = lineTotal(mathLines[lines.indexOf(l)]!)

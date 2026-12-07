@@ -32,6 +32,8 @@ interface Props {
   error: unknown
   onConfirm: (d: CheckoutData) => void
   onClose: () => void
+  /** Aviso cuando alguien escanea un producto con el cobro abierto. */
+  scanNotice?: string | null
 }
 
 const amt = (s: string) => {
@@ -52,7 +54,7 @@ const MODES: Array<{ key: PayMode; label: string; hint: string; icon: typeof Ban
  * Cobro de la venta. Lo habitual es contado (efectivo, tarjeta o transferencia):
  * un toque y confirmar. El crédito exige un cliente y queda como opción aparte.
  */
-export function PaymentDialog({ storeId, total, currency, customer, onCustomerChange, busy, error, onConfirm, onClose }: Props) {
+export function PaymentDialog({ storeId, total, currency, customer, onCustomerChange, busy, error, onConfirm, onClose, scanNotice }: Props) {
   const { can } = useAuth()
   const canCredit = can('credit.sell')
   const canOverride = can('credit.override_limit')
@@ -117,6 +119,7 @@ export function PaymentDialog({ storeId, total, currency, customer, onCustomerCh
           <p className="text-xs uppercase tracking-wide text-white/60">Total a cobrar</p>
           <p className="text-3xl font-bold tabular">{formatMoney(total, currency)}</p>
         </div>
+        {scanNotice && <Alert tone="warning" title="No se agregó el producto escaneado">{scanNotice}</Alert>}
 
         {(localError || error) ? (
           <Alert tone="error">

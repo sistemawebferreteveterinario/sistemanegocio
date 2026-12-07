@@ -1,7 +1,8 @@
 import { useDeferredValue, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { AlertTriangle, Barcode, Coins, CheckCircle2, LockKeyhole, Minus, Plus, Printer, Search, ShoppingCart, Trash2, Unlock, Wallet } from 'lucide-react'
+import { AlertTriangle, Barcode, Coins, CheckCircle2, PackagePlus, ScanLine, XCircle, LockKeyhole, Minus, Plus, Printer, Search, ShoppingCart, Trash2, Unlock, Wallet } from 'lucide-react'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Alert } from '@/components/ui/Alert'
@@ -19,12 +20,23 @@ import { cartTotals, lineBaseQty, lineNet, presentationOf, round2, validateLines
 import { amountShortcut, isPoundSymbol, poundsAndOunces, solveForAmount } from '@/lib/amountMath'
 import { CloseCashDialog, OpenCashDialog } from './CashDialogs'
 import { cashKey, openTicket } from './shared'
+import { useScanHandler, type ScanEvent } from '@/features/scanner/scanContext'
+import { beep } from '@/features/scanner/feedback'
+import { parseMultiplier } from '@/lib/scanner'
 import { CustomerPicker } from './CustomerPicker'
 import { PaymentDialog, type CheckoutData } from './PaymentDialog'
 import {
-  createSale, errorHint, fetchMyCashSession, fetchSalesSettings, findByCode, searchPosProducts,
+  createSale, errorHint, fetchMyCashSession, fetchSalesSettings, findByCode, lookupCode, searchPosProducts, type CodeLookup,
   type PosCustomer, type PosProduct, type SaleResult,
 } from './pos.service'
+
+/** Resultado de la última lectura del lector, para mostrarlo grande en pantalla. */
+type ScanStatus =
+  | { kind: 'loading'; code: string }
+  | { kind: 'ok' | 'warn'; code: string; name: string; presentation: string; price: number; added: number; inCart: number; note?: string }
+  | { kind: 'missing' | 'error'; code: string; message: string; paying?: boolean }
+
+const SCAN_CACHE_MS = 60_000
 
 interface CartState { lines: CartLine[]; customer: PosCustomer | null; globalDiscount: string; opId: string }
 const emptyCart = (): CartState => ({ lines: [], customer: null, globalDiscount: '', opId: newOpId() })
@@ -60,6 +72,14 @@ export function PosPage() {
     setLines((ls) => ls.map((x) => (x.key === key ? f(x) : x)))
   }
   const searchRef = useRef<HTMLInputElement>(null)
+  const navigate = useNavigate()
+  const [scan, setScan] = useState<ScanStatus | null>(null)
+  const [flash, setFlash] = useState<{ id: string; n: number } | null>(null)
+  /** Códigos ya leídos: volver a escanear el mismo producto es instantáneo. */
+  const scanCache = useRef(new Map<string, { r: Extract<CodeLookup, { status: 'found' }>; at: number }>())
+  const scanSeq = useRef(0)
+  const cartRef = useRef(cart)
+  useEffect(() => { cartRef.current = cart }, [cart])
 
   useEffect(() => { sessionStorage.setItem(storageKey(store.store_id), JSON.stringify(cart)) }, [cart, store.store_id])
 
@@ -75,16 +95,84 @@ export function PosPage() {
 
   const setLines = (fn: (lines: CartLine[]) => CartLine[]) => setCart((c) => ({ ...c, lines: fn(c.lines) }))
 
-  const addProduct = (p: PosProduct, presentationId: string) => {
+  const addProduct = (p: PosProduct, presentationId: string, qty = 1) => {
     setLines((lines) => {
       const existing = lines.find((l) => l.productId === p.id && l.presentationId === presentationId)
-      if (existing) return lines.map((l) => (l === existing ? { ...l, quantity: round2(l.quantity + 1), stock: p.stock } : l))
+      if (existing) return lines.map((l) => (l === existing ? { ...l, quantity: round2(l.quantity + qty), stock: p.stock } : l))
       return [...lines, {
         key: newOpId(), productId: p.id, productName: p.name, sku: p.sku, baseSymbol: p.baseSymbol, trackInventory: p.trackInventory,
-        stock: p.stock, presentations: p.presentations, presentationId, quantity: 1, discount: 0,
+        stock: p.stock, presentations: p.presentations, presentationId, quantity: qty, discount: 0,
       }]
     })
   }
+
+  /** Lectura del lector de código de barras: busca y agrega al carrito. */
+  const onScan = async ({ code, field, before }: ScanEvent) => {
+    if (paying) {
+      beep('error')
+      setScan({ kind: 'error', code, paying: true, message: `Código ${code}: está cobrando. Termine o cancele el cobro («Volver») y luego escanee.` })
+      return
+    }
+    if (done) setDone(null)
+    const mult = field === searchRef.current ? parseMultiplier(before) : null
+    if (field === searchRef.current) setSearch('')
+    const qty = mult ?? 1
+    const seq = ++scanSeq.current
+    const show = (st: ScanStatus) => { if (seq === scanSeq.current) setScan(st) }
+    show({ kind: 'loading', code })
+    try {
+      const cached = scanCache.current.get(code)
+      let r: CodeLookup
+      if (cached && Date.now() - cached.at < SCAN_CACHE_MS) r = cached.r
+      else {
+        r = await lookupCode(store.store_id, code)
+        if (r.status === 'found') scanCache.current.set(code, { r, at: Date.now() })
+      }
+      if (r.status === 'missing') {
+        beep('error')
+        return show({ kind: 'missing', code, message: 'Este código no está registrado en ningún producto.' })
+      }
+      if (r.status === 'inactive') {
+        beep('error')
+        return show({ kind: 'error', code, message: `«${r.match.productName}» está desactivado y no se puede vender.` })
+      }
+      const { product, presentationId } = r
+      const pres = product.presentations.find((x) => x.id === presentationId)!
+      if (!Number.isInteger(qty) && !pres.allowsFraction) {
+        beep('error')
+        return show({ kind: 'error', code, message: `${product.name} (${pres.name}) solo se vende en cantidades enteras.` })
+      }
+      if (product.trackInventory && product.stock <= 0 && !allowNegative) {
+        beep('error')
+        return show({ kind: 'error', code, message: `${product.name} no tiene existencia. No se agregó.` })
+      }
+      const current = cartRef.current.lines.find((l) => l.productId === product.id && l.presentationId === presentationId)?.quantity ?? 0
+      const inCart = round2(current + qty)
+      addProduct(product, presentationId, qty)
+      const needed = round2(inCart * pres.factor)
+      const short = product.trackInventory && !allowNegative && needed > product.stock
+      beep(short ? 'warn' : 'ok')
+      setFlash((f) => ({ id: `${product.id}:${presentationId}`, n: (f?.n ?? 0) + 1 }))
+      show({
+        kind: short ? 'warn' : 'ok', code, name: product.name, presentation: pres.name, price: pres.price, added: qty, inCart,
+        ...(short ? { note: `Solo hay ${formatQty(product.stock)} ${product.baseSymbol} en existencia.` } : {}),
+      })
+    } catch (err) {
+      beep('error')
+      show({ kind: 'error', code, message: `${toUserMessage(err)} Vuelva a escanear.` })
+    }
+  }
+  useScanHandler((e) => { void onScan(e); return true })
+
+  // La línea recién escaneada se resalta y se hace visible en el carrito.
+  useEffect(() => {
+    if (!flash) return
+    // En computadora el carrito tiene su propia barra de desplazamiento; en el
+    // teléfono no se mueve la página para que el aviso junto al buscador siga a la vista.
+    if (window.matchMedia('(min-width: 1024px)').matches) document.querySelector(`[data-line="${flash.id}"]`)?.scrollIntoView({ block: 'nearest' })
+    const t = setTimeout(() => setFlash(null), 1600)
+    return () => clearTimeout(t)
+  }, [flash])
 
   const onSearchSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -114,6 +202,8 @@ export function PosPage() {
       setPaying(false)
       setDone({ ...r, expectedTotal: totals.total })
       setCart(emptyCart())
+      setScan(null)
+      scanCache.current.clear() // existencias cambiaron
       void qc.invalidateQueries({ queryKey: cashKey(store.store_id) })
       void qc.invalidateQueries({ queryKey: ['pos-products', store.store_id] })
       void qc.invalidateQueries({ queryKey: ['products', store.store_id] })
@@ -165,6 +255,8 @@ export function PosPage() {
               className="h-12 w-full rounded-xl border border-line bg-white pl-11 pr-11 text-base shadow-sm focus:border-ink focus:outline-none focus:ring-2 focus:ring-brand/60" />
             <Barcode className="pointer-events-none absolute right-3.5 top-1/2 size-5 -translate-y-1/2 text-gray-300" aria-hidden="true" />
           </form>
+          {scan && <ScanBanner scan={scan} currency={sym} canRegister={can('products.manage')} onClose={() => setScan(null)}
+            onRegister={() => navigate(`/productos/nuevo?barcode=${encodeURIComponent(scan.code)}`)} />}
           {products.isLoading ? <Spinner /> : products.error ? <Alert tone="error">{toUserMessage(products.error)}</Alert> : (products.data?.length ?? 0) === 0 ? (
             <Card><EmptyState icon={Search} title="Sin productos" description={search ? 'Pruebe con otro nombre o código.' : 'Registre productos en el catálogo para empezar a vender.'} /></Card>
           ) : (
@@ -209,12 +301,13 @@ export function PosPage() {
               <CustomerPicker storeId={store.store_id} currency={sym} value={cart.customer} onChange={(customer) => setCart((c) => ({ ...c, customer }))} />
             </div>
             <ul className="min-h-24 flex-1 divide-y divide-line overflow-y-auto">
-              {cart.lines.length === 0 && <li className="p-6 text-center text-sm text-gray-500">Agregue productos desde la lista o escanee un código.</li>}
+              {cart.lines.length === 0 && <li className="p-6 text-center text-sm text-gray-500">Agregue productos desde la lista o escanee un código.<span className="mt-1 block text-xs">¿Varias unidades? Escriba <kbd className="rounded border border-line px-1 font-mono">3*</kbd> y escanee.</span></li>}
               {cart.lines.map((l) => {
                 const p = presentationOf(l)
                 const issue = issueFor(l.key)
                 return (
-                  <li key={l.key} className="space-y-2 p-3">
+                  <li key={l.key} data-line={`${l.productId}:${l.presentationId}`}
+                    className={cn('space-y-2 p-3 transition-colors duration-700', flash?.id === `${l.productId}:${l.presentationId}` && 'bg-brand-soft')}>
                     <div className="flex items-start justify-between gap-2">
                       <p className="min-w-0 text-sm font-medium leading-snug">{l.productName}</p>
                       <button type="button" aria-label={`Quitar ${l.productName}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="rounded p-1 text-gray-400 hover:bg-mist hover:text-red-600">
@@ -303,7 +396,8 @@ export function PosPage() {
       {paying && (
         <PaymentDialog storeId={store.store_id} total={totals.total} currency={sym} customer={cart.customer}
           onCustomerChange={(customer) => setCart((c) => ({ ...c, customer }))} busy={sale.isPending} error={sale.error}
-          onConfirm={(d) => sale.mutate(d)} onClose={() => setPaying(false)} />
+          onConfirm={(d) => sale.mutate(d)} onClose={() => { setPaying(false); setScan((x) => (x?.kind === 'error' && x.paying ? null : x)) }}
+          scanNotice={scan?.kind === 'error' && scan.paying ? scan.message : null} />
       )}
       {done && (
         <Dialog open onClose={() => { setDone(null); searchRef.current?.focus() }} size="sm" title="Venta registrada"
@@ -402,5 +496,48 @@ function MoneyInput({ value, onChange }: { value: number; onChange: (n: number) 
   return (
     <input inputMode="decimal" value={text} placeholder="0.00" className="h-7 w-24 rounded-md border border-line px-2 text-right tabular"
       onChange={(e) => { setText(e.target.value); const n = parseDecimal(e.target.value); onChange(n !== null && !Number.isNaN(n) && n >= 0 ? round2(n) : 0) }} />
+  )
+}
+
+/** Aviso grande con la última lectura: qué se agregó, a qué precio y cuántos van. */
+function ScanBanner({ scan, currency, canRegister, onClose, onRegister }: {
+  scan: ScanStatus; currency: string; canRegister: boolean; onClose: () => void; onRegister: () => void
+}) {
+  const tone = scan.kind === 'ok' ? 'border-emerald-300 bg-emerald-50' : scan.kind === 'warn' ? 'border-amber-300 bg-amber-50'
+    : scan.kind === 'loading' ? 'border-line bg-white' : 'border-red-300 bg-red-50'
+  return (
+    <div role="status" aria-live="polite" data-testid="scan-status" className={cn('flex items-start gap-3 rounded-xl border-2 p-3', tone)}>
+      <span className="mt-0.5 shrink-0">
+        {scan.kind === 'loading' ? <Spinner className="size-5" />
+          : scan.kind === 'ok' ? <CheckCircle2 className="size-6 text-emerald-600" aria-hidden="true" />
+          : scan.kind === 'warn' ? <AlertTriangle className="size-6 text-amber-600" aria-hidden="true" />
+          : <XCircle className="size-6 text-red-600" aria-hidden="true" />}
+      </span>
+      <div className="min-w-0 flex-1">
+        {scan.kind === 'loading' ? (
+          <p className="text-sm text-gray-600">Buscando código <span className="font-mono">{scan.code}</span>…</p>
+        ) : scan.kind === 'ok' || scan.kind === 'warn' ? (
+          <>
+            <p className="font-semibold leading-snug">{scan.added === 1 ? 'Agregado' : `Agregados ${formatQty(scan.added)}`}: {scan.name}</p>
+            <p className="text-sm text-graphite">
+              {scan.presentation} · <span className="font-semibold tabular">{formatMoney(scan.price, currency)}</span> · en la venta: <span className="font-semibold tabular">{formatQty(scan.inCart)}</span>
+            </p>
+            {scan.note && <p className="text-sm font-medium text-amber-800">{scan.note}</p>}
+          </>
+        ) : (
+          <>
+            <p className="font-semibold leading-snug">{scan.kind === 'missing' ? 'Código no registrado' : 'No se agregó'}</p>
+            <p className="text-sm text-graphite">{'message' in scan && scan.message}</p>
+            <p className="mt-0.5 flex items-center gap-1 font-mono text-xs text-gray-500"><ScanLine className="size-3.5" aria-hidden="true" />{scan.code}</p>
+            {scan.kind === 'missing' && (canRegister
+              ? <Button size="sm" className="mt-2" icon={<PackagePlus className="size-4" />} onClick={onRegister}>Registrar producto con este código</Button>
+              : <p className="mt-1 text-xs text-gray-600">Busque el producto por nombre o pida a un administrador que registre el código.</p>)}
+          </>
+        )}
+      </div>
+      {scan.kind !== 'loading' && (
+        <button type="button" onClick={onClose} aria-label="Cerrar aviso" className="shrink-0 rounded p-1 text-gray-500 hover:bg-black/5"><XCircle className="size-4" /></button>
+      )}
+    </div>
   )
 }

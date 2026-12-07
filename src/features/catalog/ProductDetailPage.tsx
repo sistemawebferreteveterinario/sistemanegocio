@@ -28,6 +28,8 @@ import {
 import { catalogKeys, useCategories, useSupplierOptions, useUnits } from './hooks'
 import { PresentationDialog } from './PresentationDialog'
 import { breakdown, inPresentation, pricePerBase } from './unitMath'
+import { useScanHandler } from '@/features/scanner/scanContext'
+import { beep } from '@/features/scanner/feedback'
 
 type ProductData = Awaited<ReturnType<typeof fetchProduct>>
 
@@ -284,6 +286,8 @@ function ProductEditDialog({ product, storeId, onClose }: { product: ProductData
   const [name, setName] = useState(product.name ?? '')
   const [sku, setSku] = useState(product.sku ?? '')
   const [barcode, setBarcode] = useState(product.barcode ?? '')
+  // Lector de código de barras: el código va al campo «Código de barras», esté donde esté el cursor.
+  useScanHandler(({ code }) => { setBarcode(code); beep('ok') })
   const [description, setDescription] = useState(product.description ?? '')
   const [categoryId, setCategoryId] = useState(product.category_id ?? '')
   const [supplierId, setSupplierId] = useState(product.supplier_id ?? '')
@@ -331,7 +335,7 @@ function ProductEditDialog({ product, storeId, onClose }: { product: ProductData
         {(error || save.error) && <Alert tone="error" className="sm:col-span-2">{error ?? toUserMessage(save.error)}</Alert>}
         <TextField label="Nombre" required value={name} onChange={(e) => setName(e.target.value)} maxLength={160} containerClassName="sm:col-span-2" />
         <TextField label="Código (SKU)" required value={sku} onChange={(e) => setSku(e.target.value)} maxLength={40} />
-        <TextField label="Código de barras" value={barcode} onChange={(e) => setBarcode(e.target.value)} maxLength={64} />
+        <TextField label="Código de barras" value={barcode} onChange={(e) => setBarcode(e.target.value)} maxLength={64} data-barcode-field="" hint="Escanee el código con el lector o escríbalo." />
         <SelectField label="Categoría" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
           <option value="">— Sin categoría —</option>
           {flattenCategories(categories.data ?? []).filter((c) => c.active || c.id === categoryId).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}

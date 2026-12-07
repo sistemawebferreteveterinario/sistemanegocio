@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import { useAuth } from '@/features/auth/useAuth'
 import { useIdleLogout } from '@/features/auth/useIdleLogout'
+import { ScannerProvider } from '@/features/scanner/ScannerProvider'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 
@@ -14,6 +15,7 @@ export function AppLayout() {
   useIdleLogout(store?.session_idle_minutes ?? null, onIdle)
 
   return (
+    <ScannerProvider>
     <div className="min-h-dvh lg:grid lg:grid-cols-[260px_minmax(0,1fr)] print:block">
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-brand focus:p-2">Saltar al contenido</a>
       <aside className="hidden bg-ink lg:block print:hidden">
@@ -36,5 +38,6 @@ export function AppLayout() {
         </main>
       </div>
     </div>
+    </ScannerProvider>
   )
 }

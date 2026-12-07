@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
 import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react'
@@ -17,6 +17,8 @@ import { isValidAmount, newOpId, parseDecimal } from '@/lib/numbers'
 import { createProduct, flattenCategories, type NewPresentation } from './catalog.service'
 import { catalogKeys, useCategories, useSupplierOptions, useUnits } from './hooks'
 import { conversionFactor, pricePerBase } from './unitMath'
+import { useScanHandler } from '@/features/scanner/scanContext'
+import { beep } from '@/features/scanner/feedback'
 
 interface PresRow { key: string; unit_id: string; name: string; factor: string; price: string; allows_fraction: boolean }
 
@@ -35,7 +37,11 @@ export function ProductFormPage() {
   const [opId] = useState(newOpId)
   const [name, setName] = useState('')
   const [sku, setSku] = useState('')
-  const [barcode, setBarcode] = useState('')
+  const [params] = useSearchParams()
+  // Desde el punto de venta: «Registrar producto con este código».
+  const [barcode, setBarcode] = useState(() => params.get('barcode') ?? '')
+  // Lector de código de barras: el código va al campo «Código de barras», esté donde esté el cursor.
+  useScanHandler(({ code }) => { setBarcode(code); beep('ok') })
   const [description, setDescription] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [supplierId, setSupplierId] = useState('')
@@ -136,7 +142,7 @@ export function ProductFormPage() {
             <CardBody className="grid gap-4 sm:grid-cols-2">
               <TextField label="Nombre" required value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={160} containerClassName="sm:col-span-2" autoFocus />
               <TextField label="Código (SKU)" value={sku} onChange={(e) => setSku(e.target.value)} error={errors.sku} hint="Déjelo vacío para generarlo automáticamente." maxLength={40} />
-              <TextField label="Código de barras" value={barcode} onChange={(e) => setBarcode(e.target.value)} error={errors.barcode} maxLength={64} />
+              <TextField label="Código de barras" value={barcode} onChange={(e) => setBarcode(e.target.value)} error={errors.barcode} maxLength={64} data-barcode-field="" hint="Escanee el código con el lector o escríbalo." />
               <SelectField label="Categoría" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
                 <option value="">— Sin categoría —</option>
                 {flattenCategories((categories.data ?? []).filter((c) => c.active)).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}

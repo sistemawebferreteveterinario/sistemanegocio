@@ -4,6 +4,7 @@ import { AppError, unwrap } from '@/lib/errors'
 import type { Json } from '@/types/database'
 import { sanitizeSearch } from '@/features/catalog/catalog.service'
 import type { CartLine, PaymentInput, PresentationOption } from './cart'
+import { resolveCode, type CodeMatch } from '@/features/scanner/scanner.service'
 
 // ---------------------------------------------------------------------
 // Configuración del negocio relevante para vender
@@ -35,18 +36,10 @@ export interface PosProduct {
   presentations: PresentationOption[]
 }
 
-async function withPresentations(rows: Array<{ id: string | null; name: string | null; sku: string | null; barcode: string | null; base_unit_symbol: string | null; track_inventory: boolean | null; quantity: number | null; category_name: string | null }>): Promise<PosProduct[]> {
-  const ids = rows.map((r) => r.id).filter((x): x is string => !!x)
-  if (ids.length === 0) return []
-  const units = unwrap(
-    await getSupabase()
-      .from('product_units')
-      .select('id, product_id, name, factor, price, allows_fraction, is_base, sort_order')
-      .in('product_id', ids)
-      .eq('active', true)
-      .order('is_base', { ascending: false })
-      .order('sort_order'),
-  )
+type ListRow = { id: string | null; name: string | null; sku: string | null; barcode: string | null; base_unit_symbol: string | null; track_inventory: boolean | null; quantity: number | null; category_name: string | null }
+type UnitRow = { id: string; product_id: string; name: string; factor: number; price: number; allows_fraction: boolean; is_base: boolean }
+
+function toPosProducts(rows: ListRow[], units: UnitRow[]): PosProduct[] {
   return rows
     .filter((r) => r.id)
     .map((r) => ({
@@ -65,6 +58,21 @@ async function withPresentations(rows: Array<{ id: string | null; name: string |
     .filter((p) => p.presentations.length > 0)
 }
 
+async function withPresentations(rows: ListRow[]): Promise<PosProduct[]> {
+  const ids = rows.map((r) => r.id).filter((x): x is string => !!x)
+  if (ids.length === 0) return []
+  const units = unwrap(
+    await getSupabase()
+      .from('product_units')
+      .select('id, product_id, name, factor, price, allows_fraction, is_base, sort_order')
+      .in('product_id', ids)
+      .eq('active', true)
+      .order('is_base', { ascending: false })
+      .order('sort_order'),
+  )
+  return toPosProducts(rows, units)
+}
+
 const LIST_COLUMNS = 'id, name, sku, barcode, base_unit_symbol, track_inventory, quantity, category_name'
 
 export async function searchPosProducts(storeId: string, search: string): Promise<PosProduct[]> {
@@ -75,21 +83,42 @@ export async function searchPosProducts(storeId: string, search: string): Promis
   return withPresentations(rows)
 }
 
-/** Búsqueda exacta por código de barras (producto o presentación) o SKU, para lectores de código. */
+/** Producto con sus presentaciones (dos consultas en paralelo). */
+export async function fetchPosProduct(storeId: string, productId: string): Promise<PosProduct | null> {
+  const supa = getSupabase()
+  const [rows, units] = await Promise.all([
+    supa.from('v_product_list').select(LIST_COLUMNS).eq('store_id', storeId).eq('id', productId).eq('active', true),
+    supa.from('product_units').select('id, product_id, name, factor, price, allows_fraction, is_base, sort_order')
+      .eq('product_id', productId).eq('active', true).order('is_base', { ascending: false }).order('sort_order'),
+  ])
+  const [product] = toPosProducts(unwrap(rows), unwrap(units))
+  return product ?? null
+}
+
+export type CodeLookup =
+  | { status: 'found'; product: PosProduct; presentationId: string; match: CodeMatch }
+  | { status: 'inactive'; match: CodeMatch }
+  | { status: 'missing' }
+
+/**
+ * Busca lo que leyó el lector: código de barras de una presentación, del
+ * producto o su SKU. Devuelve el producto listo para agregar al carrito.
+ */
+export async function lookupCode(storeId: string, code: string): Promise<CodeLookup> {
+  const match = await resolveCode(storeId, code)
+  if (!match) return { status: 'missing' }
+  if (match.inactive) return { status: 'inactive', match }
+  const product = await fetchPosProduct(storeId, match.productId)
+  if (!product) return { status: 'inactive', match }
+  const presentationId = match.presentationId ?? product.presentations.find((p) => p.isBase)?.id ?? product.presentations[0]?.id
+  if (!presentationId || !product.presentations.some((p) => p.id === presentationId)) return { status: 'inactive', match }
+  return { status: 'found', product, presentationId, match }
+}
+
+/** Búsqueda exacta por código (escrito a mano en el buscador y Enter). */
 export async function findByCode(storeId: string, code: string): Promise<{ product: PosProduct; presentationId: string } | null> {
-  const c = code.trim()
-  if (!/^[A-Za-z0-9._-]{1,64}$/.test(c)) return null
-  const pu = unwrap(await getSupabase().from('product_units').select('id, product_id').eq('store_id', storeId).eq('barcode', c).eq('active', true).limit(1))
-  const viaUnit = pu[0]
-  const rows = unwrap(
-    viaUnit
-      ? await getSupabase().from('v_product_list').select(LIST_COLUMNS).eq('id', viaUnit.product_id).eq('active', true)
-      : await getSupabase().from('v_product_list').select(LIST_COLUMNS).eq('store_id', storeId).eq('active', true).or(`barcode.eq.${c},sku.eq.${c}`).limit(1),
-  )
-  const [product] = await withPresentations(rows)
-  if (!product) return null
-  const presentationId = viaUnit?.id ?? product.presentations.find((p) => p.isBase)?.id ?? product.presentations[0]?.id
-  return presentationId ? { product, presentationId } : null
+  const r = await lookupCode(storeId, code)
+  return r.status === 'found' ? r : null
 }
 
 // ---------------------------------------------------------------------
