@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { getSupabase } from '@/lib/supabase'
+import { compressImage, ImageError, thumbPathOf } from '@/lib/imageCompress'
 import { AppError, unwrap } from '@/lib/errors'
 import type { Json } from '@/types/database'
 
@@ -296,29 +297,58 @@ export async function updatePresentation(id: string, p: PresentationUpdate): Pro
 // ---------------------------------------------------------------------
 // Imágenes (bucket privado product-images, ruta {store_id}/{product_id}/…)
 // ---------------------------------------------------------------------
-const IMAGE_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
-export const MAX_IMAGE_BYTES = 3 * 1024 * 1024
+export interface ImageUploadResult { bytes: number; originalBytes: number }
 
-export async function uploadProductImage(storeId: string, productId: string, file: File, previous: string | null): Promise<void> {
-  const ext = IMAGE_TYPES[file.type]
-  if (!ext) throw new AppError('Formato no admitido. Use PNG, JPG o WEBP.')
-  if (file.size > MAX_IMAGE_BYTES) throw new AppError('La imagen supera 3 MB.')
-  const path = `${storeId}/${productId}/${crypto.randomUUID()}.${ext}`
+/**
+ * Comprime la foto en el navegador y la sube (principal + miniatura).
+ * Si guardar la ruta en el producto falla, se borran los archivos subidos.
+ */
+export async function uploadProductImage(storeId: string, productId: string, file: File, previous: string | null): Promise<ImageUploadResult> {
+  let img
+  try {
+    img = await compressImage(file)
+  } catch (e) {
+    throw new AppError(e instanceof ImageError ? e.message : 'No se pudo preparar la imagen.')
+  }
+  const path = `${storeId}/${productId}/${crypto.randomUUID()}.${img.ext}`
+  const thumb = thumbPathOf(path)
   const storage = getSupabase().storage.from('product-images')
-  const up = await storage.upload(path, file, { contentType: file.type, upsert: false })
-  if (up.error) throw new AppError('No fue posible subir la imagen.')
+  const opts = { contentType: img.type, upsert: false, cacheControl: '31536000' }
+  const [a, b] = await Promise.all([storage.upload(path, img.main, opts), storage.upload(thumb, img.thumb, opts)])
+  if (a.error || b.error) {
+    await storage.remove([path, thumb])
+    throw new AppError('No fue posible subir la imagen. Verifique su internet e intente de nuevo.')
+  }
   const { data, error } = await getSupabase().from('products').update({ image_path: path }).eq('id', productId).select('id')
   if (error || !data?.length) {
-    await storage.remove([path])
+    await storage.remove([path, thumb])
     throw error ?? new AppError('No tiene permiso para modificar el producto.')
   }
-  if (previous) await storage.remove([previous])
+  if (previous) await storage.remove([previous, thumbPathOf(previous)])
+  return { bytes: img.main.size + img.thumb.size, originalBytes: file.size }
+}
+
+/** Quita la imagen del producto y borra sus archivos. */
+export async function removeProductImage(productId: string, path: string): Promise<void> {
+  const { data, error } = await getSupabase().from('products').update({ image_path: null }).eq('id', productId).select('id')
+  if (error || !data?.length) throw error ?? new AppError('No tiene permiso para modificar el producto.')
+  await getSupabase().storage.from('product-images').remove([path, thumbPathOf(path)])
 }
 
 export async function productImageUrl(path: string): Promise<string> {
   const { data, error } = await getSupabase().storage.from('product-images').createSignedUrl(path, 3600)
   if (error) throw new AppError('No fue posible cargar la imagen.')
   return data.signedUrl
+}
+
+/** Enlaces de las miniaturas de varios productos en una sola consulta. */
+export async function productThumbUrls(paths: string[]): Promise<Record<string, string>> {
+  if (paths.length === 0) return {}
+  const { data, error } = await getSupabase().storage.from('product-images').createSignedUrls(paths.map(thumbPathOf), 3600)
+  if (error) throw new AppError('No fue posible cargar las imágenes.')
+  const out: Record<string, string> = {}
+  data.forEach((d, i) => { if (d.signedUrl && !d.error) out[paths[i]!] = d.signedUrl })
+  return out
 }
 
 // ---------------------------------------------------------------------

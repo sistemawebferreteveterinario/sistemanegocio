@@ -33,10 +33,11 @@ export interface PosProduct {
   trackInventory: boolean
   stock: number
   categoryName: string | null
+  imagePath: string | null
   presentations: PresentationOption[]
 }
 
-type ListRow = { id: string | null; name: string | null; sku: string | null; barcode: string | null; base_unit_symbol: string | null; track_inventory: boolean | null; quantity: number | null; category_name: string | null }
+type ListRow = { id: string | null; name: string | null; sku: string | null; barcode: string | null; base_unit_symbol: string | null; track_inventory: boolean | null; quantity: number | null; category_name: string | null; image_path: string | null }
 type UnitRow = { id: string; product_id: string; name: string; factor: number; price: number; allows_fraction: boolean; is_base: boolean }
 
 function toPosProducts(rows: ListRow[], units: UnitRow[]): PosProduct[] {
@@ -51,6 +52,7 @@ function toPosProducts(rows: ListRow[], units: UnitRow[]): PosProduct[] {
       trackInventory: r.track_inventory ?? true,
       stock: Number(r.quantity ?? 0),
       categoryName: r.category_name,
+      imagePath: r.image_path,
       presentations: units
         .filter((u) => u.product_id === r.id)
         .map((u) => ({ id: u.id, name: u.name, factor: Number(u.factor), price: Number(u.price), allowsFraction: u.allows_fraction, isBase: u.is_base })),
@@ -73,7 +75,7 @@ async function withPresentations(rows: ListRow[]): Promise<PosProduct[]> {
   return toPosProducts(rows, units)
 }
 
-const LIST_COLUMNS = 'id, name, sku, barcode, base_unit_symbol, track_inventory, quantity, category_name'
+const LIST_COLUMNS = 'id, name, sku, barcode, base_unit_symbol, track_inventory, quantity, category_name, image_path'
 
 export async function searchPosProducts(storeId: string, search: string): Promise<PosProduct[]> {
   let q = getSupabase().from('v_product_list').select(LIST_COLUMNS).eq('store_id', storeId).eq('active', true)

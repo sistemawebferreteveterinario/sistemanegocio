@@ -30,6 +30,7 @@ Orden (carpeta `supabase/migrations/`):
 14. `20261207012311_reports_unlimited.sql` (Reportes sin límite de periodo; exportación de hasta 5,000 productos)
 15. `20261207013935_barcode_unique.sql` (Lector de código de barras: un código no puede repetirse entre productos y presentaciones)
 16. `20261207015521_cash_basis_profit.sql` (Ganancia cobrada: el crédito suma a la ganancia conforme el cliente abona)
+17. `20261207020202_product_images.sql` (Imágenes de productos: máximo 500 KB por archivo ya comprimido; la ruta debe estar en la carpeta del producto)
 
 Opción A — Supabase CLI:
 ```bash

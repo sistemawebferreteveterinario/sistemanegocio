@@ -13,6 +13,7 @@ import { toUserMessage } from '@/lib/errors'
 import { formatMoney, formatQty } from '@/lib/format'
 import { MAX_GAP_MS, ScanDetector } from '@/lib/scanner'
 import { lookupCode } from '@/features/pos/pos.service'
+import { productImageUrl } from '@/features/catalog/catalog.service'
 import { beep } from './feedback'
 import { ScannerContext, type ScanEvent, type ScanHandler } from './scanContext'
 
@@ -115,6 +116,8 @@ function ScanLookupDialog({ code, onClose }: { code: string; onClose: () => void
   const q = useQuery({ queryKey: ['scan-lookup', store.store_id, code], queryFn: () => lookupCode(store.store_id, code), staleTime: 0, gcTime: 0, retry: 1 })
   const sym = store.currency_symbol
   const r = q.data
+  const imagePath = r?.status === 'found' ? r.product.imagePath : null
+  const img = useQuery({ queryKey: ['product-image', imagePath], queryFn: () => productImageUrl(imagePath as string), enabled: !!imagePath, staleTime: 50 * 60_000 })
 
   useEffect(() => {
     if (r) beep(r.status === 'found' ? 'ok' : 'error')
@@ -147,6 +150,7 @@ function ScanLookupDialog({ code, onClose }: { code: string; onClose: () => void
             <Alert tone="warning" title="Producto desactivado">«{r.match.productName}» tiene este código, pero está desactivado y no se puede vender.</Alert>
           ) : r?.status === 'found' ? (
             <div className="space-y-3">
+              {img.data && <img src={img.data} alt={r.product.name} className="mx-auto max-h-48 w-full rounded-lg bg-mist object-contain" />}
               <div>
                 <p className="text-lg font-semibold leading-tight">{r.product.name}</p>
                 <p className="text-sm text-gray-500">{r.product.sku}{r.product.categoryName ? ` · ${r.product.categoryName}` : ''}</p>

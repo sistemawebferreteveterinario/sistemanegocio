@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react'
+import { ArrowLeft, ImageIcon, ImagePlus, Plus, Save, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -14,7 +14,7 @@ import { useAuth, useStore } from '@/features/auth/useAuth'
 import { toUserMessage } from '@/lib/errors'
 import { formatMoney, formatQty } from '@/lib/format'
 import { isValidAmount, newOpId, parseDecimal } from '@/lib/numbers'
-import { createProduct, flattenCategories, type NewPresentation } from './catalog.service'
+import { createProduct, flattenCategories, uploadProductImage, type NewPresentation } from './catalog.service'
 import { catalogKeys, useCategories, useSupplierOptions, useUnits } from './hooks'
 import { conversionFactor, pricePerBase } from './unitMath'
 import { useScanHandler } from '@/features/scanner/scanContext'
@@ -59,10 +59,24 @@ export function ProductFormPage() {
   const baseUnit = unitList.find((u) => u.id === baseUnitId)
   const effectiveBaseFraction = baseFraction ?? baseUnit?.allows_fraction ?? false
 
+  const [image, setImage] = useState<File | null>(null)
+  const preview = useMemo(() => (image ? URL.createObjectURL(image) : null), [image])
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
+  const imageInput = useRef<HTMLInputElement>(null)
+
   const save = useSafeMutation({
-    mutationFn: createProduct.bind(null, store.store_id),
-    onSuccess: (id) => {
-      toast.success('Producto registrado.')
+    // Primero el producto (idempotente); luego la foto. Si la foto falla, el producto ya quedó guardado.
+    mutationFn: async (input: Parameters<typeof createProduct>[1]) => {
+      const id = await createProduct(store.store_id, input)
+      let imageError: string | null = null
+      if (image) {
+        try { await uploadProductImage(store.store_id, id, image, null) } catch (e) { imageError = toUserMessage(e) }
+      }
+      return { id, imageError }
+    },
+    onSuccess: ({ id, imageError }) => {
+      if (imageError) toast.error(`Producto registrado, pero la imagen no se subió: ${imageError} Súbala desde la ficha del producto.`)
+      else toast.success('Producto registrado.')
       void qc.invalidateQueries({ queryKey: catalogKeys.products(store.store_id) })
       void qc.invalidateQueries({ queryKey: ['dashboard', store.store_id] })
       navigate(`/productos/${id}`, { replace: true })
@@ -232,6 +246,22 @@ export function ProductFormPage() {
         </div>
 
         <div className="space-y-6">
+          <Card>
+            <CardHeader title="Imagen" description="Opcional. Se achica sola para ahorrar espacio." />
+            <CardBody className="space-y-3">
+              <div className="grid aspect-[4/3] place-items-center overflow-hidden rounded-lg bg-mist">
+                {image && preview ? <img src={preview} alt="Vista previa" className="size-full object-contain" /> : <ImageIcon className="size-10 text-gray-300" aria-hidden="true" />}
+              </div>
+              <input ref={imageInput} type="file" accept="image/*" className="hidden" aria-label="Elegir imagen del producto"
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) setImage(f); e.target.value = '' }} />
+              <div className="flex gap-2">
+                <Button type="button" variant="secondary" size="sm" className="flex-1" icon={<ImagePlus className="size-4" />} onClick={() => imageInput.current?.click()}>
+                  {image ? 'Cambiar imagen' : 'Elegir imagen'}
+                </Button>
+                {image && <Button type="button" variant="ghost" size="sm" aria-label="Quitar imagen" icon={<Trash2 className="size-4" />} onClick={() => setImage(null)} />}
+              </div>
+            </CardBody>
+          </Card>
           {track && canStock && (
             <Card>
               <CardHeader title="Existencia inicial" description="Opcional. Queda registrada en el kardex como «Existencia inicial»." />

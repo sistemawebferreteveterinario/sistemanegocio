@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { ArrowLeft, Boxes, History, ImagePlus, Package, Pencil, Plus, Power, Save, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, Boxes, History, ImagePlus, Package, Pencil, Plus, Power, Save, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -19,10 +19,11 @@ import { useAuth, useStore } from '@/features/auth/useAuth'
 import { toUserMessage } from '@/lib/errors'
 import { formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { isValidAmount, parseDecimal } from '@/lib/numbers'
+import { formatBytes } from '@/lib/imageCompress'
 import { AdjustStockDialog } from '@/features/inventory/AdjustStockDialog'
 import { KardexTable } from '@/features/inventory/KardexTable'
 import {
-  fetchKardex, fetchPresentations, fetchPriceHistory, fetchProduct, flattenCategories, productImageUrl,
+  fetchKardex, fetchPresentations, fetchPriceHistory, fetchProduct, flattenCategories, productImageUrl, removeProductImage,
   setProductActive, updateProduct, uploadProductImage, type PresentationRow,
 } from './catalog.service'
 import { catalogKeys, useCategories, useSupplierOptions, useUnits } from './hooks'
@@ -242,37 +243,61 @@ function ProductImage({ storeId, product, canManage }: { storeId: string; produc
   const qc = useQueryClient()
   const toast = useToast()
   const input = useRef<HTMLInputElement>(null)
+  const [confirmRemove, setConfirmRemove] = useState(false)
   const url = useQuery({
     queryKey: ['product-image', product.image_path],
     queryFn: () => productImageUrl(product.image_path as string),
     enabled: !!product.image_path,
     staleTime: 50 * 60_000,
   })
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: catalogKeys.product(storeId, product.id as string) })
+    void qc.invalidateQueries({ queryKey: catalogKeys.products(storeId) })
+    void qc.invalidateQueries({ queryKey: ['pos-products', storeId] })
+  }
   const upload = useSafeMutation({
     mutationFn: (file: File) => uploadProductImage(storeId, product.id as string, file, product.image_path),
-    onSuccess: () => {
-      toast.success('Imagen actualizada.')
-      void qc.invalidateQueries({ queryKey: catalogKeys.product(storeId, product.id as string) })
+    onSuccess: (r) => {
+      toast.success(`Imagen guardada: ${formatBytes(r.bytes)}${r.originalBytes > r.bytes * 1.5 ? ` (la foto pesaba ${formatBytes(r.originalBytes)})` : ''}.`)
+      refresh()
     },
     onError: (e) => toast.error(toUserMessage(e)),
   })
+  const remove = useSafeMutation({
+    mutationFn: () => removeProductImage(product.id as string, product.image_path as string),
+    onSuccess: () => { setConfirmRemove(false); toast.success('Imagen quitada.'); refresh() },
+    onError: (e) => toast.error(toUserMessage(e)),
+  })
   if (!product.image_path && !canManage) return null
+  const busy = upload.isPending || remove.isPending
   return (
     <Card className="overflow-hidden">
-      <div className="grid aspect-[4/3] place-items-center bg-mist">
+      <div className="relative grid aspect-[4/3] place-items-center bg-mist">
         {url.data ? <img src={url.data} alt={product.name ?? 'Producto'} className="size-full object-contain" /> :
           url.isLoading ? <Spinner /> : <Package className="size-12 text-gray-300" aria-hidden="true" />}
+        {upload.isPending && (
+          <div className="absolute inset-0 grid place-items-center bg-white/80 text-sm font-medium text-graphite">
+            <span className="flex items-center gap-2"><Spinner className="size-4" /> Comprimiendo y subiendo…</span>
+          </div>
+        )}
       </div>
       {canManage && (
-        <div className="border-t border-line p-3">
-          <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden"
+        <div className="space-y-2 border-t border-line p-3">
+          <input ref={input} type="file" accept="image/*" className="hidden" aria-label="Elegir imagen del producto"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = '' }} />
-          <Button variant="secondary" size="sm" className="w-full" loading={upload.isPending} icon={<ImagePlus className="size-4" />} onClick={() => input.current?.click()}>
-            {product.image_path ? 'Cambiar imagen' : 'Subir imagen'}
-          </Button>
-          <p className="mt-1 text-center text-xs text-gray-500">PNG, JPG o WEBP · máx. 3 MB</p>
+          <div className="flex gap-2">
+            <Button variant="secondary" size="sm" className="flex-1" loading={upload.isPending} disabled={busy} icon={<ImagePlus className="size-4" />} onClick={() => input.current?.click()}>
+              {product.image_path ? 'Cambiar imagen' : 'Subir imagen'}
+            </Button>
+            {product.image_path && (
+              <Button variant="ghost" size="sm" aria-label="Quitar imagen" disabled={busy} icon={<Trash2 className="size-4" />} onClick={() => setConfirmRemove(true)} />
+            )}
+          </div>
+          <p className="text-center text-xs text-gray-500">Tome una foto o elija una. Se achica sola para ahorrar espacio.</p>
         </div>
       )}
+      <ConfirmDialog open={confirmRemove} title="¿Quitar la imagen?" message="El producto quedará sin foto. Puede subir otra cuando quiera."
+        confirmLabel="Quitar imagen" tone="danger" loading={remove.isPending} onConfirm={() => remove.mutate()} onCancel={() => setConfirmRemove(false)} />
     </Card>
   )
 }

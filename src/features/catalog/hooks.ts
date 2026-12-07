@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { fetchCategories, fetchSupplierOptions, fetchUnits } from './catalog.service'
+import { fetchCategories, fetchSupplierOptions, fetchUnits, productThumbUrls } from './catalog.service'
 
 export const catalogKeys = {
   units: (storeId: string) => ['units', storeId] as const,
@@ -20,4 +20,17 @@ export function useCategories(storeId: string) {
 }
 export function useSupplierOptions(storeId: string, enabled: boolean) {
   return useQuery({ queryKey: catalogKeys.suppliers(storeId), queryFn: () => fetchSupplierOptions(storeId), enabled, staleTime: 5 * 60_000 })
+}
+
+/** Miniaturas de los productos visibles (una consulta, guardadas 50 minutos). */
+export function useProductThumbs(paths: Array<string | null | undefined>) {
+  const list = [...new Set(paths.filter((p): p is string => !!p))].sort()
+  const q = useQuery({
+    queryKey: ['product-thumbs', list],
+    queryFn: () => productThumbUrls(list),
+    enabled: list.length > 0,
+    staleTime: 50 * 60_000,
+    gcTime: 55 * 60_000,
+  })
+  return q.data ?? {}
 }

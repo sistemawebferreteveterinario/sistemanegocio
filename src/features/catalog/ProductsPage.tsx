@@ -15,7 +15,8 @@ import { useAuth, useStore } from '@/features/auth/useAuth'
 import { toUserMessage } from '@/lib/errors'
 import { formatMoney, formatQty } from '@/lib/format'
 import { fetchProducts, flattenCategories, type ProductFilters } from './catalog.service'
-import { catalogKeys, useCategories } from './hooks'
+import { catalogKeys, useCategories, useProductThumbs } from './hooks'
+import { ProductThumb } from './ProductThumb'
 import { CatalogTabs } from './CatalogTabs'
 
 const PAGE_SIZE = 25
@@ -44,6 +45,7 @@ export function ProductsPage() {
     queryFn: () => fetchProducts(store.store_id, filters, categoryIds),
     placeholderData: keepPreviousData,
   })
+  const thumbs = useProductThumbs(products.data?.rows.map((r) => r.image_path) ?? [])
   const total = products.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const resetPage = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setPage(0) }
@@ -120,8 +122,13 @@ export function ProductsPage() {
                   {products.data?.rows.map((p) => (
                     <Tr key={p.id} className="cursor-pointer" onClick={() => navigate(`/productos/${p.id}`)}>
                       <Td>
-                        <Link to={`/productos/${p.id}`} className="font-medium hover:underline" onClick={(e) => e.stopPropagation()}>{p.name}</Link>
-                        <p className="text-xs text-gray-500">{p.sku}{p.barcode ? ` · ${p.barcode}` : ''} · {p.presentations_count} present.</p>
+                        <div className="flex items-center gap-3">
+                          <ProductThumb url={p.image_path ? thumbs[p.image_path] : undefined} name={p.name ?? ''} />
+                          <div className="min-w-0">
+                            <Link to={`/productos/${p.id}`} className="font-medium hover:underline" onClick={(e) => e.stopPropagation()}>{p.name}</Link>
+                            <p className="text-xs text-gray-500">{p.sku}{p.barcode ? ` · ${p.barcode}` : ''} · {p.presentations_count} present.</p>
+                          </div>
+                        </div>
                       </Td>
                       <Td className="hidden text-gray-600 lg:table-cell">
                         {p.parent_category_name ? `${p.parent_category_name} › ` : ''}{p.category_name ?? '—'}

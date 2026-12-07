@@ -21,6 +21,8 @@ import { amountShortcut, isPoundSymbol, poundsAndOunces, solveForAmount } from '
 import { CloseCashDialog, OpenCashDialog } from './CashDialogs'
 import { cashKey, openTicket } from './shared'
 import { useScanHandler, type ScanEvent } from '@/features/scanner/scanContext'
+import { useProductThumbs } from '@/features/catalog/hooks'
+import { ProductThumb } from '@/features/catalog/ProductThumb'
 import { beep } from '@/features/scanner/feedback'
 import { parseMultiplier } from '@/lib/scanner'
 import { CustomerPicker } from './CustomerPicker'
@@ -62,6 +64,7 @@ export function PosPage() {
   const [search, setSearch] = useState('')
   const deferred = useDeferredValue(search)
   const products = useQuery({ queryKey: ['pos-products', store.store_id, deferred], queryFn: () => searchPosProducts(store.store_id, deferred) })
+  const thumbs = useProductThumbs(products.data?.map((p) => p.imagePath) ?? [])
   const [paying, setPaying] = useState(false)
   const [done, setDone] = useState<(SaleResult & { expectedTotal: number }) | null>(null)
   const [cashDialog, setCashDialog] = useState<'open' | 'close' | null>(null)
@@ -266,7 +269,8 @@ export function PosPage() {
                 return (
                   <Card key={p.id} className={cn('flex flex-col p-3', out && 'opacity-60')}>
                     <div className="mb-2 flex items-start justify-between gap-2">
-                      <div className="min-w-0">
+                      <ProductThumb url={p.imagePath ? thumbs[p.imagePath] : undefined} name={p.name} className="size-12" />
+                      <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 font-medium leading-snug">{p.name}</p>
                         <p className="text-xs text-gray-500">{p.sku}{p.categoryName ? ` · ${p.categoryName}` : ''}</p>
                       </div>
