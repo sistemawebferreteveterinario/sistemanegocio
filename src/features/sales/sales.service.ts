@@ -8,7 +8,7 @@ import type { PaymentInput } from '@/features/pos/cart'
 // Columnas visibles (los costos no se exponen por permisos de columna).
 const SALE_COLUMNS =
   'id, invoice_code, sale_number, customer_id, cash_session_id, sale_type, status, subtotal, discount_total, total, paid_amount, credit_amount, cash_received, change_amount, customer_prev_balance, customer_new_balance, due_date, notes, created_by, created_at, voided_by, voided_at, void_reason, replaces_sale_id, replaced_by_sale_id, edited_by'
-const ITEM_COLUMNS = 'id, line_no, product_id, product_unit_id, product_name, product_sku, unit_name, quantity, base_quantity, unit_price, discount_amount, line_total'
+const ITEM_COLUMNS = 'id, line_no, product_id, product_unit_id, product_name, product_sku, unit_name, unit_symbol, quantity, base_quantity, unit_price, discount_amount, line_total'
 
 export interface SaleFilters {
   search: string

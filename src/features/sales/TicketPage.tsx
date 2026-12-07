@@ -9,6 +9,7 @@ import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { fetchSale, fetchTicketStore, PAYMENT_LABEL } from './sales.service'
 import { fetchLocalTicket, LOCAL_PREFIX } from '@/desktop/localTicket'
+import { ticketUnit } from './ticketUnit'
 
 // Ancho del papel y área imprimible real del cabezal térmico (80 mm → 72 mm; 58 mm → 48 mm).
 const PAPER: Record<string, string> = { '58mm': '58mm', '80mm': '80mm', letter: 'letter' }
@@ -77,11 +78,13 @@ export function TicketPage() {
         {/* Cada línea: producto; debajo cantidad y unidad, precio de cada unidad e importe de la línea. */}
         <div className="flex justify-between gap-1 font-bold"><span>Cant. Unidad x Precio</span><span>Importe</span></div>
         <Sep />
-        {s.items.map((i) => (
-          <div key={i.id} className="pb-1">
-            <p className="break-words font-bold">{i.product_name}</p>
+        {s.items.map((i) => {
+          const u = ticketUnit(i)
+          return (
+          <div key={i.id} className="pb-1" data-testid="ticket-line">
+            <p className="break-words font-bold">{i.product_name}{u.detail && <span className="font-normal"> · {u.detail}</span>}</p>
             <div className="flex justify-between gap-2">
-              <span className="min-w-0">{formatQty(i.quantity)} {i.unit_name} x <span className="whitespace-nowrap">{formatMoney(i.unit_price, sym)}</span></span>
+              <span className="min-w-0">{formatQty(i.quantity)} {u.qtySuffix} x <span className="whitespace-nowrap">{formatMoney(i.unit_price, sym)}</span></span>
               <span className="shrink-0 whitespace-nowrap">{formatMoney(Number(i.quantity) * Number(i.unit_price), sym)}</span>
             </div>
             {Number(i.discount_amount) > 0 && <>
@@ -89,7 +92,8 @@ export function TicketPage() {
               <div className="flex justify-between gap-2 font-bold"><span>Total línea</span><span className="whitespace-nowrap">{formatMoney(i.line_total, sym)}</span></div>
             </>}
           </div>
-        ))}
+          )
+        })}
         <p>Artículos: {s.items.length}</p>
         <Sep />
         <Line label="Subtotal" value={formatMoney(s.subtotal, sym)} />

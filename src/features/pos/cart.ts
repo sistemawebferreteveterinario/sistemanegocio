@@ -12,6 +12,8 @@ export interface PresentationOption {
   price: number
   allowsFraction: boolean
   isBase: boolean
+  /** Abreviatura de la unidad (lb, saco, L) para el ticket sin internet. */
+  unitSymbol?: string | null
 }
 
 export interface CartLine {

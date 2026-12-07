@@ -38,6 +38,7 @@ Orden (carpeta `supabase/migrations/`):
 22. `20261207060859_offline_cash_payments.sql` (Caja y abonos sin internet: abrir y cerrar caja, ingresos/egresos y abonos con recibo de la serie del equipo; envío en orden con sync_offline_op)
 23. `20261207162350_offline_review.sql` (Revisión de lo hecho sin internet: permiso `offline.review`, lista con motivo y monto, marcar como revisado con nota obligatoria y bitácora)
 24. `20261207164712_keepalive.sql` (Latido para que el plan gratuito de Supabase no pause el proyecto por inactividad)
+25. `20261207170013_ticket_unit_symbol.sql` (Unidad de medida abreviada en cada línea del ticket: lb, saco, gal, L, kg)
 
 Opción A — Supabase CLI:
 ```bash

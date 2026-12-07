@@ -47,7 +47,7 @@ export interface OfflineReceipt {
   credit: number
   new_balance: number
   due_date: string | null
-  lines: Array<{ product_id: string; base_qty: number; name: string; unit: string; quantity: number; unit_price: number; discount: number; total: number }>
+  lines: Array<{ product_id: string; base_qty: number; name: string; unit: string; unit_symbol?: string | null; quantity: number; unit_price: number; discount: number; total: number }>
   subtotal: number
   discount: number
   total: number

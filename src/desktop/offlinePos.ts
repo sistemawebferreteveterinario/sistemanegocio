@@ -46,7 +46,7 @@ export function toPosProducts(s: OfflineSnapshot, sold: Map<string, number>): Po
       presentations: (byProduct.get(p.id) ?? [])
         .slice()
         .sort((a, b) => Number(b.is_base) - Number(a.is_base) || n(a.sort_order) - n(b.sort_order))
-        .map((u) => ({ id: u.id, name: u.name, factor: n(u.factor), price: n(u.price), allowsFraction: u.allows_fraction, isBase: u.is_base })),
+        .map((u) => ({ id: u.id, name: u.name, factor: n(u.factor), price: n(u.price), allowsFraction: u.allows_fraction, isBase: u.is_base, unitSymbol: u.unit_symbol ?? null })),
     }))
     .filter((p) => p.presentations.length > 0)
 }
@@ -190,7 +190,7 @@ export function buildOfflineSale(input: CreateSaleInput, ctx: OfflineSaleContext
     lines: input.lines.map((l, i) => {
       const p = presentationOf(l)
       return {
-        product_id: l.productId, base_qty: l.trackInventory ? lineBaseQty(l) : 0, name: l.productName, unit: p.name,
+        product_id: l.productId, base_qty: l.trackInventory ? lineBaseQty(l) : 0, name: l.productName, unit: p.name, unit_symbol: p.unitSymbol ?? null,
         quantity: l.quantity, unit_price: p.price, discount: round2(l.discount + (lineDiscounts[i] ?? 0)), total: round2(lineNet(l) - (lineDiscounts[i] ?? 0)),
       }
     }),

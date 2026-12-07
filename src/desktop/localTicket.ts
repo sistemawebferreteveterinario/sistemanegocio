@@ -23,7 +23,7 @@ export async function fetchLocalTicket(id: string) {
     customer_name: r.customer_name,
     status: 'completed',
     items: r.lines.map((l, i) => ({
-      id: String(i), product_name: l.name, quantity: l.quantity, unit_name: l.unit, unit_price: l.unit_price,
+      id: String(i), product_name: l.name, quantity: l.quantity, unit_name: l.unit, unit_symbol: l.unit_symbol ?? null, unit_price: l.unit_price,
       discount_amount: l.discount, line_total: l.total,
     })),
     subtotal: r.subtotal,

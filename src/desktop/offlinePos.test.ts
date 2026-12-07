@@ -17,8 +17,8 @@ const snap = (): OfflineSnapshot => parseSnapshot({
     { id: 'p2', name: 'Vacuna Ñandú', sku: 'VAC-2', barcode: null, track_inventory: true, min_stock: 0, base_unit_symbol: 'u', category_name: null, image_path: null, quantity: 5 },
   ],
   presentations: [
-    { id: 'u2', product_id: 'p1', name: 'Saco 100 lb', factor: 100, price: 1500, allows_fraction: false, is_base: false, barcode: '7790002', sort_order: 1 },
-    { id: 'u1', product_id: 'p1', name: 'Libra', factor: 1, price: 16, allows_fraction: true, is_base: true, barcode: null, sort_order: 0 },
+    { id: 'u2', product_id: 'p1', name: 'Saco 100 lb', factor: 100, price: 1500, allows_fraction: false, is_base: false, barcode: '7790002', sort_order: 1, unit_symbol: 'saco' },
+    { id: 'u1', product_id: 'p1', name: 'Libra', factor: 1, price: 16, allows_fraction: true, is_base: true, barcode: null, sort_order: 0, unit_symbol: 'lb' },
     { id: 'u3', product_id: 'p2', name: 'Unidad', factor: 1, price: 80, allows_fraction: false, is_base: true, barcode: null, sort_order: 0 },
   ],
   customers: [{ id: 'c1', full_name: 'José Pérez', phone: '8888', id_number: null, credit_limit: 1000, credit_days: 15, credit_blocked: false, balance: 200 }],
@@ -28,7 +28,7 @@ const snap = (): OfflineSnapshot => parseSnapshot({
 
 const line = (over: Partial<CartLine> = {}): CartLine => ({
   key: 'k1', productId: 'p1', productName: 'Concentrado Pollito', sku: 'CON-1', baseSymbol: 'lb', trackInventory: true, stock: 100,
-  presentations: [{ id: 'u1', name: 'Libra', factor: 1, price: 16, allowsFraction: true, isBase: true }, { id: 'u2', name: 'Saco 100 lb', factor: 100, price: 1500, allowsFraction: false, isBase: false }],
+  presentations: [{ id: 'u1', name: 'Libra', factor: 1, price: 16, allowsFraction: true, isBase: true }, { id: 'u2', name: 'Saco 100 lb', factor: 100, price: 1500, allowsFraction: false, isBase: false, unitSymbol: 'saco' }],
   presentationId: 'u1', quantity: 3, discount: 0, ...over,
 })
 const sale = (over: Partial<CreateSaleInput> = {}): CreateSaleInput => ({
@@ -45,6 +45,8 @@ describe('productos y clientes sin internet', () => {
     const list = toPosProducts(snap(), new Map([['p1', 30]]))
     expect(list[0]?.presentations.map((p) => p.id)).toEqual(['u1', 'u2'])
     expect(list[0]?.stock).toBe(70)
+    expect(list[0]?.presentations.map((p) => p.unitSymbol)).toEqual(['lb', 'saco'])
+    expect(list[1]?.presentations[0]?.unitSymbol).toBeNull()
   })
   it('busca sin importar tildes ni mayúsculas, y por código', () => {
     const list = toPosProducts(snap(), new Map())
@@ -66,6 +68,11 @@ describe('venta sin internet', () => {
     expect(data).toMatchObject({ seller_id: 'u-ana', invoice_code: 'F1-000042', cash_session_id: 'cs1', cash_received: 50,
       items: [{ product_unit_id: 'u1', quantity: 3, unit_price: 16, discount_amount: 0 }] })
     expect(receipt).toMatchObject({ total: 48, change: 2, credit: 0, lines: [{ base_qty: 3, total: 48 }] })
+  })
+  it('el ticket lleva la unidad abreviada de la presentación', () => {
+    const l = line({ presentationId: 'u2', quantity: 1 })
+    const { receipt } = buildOfflineSale(sale({ lines: [l], payments: [{ method: 'cash', amount: 1500 }], cashReceived: 1500 }), ctx, 'F1-1')
+    expect(receipt.lines[0]).toMatchObject({ unit: 'Saco 100 lb', unit_symbol: 'saco' })
   })
   it('al crédito: vence según los días del cliente, contados desde el día local', () => {
     const c = { id: 'c1', full_name: 'José', phone: null, id_number: null, credit_limit: 1000, credit_days: 15, credit_blocked: false, balance: 200 }

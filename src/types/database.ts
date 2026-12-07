@@ -1577,6 +1577,7 @@ export type Database = {
           line_total: number
           unit_cost: number
           cost_total: number
+          unit_symbol: string | null
         }
         Insert: {
           id?: string
@@ -1596,6 +1597,7 @@ export type Database = {
           line_total: number
           unit_cost?: number
           cost_total?: number
+          unit_symbol?: string | null
         }
         Update: {
           id?: string
@@ -1615,6 +1617,7 @@ export type Database = {
           line_total?: number
           unit_cost?: number
           cost_total?: number
+          unit_symbol?: string | null
         }
         Relationships: [
           {
@@ -2213,6 +2216,7 @@ export type Database = {
       get_my_cash_session: { Args: { p_store_id: string }; Returns: Json }
       get_my_context: { Args: Record<PropertyKey, never>; Returns: Json }
       get_sale_costs: { Args: { p_sale_id: string }; Returns: Json }
+      keepalive: { Args: Record<PropertyKey, never>; Returns: Json }
       list_offline_ops: { Args: { p_store_id: string; p_state?: string; p_kind?: string; p_limit?: number; p_offset?: number }; Returns: Json }
       list_store_users: { Args: { p_store_id: string }; Returns: Json }
       offline_review_count: { Args: { p_store_id: string }; Returns: number }

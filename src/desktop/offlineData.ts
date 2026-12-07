@@ -27,7 +27,7 @@ export const STALE_AFTER_MS = 24 * 60 * 60_000
 
 export interface SnapshotDevice { id: string; name: string; invoice_series: string | null; register_id: string | null; last_number: number; last_receipt?: number }
 export interface SnapshotProduct { id: string; name: string; sku: string | null; barcode: string | null; track_inventory: boolean; min_stock: number | null; base_unit_symbol: string; category_name: string | null; image_path: string | null; quantity: number }
-export interface SnapshotPresentation { id: string; product_id: string; name: string; factor: number; price: number; allows_fraction: boolean; is_base: boolean; barcode: string | null; sort_order: number }
+export interface SnapshotPresentation { id: string; product_id: string; name: string; factor: number; price: number; allows_fraction: boolean; is_base: boolean; barcode: string | null; sort_order: number; unit_symbol?: string | null }
 export interface SnapshotCustomer { id: string; full_name: string; phone: string | null; id_number: string | null; credit_limit: number; credit_days: number | null; credit_blocked: boolean; balance: number }
 export interface SnapshotReceivable { id: string; customer_id: string; sale_id: string; invoice_code: string; original_amount: number; balance: number; due_date: string | null; created_at: string }
 export interface SnapshotMember { member_id: string; user_id: string; full_name: string; is_admin: boolean; is_owner: boolean; permissions: string[] }
