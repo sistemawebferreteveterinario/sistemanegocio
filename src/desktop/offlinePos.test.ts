@@ -99,7 +99,7 @@ describe('numeración y cola', () => {
     expect(formatInvoice('F2', 7)).toBe('F2-000007')
   })
   it('lo ya reflejado en la descarga no se descuenta dos veces', () => {
-    const op = (status: QueuedOp['status'], sentAt: string | null) => ({ status, sentAt, receipt: { lines: [{ product_id: 'p1', base_qty: 5 }], customer_id: 'c1', credit: 10 } }) as unknown as QueuedOp
+    const op = (status: QueuedOp['status'], sentAt: string | null) => ({ kind: 'venta', status, sentAt, receipt: { lines: [{ product_id: 'p1', base_qty: 5 }], customer_id: 'c1', credit: 10 } }) as unknown as QueuedOp
     const e = unsyncedEffects([op('pendiente', null), op('aplicada', '2026-12-07T09:00:00Z'), op('aplicada', '2026-12-07T11:00:00Z'), op('rechazada', null)], '2026-12-07T10:00:00Z')
     expect(e.stock.get('p1')).toBe(10)
     expect(e.credit.get('c1')).toBe(20)
@@ -122,7 +122,7 @@ describe('punto de venta sin internet', () => {
   })
   it('usa la caja conocida de quien vende y registra la venta con la serie', async () => {
     await goOffline(); _setSnapshot(snap()); setOfflineActor({ userId: 'u-ana', name: 'Ana' })
-    expect(offlineCash('s1')).toMatchObject({ session_id: 'cs1', register_name: 'Caja principal', offline: true })
+    expect(await offlineCash('s1')).toMatchObject({ session_id: 'cs1', register_name: 'Caja principal', offline: true, partial: true })
     const r = await createOfflineSale('s1', sale())
     expect(r).toMatchObject({ invoice_code: 'F1-000042', total: 48, change_amount: 2 })
     expect(r.sale_id).toMatch(/^local-/)

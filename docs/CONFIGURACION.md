@@ -35,6 +35,7 @@ Orden (carpeta `supabase/migrations/`):
 19. `20261207023627_pin_profiles.sql` (Multiusuario: código de 4 dígitos por usuario, equipos autorizados, bloqueo por intentos, cierre por inactividad de 15 minutos)
 20. `20261207050014_offline_devices.sql` (Programa de escritorio: caja y serie de factura por equipo, descarga de datos para trabajar sin internet)
 21. `20261207053516_offline_sales.sql` (Ventas sin internet: envío seguro y sin duplicados, registro de diferencias para revisar, existencias negativas solo por ventas sin internet)
+22. `20261207060859_offline_cash_payments.sql` (Caja y abonos sin internet: abrir y cerrar caja, ingresos/egresos y abonos con recibo de la serie del equipo; envío en orden con sync_offline_op)
 
 Opción A — Supabase CLI:
 ```bash

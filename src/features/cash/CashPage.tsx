@@ -17,13 +17,15 @@ import { useToast } from '@/components/ui/toastContext'
 import { useAuth, useStore } from '@/features/auth/useAuth'
 import { CloseCashDialog, OpenCashDialog } from '@/features/pos/CashDialogs'
 import { cashKey } from '@/features/pos/shared'
-import { fetchMyCashSession } from '@/features/pos/pos.service'
+import { fetchMyCashSession, type CashSummary } from '@/features/pos/pos.service'
 import { toUserMessage } from '@/lib/errors'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { isValidAmount, newOpId, parseDecimal } from '@/lib/numbers'
 import { cn } from '@/lib/cn'
 import { depositCashToBank } from '@/features/banks/banks.service'
 import { BankAccountSelect } from '@/features/banks/BankAccountSelect'
+import { offlineSelling } from '@/desktop/offlineContext'
+import { useConnection } from '@/desktop/connection'
 import { fetchAllRegisters, fetchSessions, registerCashMovement, saveRegister, type SessionFilters } from './cash.service'
 
 export function CashPage() {
@@ -32,8 +34,12 @@ export function CashPage() {
   const sym = store.currency_symbol
   const mine = useQuery({ queryKey: cashKey(store.store_id), queryFn: () => fetchMyCashSession(store.store_id) })
   const [dialog, setDialog] = useState<'open' | 'close' | 'income' | 'expense' | 'deposit' | null>(null)
+  // La caja que se está cerrando: el diálogo sigue mostrando el resultado aunque la caja ya no esté abierta.
+  const [closing, setClosing] = useState<CashSummary | null>(null)
   const canOperate = can({ anyOf: ['cash.operate', 'cash.manage'] })
   const s = mine.data
+  useConnection() // vuelve a dibujar al cambiar la conexión
+  const offline = offlineSelling(store.store_id)
 
   return (
     <>
@@ -54,11 +60,11 @@ export function CashPage() {
               <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" icon={<ArrowDownCircle className="size-4 text-emerald-600" />} onClick={() => setDialog('income')}>Ingreso</Button>
                 <Button variant="secondary" icon={<ArrowUpCircle className="size-4 text-red-600" />} onClick={() => setDialog('expense')}>Egreso</Button>
-                {can({ anyOf: ['banks.manage', 'cash.manage'] }) && (
+                {!offline && can({ anyOf: ['banks.manage', 'cash.manage'] }) && (
                   <Button variant="secondary" icon={<Landmark className="size-4" />} onClick={() => setDialog('deposit')}>Depositar al banco</Button>
                 )}
-                <Link to={`/caja/${s.session_id}`}><Button variant="secondary">Movimientos</Button></Link>
-                <Button variant="dark" icon={<LockKeyhole className="size-4" />} onClick={() => setDialog('close')}>Cerrar caja</Button>
+                {!offline && <Link to={`/caja/${s.session_id}`}><Button variant="secondary">Movimientos</Button></Link>}
+                <Button variant="dark" icon={<LockKeyhole className="size-4" />} onClick={() => { setClosing(s); setDialog('close') }}>Cerrar caja</Button>
               </div>
             </div>
             <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4 lg:grid-cols-7">
@@ -69,16 +75,27 @@ export function CashPage() {
                 </div>
               ))}
             </dl>
+            {s.offline && (
+              <Alert tone="warning" data-testid="cash-offline-note">
+                Sin internet: cifras calculadas en esta computadora{s.partial ? ' (solo incluyen lo hecho desde la última descarga)' : ''}. Lo que haga aquí se envía solo al volver la conexión y la nube calcula el cierre definitivo.
+              </Alert>
+            )}
             <p className="text-xs text-gray-500">No son efectivo: tarjeta {formatMoney(s.card_total, sym)} · transferencia {formatMoney(s.transfer_total, sym)} · crédito {formatMoney(s.credit_total, sym)}</p>
           </div>
         )}
       </Card>
 
-      <SessionsHistory />
-      {can('cash.manage') && <RegistersAdmin />}
+      {offline ? (
+        <Alert tone="info">El historial de cajas y la administración de cajas necesitan internet.</Alert>
+      ) : (
+        <>
+          <SessionsHistory />
+          {can('cash.manage') && <RegistersAdmin />}
+        </>
+      )}
 
       {dialog === 'open' && <OpenCashDialog storeId={store.store_id} onClose={() => setDialog(null)} />}
-      {dialog === 'close' && s && <CloseCashDialog storeId={store.store_id} session={s} currency={sym} timeZone={store.timezone} onClose={() => setDialog(null)} />}
+      {dialog === 'close' && closing && <CloseCashDialog storeId={store.store_id} session={closing} currency={sym} timeZone={store.timezone} onClose={() => setDialog(null)} />}
       {dialog === 'deposit' && s && <DepositDialog storeId={store.store_id} available={s.expected_amount} currency={sym} onClose={() => setDialog(null)} />}
       {(dialog === 'income' || dialog === 'expense') && s && (
         <CashMovementDialog storeId={store.store_id} type={dialog} available={s.expected_amount} currency={sym} onClose={() => setDialog(null)} />

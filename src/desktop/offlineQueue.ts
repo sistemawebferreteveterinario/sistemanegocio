@@ -1,11 +1,13 @@
 /**
- * Fases 3 y 4 — Cola de operaciones hechas sin internet y su envío.
+ * Fases 3 a 5 — Cola de operaciones hechas sin internet y su envío.
  *
- * Cada venta sin internet se guarda en SQLite (operaciones_pendientes) con:
- *   * datos  → lo que recibe el servidor (sync_offline_sale),
- *   * recibo → lo necesario para reimprimir el ticket.
- * Al volver el internet se envían EN ORDEN, de a una. Cada operación tiene un
- * identificador fijo: reenviarla nunca duplica la venta en la nube.
+ * Ventas, aperturas y cierres de caja, ingresos/egresos y abonos hechos sin
+ * internet se guardan en SQLite (operaciones_pendientes) con:
+ *   * datos  → lo que recibe el servidor (sync_offline_op),
+ *   * recibo → lo necesario para reimprimir el ticket o recibo.
+ * Al volver el internet se envían EN ORDEN (la apertura antes que sus ventas,
+ * el cierre después), de a una. Cada operación tiene un identificador fijo:
+ * reenviarla nunca la duplica en la nube.
  */
 import { useSyncExternalStore } from 'react'
 import { getSupabase } from '@/lib/supabase'
@@ -54,14 +56,52 @@ export interface OfflineReceipt {
   change: number
 }
 
+interface OpBase { op_id: string; seller_id: string; occurred_at: string }
+export interface CashOpenOp extends OpBase { session_id: string; register_id: string; opening_amount: number; notes: string }
+export interface CashCloseOp extends OpBase { session_id: string; counted_amount: number; expected_estimate: number | null; notes: string }
+export interface CashMovementOp extends OpBase { session_id: string | null; type: 'income' | 'expense'; amount: number; description: string }
+export interface PaymentOp extends OpBase {
+  receipt_code: string
+  customer_id: string
+  amount: number
+  method: PaymentMethodCode
+  reference: string
+  notes: string
+  bank_account_id: string | null
+  cash_session_id: string | null
+}
+
+/** Recibo de abono sin internet. */
+export interface PaymentReceipt {
+  code: string
+  created_at: string
+  seller_name: string
+  customer_id: string
+  customer_name: string
+  id_number: string | null
+  method: PaymentMethodCode
+  reference: string
+  amount: number
+  balance_before: number
+  balance_after: number
+  allocations: Array<{ receivable_id: string; invoice_code: string; amount: number }>
+  notes: string
+}
+
+/** Resumen de una operación de caja (para la lista y los cálculos). */
+export interface CashReceipt { seller_name: string; register_name: string; amount: number; description: string }
+
+export type OpKind = 'venta' | 'apertura' | 'cierre' | 'movimiento' | 'abono'
 export type OpStatus = 'pendiente' | 'aplicada' | 'revision' | 'rechazada'
 
-export interface QueuedOp {
+/** Nombre del tipo en la nube. */
+export const SERVER_KIND: Record<OpKind, string> = { venta: 'sale', apertura: 'cash_open', cierre: 'cash_close', movimiento: 'cash_movement', abono: 'payment' }
+
+interface QueuedBase {
   id: string
   storeId: string
+  /** Número que lleva el papel: factura (F1-000001) o recibo (F1-R000001); vacío en caja. */
   invoice: string
-  data: OfflineSaleOp
-  receipt: OfflineReceipt
   createdAt: string
   status: OpStatus
   attempts: number
@@ -69,13 +109,24 @@ export interface QueuedOp {
   result: SyncResult | null
   sentAt: string | null
 }
+export type QueuedSale = QueuedBase & { kind: 'venta'; data: OfflineSaleOp; receipt: OfflineReceipt }
+export type QueuedPayment = QueuedBase & { kind: 'abono'; data: PaymentOp; receipt: PaymentReceipt }
+export type QueuedCashOpen = QueuedBase & { kind: 'apertura'; data: CashOpenOp; receipt: CashReceipt }
+export type QueuedCashClose = QueuedBase & { kind: 'cierre'; data: CashCloseOp; receipt: CashReceipt }
+export type QueuedCashMovement = QueuedBase & { kind: 'movimiento'; data: CashMovementOp; receipt: CashReceipt }
+export type QueuedOp = QueuedSale | QueuedPayment | QueuedCashOpen | QueuedCashClose | QueuedCashMovement
+/** Lo que se guarda al encolar (sin el estado de envío). */
+export type NewOp = Pick<QueuedSale, 'kind' | 'data' | 'receipt'> | Pick<QueuedPayment, 'kind' | 'data' | 'receipt'>
+  | Pick<QueuedCashOpen, 'kind' | 'data' | 'receipt'> | Pick<QueuedCashClose, 'kind' | 'data' | 'receipt'> | Pick<QueuedCashMovement, 'kind' | 'data' | 'receipt'>
 
 export interface SyncResult {
   status: 'applied' | 'review' | 'rejected'
-  sale_id: string | null
-  invoice_code: string
+  sale_id?: string | null
+  result_id?: string | null
+  invoice_code: string | null
   issues: Array<{ code: string } & Record<string, unknown>>
   error: string | null
+  extra?: Record<string, unknown>
 }
 
 // ---------------------------------------------------------------- Almacenamiento
@@ -90,9 +141,10 @@ export interface QueueStore {
   setLastNumber(series: string, n: number): Promise<void>
 }
 
-type Row = { id: string; tienda: string; factura: string | null; datos: string; recibo: string; creado: string; estado: string; intentos: number; ultimo_error: string | null; resultado: string | null; enviado: string | null }
+type Row = { id: string; tienda: string; tipo: string; factura: string | null; datos: string; recibo: string; creado: string; estado: string; intentos: number; ultimo_error: string | null; resultado: string | null; enviado: string | null }
 const fromRow = (r: Row): QueuedOp => ({
-  id: r.id, storeId: r.tienda, invoice: r.factura ?? '', data: JSON.parse(r.datos) as OfflineSaleOp, receipt: JSON.parse(r.recibo) as OfflineReceipt,
+  id: r.id, storeId: r.tienda, kind: (r.tipo || 'venta') as OpKind, invoice: r.factura ?? '',
+  data: JSON.parse(r.datos) as never, receipt: JSON.parse(r.recibo) as never,
   createdAt: r.creado, status: r.estado as OpStatus, attempts: Number(r.intentos), lastError: r.ultimo_error,
   result: r.resultado ? (JSON.parse(r.resultado) as SyncResult) : null, sentAt: r.enviado,
 })
@@ -102,12 +154,12 @@ function sqliteStore(db: NonNullable<Awaited<ReturnType<typeof getLocalDb>>>): Q
     async add(op) {
       await db.execute(
         `INSERT INTO operaciones_pendientes (id, tienda, tipo, factura, datos, recibo, creado, estado)
-         VALUES ($1, $2, 'venta', $3, $4, $5, $6, 'pendiente')`,
-        [op.id, op.storeId, op.invoice, JSON.stringify(op.data), JSON.stringify(op.receipt), op.createdAt],
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pendiente')`,
+        [op.id, op.storeId, op.kind, op.invoice, JSON.stringify(op.data), JSON.stringify(op.receipt), op.createdAt],
       )
     },
     async list(storeId) {
-      const rows = await db.select<Row[]>('SELECT * FROM operaciones_pendientes WHERE tienda = $1 ORDER BY creado, id', [storeId])
+      const rows = await db.select<Row[]>('SELECT * FROM operaciones_pendientes WHERE tienda = $1 ORDER BY rowid', [storeId])
       return rows.map(fromRow)
     },
     async get(id) {
@@ -135,9 +187,10 @@ export function memoryStore(): QueueStore {
   const nums = new Map<string, number>()
   return {
     async add(op) { if (ops.has(op.id)) throw new Error('Operación repetida'); ops.set(op.id, structuredClone(op)) },
-    async list(storeId) { return [...ops.values()].filter((o) => o.storeId === storeId).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((o) => structuredClone(o)) },
+    // En el orden en que se guardaron (como rowid en SQLite).
+    async list(storeId) { return [...ops.values()].filter((o) => o.storeId === storeId).map((o) => structuredClone(o)) },
     async get(id) { const o = ops.get(id); return o ? structuredClone(o) : null },
-    async update(id, p) { const o = ops.get(id); if (o) ops.set(id, { ...o, ...p }) },
+    async update(id, p) { const o = ops.get(id); if (o) ops.set(id, { ...o, ...p } as QueuedOp) },
     async lastNumber(series) { return nums.get(series) ?? 0 },
     async setLastNumber(series, n) { nums.set(series, Math.max(nums.get(series) ?? 0, n)) },
   }
@@ -162,27 +215,41 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
   return next
 }
 
+export const formatReceipt = (series: string, n: number) => `${series}-R${String(n).padStart(6, '0')}`
+
 /**
- * Guarda la venta con el siguiente número de la serie del equipo.
- * El número sigue al mayor entre lo emitido en este equipo y lo que la nube ya tiene.
+ * Guarda una operación. Si lleva número (factura o recibo), toma el siguiente de
+ * la serie: el mayor entre lo emitido en este equipo y lo que la nube ya tiene.
+ * Se ejecuta en orden: dos operaciones seguidas nunca toman el mismo número y
+ * se envían en el orden en que se hicieron.
  */
-export function enqueueSale(storeId: string, series: string, serverLast: number, build: (invoice: string) => { data: OfflineSaleOp; receipt: OfflineReceipt }): Promise<QueuedOp> {
+export function enqueueOp<T extends NewOp>(storeId: string, numbering: { key: string; serverLast: number; format: (n: number) => string } | null,
+  build: (number: string) => T): Promise<QueuedOp & T> {
   return serial(async () => {
     const store = await getStore()
     if (!store) throw new Error('No se pudo abrir la base de datos de esta computadora.')
-    const n = Math.max(await store.lastNumber(series), serverLast) + 1
-    const invoice = formatInvoice(series, n)
-    const { data, receipt } = build(invoice)
-    const op: QueuedOp = {
-      id: data.op_id, storeId, invoice, data, receipt, createdAt: data.occurred_at,
-      status: 'pendiente', attempts: 0, lastError: null, result: null, sentAt: null,
+    let n = 0
+    let number = ''
+    if (numbering) {
+      n = Math.max(await store.lastNumber(numbering.key), numbering.serverLast) + 1
+      number = numbering.format(n)
     }
+    const built = build(number)
+    const op = {
+      ...built, id: built.data.op_id, storeId, invoice: number, createdAt: built.data.occurred_at,
+      status: 'pendiente', attempts: 0, lastError: null, result: null, sentAt: null,
+    } as QueuedOp & T
     // Primero el número: si algo falla después, se salta un número pero nunca se repite.
-    await store.setLastNumber(series, n)
+    if (numbering) await store.setLastNumber(numbering.key, n)
     await store.add(op)
     void refreshQueueState(storeId)
     return op
   })
+}
+
+/** Venta con el siguiente número de factura de la serie del equipo. */
+export function enqueueSale(storeId: string, series: string, serverLast: number, build: (invoice: string) => { data: OfflineSaleOp; receipt: OfflineReceipt }) {
+  return enqueueOp(storeId, { key: series, serverLast, format: (n) => formatInvoice(series, n) }, (inv) => ({ kind: 'venta' as const, ...build(inv) }))
 }
 
 /** Último número emitido en esta computadora para la serie (0 si ninguno). */
@@ -208,13 +275,21 @@ export async function getQueuedOp(id: string): Promise<QueuedOp | null> {
 export function unsyncedEffects(ops: QueuedOp[], snapshotAt: string | null) {
   const stock = new Map<string, number>()
   const credit = new Map<string, number>()
-  for (const o of ops) {
-    if (o.status === 'rechazada') continue
-    if (o.status !== 'pendiente' && snapshotAt && o.sentAt && o.sentAt <= snapshotAt) continue
-    for (const l of o.receipt.lines) stock.set(l.product_id, (stock.get(l.product_id) ?? 0) + l.base_qty)
-    if (o.receipt.customer_id && o.receipt.credit > 0) credit.set(o.receipt.customer_id, (credit.get(o.receipt.customer_id) ?? 0) + o.receipt.credit)
+  for (const o of notInSnapshot(ops, snapshotAt)) {
+    if (o.kind === 'venta') {
+      for (const l of o.receipt.lines) stock.set(l.product_id, (stock.get(l.product_id) ?? 0) + l.base_qty)
+      if (o.receipt.customer_id && o.receipt.credit > 0) credit.set(o.receipt.customer_id, (credit.get(o.receipt.customer_id) ?? 0) + o.receipt.credit)
+    } else if (o.kind === 'abono') {
+      const paid = o.receipt.balance_before - o.receipt.balance_after
+      credit.set(o.receipt.customer_id, (credit.get(o.receipt.customer_id) ?? 0) - paid)
+    }
   }
   return { stock, credit }
+}
+
+/** Operaciones que la copia descargada (o la cifra guardada a esa hora) todavía no refleja. */
+export function notInSnapshot(ops: QueuedOp[], at: string | null): QueuedOp[] {
+  return ops.filter((o) => o.status !== 'rechazada' && (o.status === 'pendiente' || !at || !o.sentAt || o.sentAt > at))
 }
 
 // ---------------------------------------------------------------- Estado de la cola
@@ -263,8 +338,8 @@ async function doSync(storeId: string): Promise<number> {
   let sent = 0
   try {
     for (const op of pending) {
-      const { data, error } = await getSupabase().rpc('sync_offline_sale', {
-        p_store_id: storeId, p_device_token: device.token, p_op: op.data as unknown as Json,
+      const { data, error } = await getSupabase().rpc('sync_offline_op', {
+        p_store_id: storeId, p_device_token: device.token, p_op: { ...op.data, kind: SERVER_KIND[op.kind] } as unknown as Json,
       })
       if (error) {
         const e = error as { hint?: string | null; message?: string; code?: string }

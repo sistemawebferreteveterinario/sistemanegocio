@@ -6,14 +6,20 @@ import { toUserMessage } from '@/lib/errors'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { fetchTicketStore } from '@/features/sales/sales.service'
 import { Line, PrintFrame, Sep, StoreHeader } from '@/features/sales/PrintFrame'
-import { fetchPayment, METHOD_LABEL, receiptCode } from './customers.service'
+import { fetchLocalReceipt, LOCAL_PREFIX } from '@/desktop/localTicket'
+import { fetchPayment, METHOD_LABEL, paymentLabel } from './customers.service'
 
 /** Recibo de abono imprimible (papel según la configuración del ticket). */
 export function ReceiptPage() {
   const { id = '' } = useParams()
-  const pay = useQuery({ queryKey: ['payment', id], queryFn: () => fetchPayment(id), enabled: !!id })
-  const storeId = pay.data?.store_id
-  const info = useQuery({ queryKey: ['ticket-store', storeId], queryFn: () => fetchTicketStore(storeId as string), enabled: !!storeId, staleTime: 5 * 60_000 })
+  // Abono hecho sin internet: sale de lo guardado en esta computadora.
+  const local = id.startsWith(LOCAL_PREFIX)
+  const localReceipt = useQuery({ queryKey: ['local-receipt', id], queryFn: () => fetchLocalReceipt(id), enabled: local })
+  const remote = useQuery({ queryKey: ['payment', id], queryFn: () => fetchPayment(id), enabled: !!id && !local })
+  const pay = local ? { ...localReceipt, data: localReceipt.data?.payment } : remote
+  const storeId = local ? undefined : remote.data?.store_id
+  const remoteInfo = useQuery({ queryKey: ['ticket-store', storeId], queryFn: () => fetchTicketStore(storeId as string), enabled: !!storeId, staleTime: 5 * 60_000 })
+  const info = local ? { ...localReceipt, data: localReceipt.data?.store } : remoteInfo
 
   if (pay.isLoading || (pay.isSuccess && info.isPending && !info.error)) return <div className="p-6"><Spinner /></div>
   if (pay.error || info.error || !pay.data || !info.data) return <div className="p-6"><Alert tone="error">{toUserMessage(pay.error ?? info.error)}</Alert></div>
@@ -26,7 +32,8 @@ export function ReceiptPage() {
       <StoreHeader st={st} />
       <Sep />
       <p className="text-center font-bold">RECIBO DE ABONO</p>
-      <p>Recibo: <b>{receiptCode(p.payment_number)}</b></p>
+      <p>Recibo: <b>{'payment_number' in p ? paymentLabel(p) : p.code}</b></p>
+      {'pending' in p && p.pending && <p className="text-center text-[10px]">(sin internet · por enviar)</p>}
       <p>Fecha: {formatDateTime(p.created_at, st.timezone)}</p>
       <p>Recibió: {p.cashier}</p>
       <p>Cliente: {p.customer?.full_name ?? '—'}</p>

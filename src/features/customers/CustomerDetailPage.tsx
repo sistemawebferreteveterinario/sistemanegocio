@@ -19,7 +19,7 @@ import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import {
   customerKeys, fetchCustomer, fetchOpenReceivables, fetchPayments, fetchStatement,
-  METHOD_LABEL, MOVEMENT_LABEL, receiptCode, type PaymentResult,
+  METHOD_LABEL, MOVEMENT_LABEL, paymentLabel, type PaymentResult,
 } from './customers.service'
 import { CustomerFormDialog, RegisterPaymentDialog, VoidPaymentDialog } from './CustomerDialogs'
 import { openReceipt, openStatement, monthStart, todayIn } from './shared'
@@ -91,7 +91,8 @@ export function CustomerDetailPage() {
           </>}>
           <div className="space-y-2 text-center">
             <CheckCircle2 className="mx-auto size-12 text-emerald-600" aria-hidden="true" />
-            <p className="text-lg font-semibold">Recibo {receiptCode(paid.payment_number)}</p>
+            <p className="text-lg font-semibold">Recibo {paymentLabel(paid)}</p>
+            {paid.code && <Alert tone="info">Cobrado sin internet: se enviará solo al volver la conexión.</Alert>}
             {paid.existing && <Alert tone="info">Este abono ya se había registrado; no se duplicó.</Alert>}
             <p className="text-sm text-gray-600">Nuevo saldo: <span className="font-semibold">{formatMoney(paid.balance_after, sym)}</span></p>
           </div>
@@ -159,7 +160,7 @@ export function PaymentsTab({ customerId }: { customerId?: string }) {
           <thead><tr><Th>Recibo</Th><Th>Fecha</Th>{!customerId && <Th>Cliente</Th>}<Th>Forma</Th><Th className="text-right">Monto</Th><Th className="text-right">Saldo después</Th><Th>Estado</Th><Th className="text-right">Acciones</Th></tr></thead>
           <tbody>
             {pays.data?.rows.map((p) => {
-              const label = receiptCode(p.payment_number)
+              const label = paymentLabel(p)
               return (
                 <Tr key={p.id}>
                   <Td className="font-medium">{label}</Td>
@@ -168,10 +169,10 @@ export function PaymentsTab({ customerId }: { customerId?: string }) {
                   <Td>{METHOD_LABEL[p.method] ?? p.method}{p.reference ? <span className="block text-xs text-gray-500">{p.reference}</span> : null}</Td>
                   <Td className={cn('whitespace-nowrap text-right font-medium tabular', p.status === 'voided' && 'text-gray-400 line-through')}>{formatMoney(p.amount, sym)}</Td>
                   <Td className="whitespace-nowrap text-right tabular">{formatMoney(p.balance_after, sym)}</Td>
-                  <Td>{p.status === 'voided' ? <Badge tone="danger">Anulado</Badge> : <Badge tone="success">Aplicado</Badge>}</Td>
+                  <Td>{p.status === 'voided' ? <Badge tone="danger">Anulado</Badge> : p.local ? <Badge tone="warning">Sin internet</Badge> : <Badge tone="success">Aplicado</Badge>}</Td>
                   <Td className="whitespace-nowrap text-right">
                     <Button size="sm" variant="ghost" aria-label={`Imprimir recibo ${label}`} icon={<Printer className="size-4" />} onClick={() => openReceipt(p.id)} />
-                    {p.status === 'applied' && can('payments.void') && (
+                    {p.status === 'applied' && !p.local && can('payments.void') && (
                       <Button size="sm" variant="ghost" aria-label={`Anular ${label}`} icon={<Ban className="size-4 text-red-600" />} onClick={() => setVoiding({ id: p.id, label, cash: p.method === 'cash' })} />
                     )}
                   </Td>

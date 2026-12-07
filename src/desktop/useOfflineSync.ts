@@ -6,14 +6,15 @@ import { onConnectionChange } from './connection'
 import { refreshSnapshot, startOfflineSync } from './offlineData'
 import { refreshQueueState, syncPending } from './offlineQueue'
 
-/** Consultas del punto de venta que cambian de fuente (nube ↔ computadora) con la conexión. */
-const POS_KEYS = new Set(['pos-products', 'pos-customers', 'sales-settings', 'my-cash-session', 'banks', 'sales', 'dashboard', 'products'])
+/** Consultas que cambian de fuente (nube ↔ computadora) con la conexión: punto de venta, caja y clientes. */
+const POS_KEYS = new Set(['pos-products', 'pos-customers', 'sales-settings', 'my-cash-session', 'banks', 'sales', 'dashboard', 'products',
+  'cash-registers', 'cash-sessions', 'cash-session', 'customers', 'customer', 'customer-detail', 'portfolio', 'payments', 'payment'])
 const SYNC_EVERY_MS = 60_000
 
 /**
  * En el programa de escritorio:
  *  * mantiene al día la copia local de la tienda abierta,
- *  * envía las ventas hechas sin internet en cuanto hay conexión (y cada minuto),
+ *  * envía lo hecho sin internet (ventas, caja, abonos) en cuanto hay conexión (y cada minuto),
  *  * al cambiar la conexión, vuelve a pedir los datos del punto de venta a la fuente correcta.
  */
 export function useOfflineSync() {

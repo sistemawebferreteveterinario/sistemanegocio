@@ -3,6 +3,10 @@ import { getSupabase } from '@/lib/supabase'
 import { AppError, unwrap } from '@/lib/errors'
 import type { Json } from '@/types/database'
 import { dayStartIso, nextDay, sanitizeSearch } from '@/features/catalog/catalog.service'
+import { needsInternet, offlineSelling, offlineStoreId } from '@/desktop/offlineContext'
+import {
+  createOfflinePayment, offlineCustomerDetail, offlineCustomerList, offlinePayments, offlinePortfolio, offlineReceivables,
+} from '@/desktop/offlinePayments'
 
 export const customerKeys = {
   all: (storeId: string) => ['customers', storeId] as const,
@@ -45,6 +49,7 @@ function toCustomer(r: Record<string, unknown>) {
 export type Customer = ReturnType<typeof toCustomer>
 
 export async function fetchCustomers(storeId: string, f: CustomerFilters) {
+  if (offlineSelling(storeId)) return offlineCustomerList(storeId, f)
   let q = getSupabase().from('v_customer_list').select(LIST_COLUMNS, { count: 'exact' }).eq('store_id', storeId)
   if (f.status !== 'all') q = q.eq('active', f.status === 'active')
   if (f.debt === 'with_balance') q = q.gt('balance', 0)
@@ -59,6 +64,7 @@ export async function fetchCustomers(storeId: string, f: CustomerFilters) {
 
 /** Totales de cartera del establecimiento. */
 export async function fetchPortfolio(storeId: string) {
+  if (offlineSelling(storeId)) return offlinePortfolio(storeId)
   const rows = unwrap(await getSupabase().from('v_customer_list').select('balance, overdue_amount').eq('store_id', storeId).gt('balance', 0))
   return {
     customers: rows.length,
@@ -68,6 +74,8 @@ export async function fetchPortfolio(storeId: string) {
 }
 
 export async function fetchCustomer(id: string): Promise<Customer> {
+  const off = offlineStoreId()
+  if (off) return offlineCustomerDetail(off, id)
   const row = unwrap(await getSupabase().from('v_customer_list').select(LIST_COLUMNS).eq('id', id).maybeSingle())
   if (!row) throw new AppError('Cliente no encontrado o sin permiso para verlo.')
   return toCustomer(row as Record<string, unknown>)
@@ -85,6 +93,7 @@ export interface CustomerInput {
 }
 
 export async function saveCustomer(storeId: string, id: string | null, c: CustomerInput): Promise<string> {
+  if (offlineSelling(storeId)) throw needsInternet(id ? 'modificar clientes' : 'registrar clientes nuevos')
   const base = {
     full_name: c.full_name.trim(),
     phone: c.phone.trim() || null,
@@ -113,6 +122,8 @@ async function invoiceCodes(saleIds: string[]) {
 }
 
 export async function fetchOpenReceivables(customerId: string) {
+  const off = offlineStoreId()
+  if (off) return offlineReceivables(off, customerId)
   const rows = unwrap(
     await getSupabase()
       .from('receivables')
@@ -133,11 +144,12 @@ export async function fetchOpenReceivables(customerId: string) {
 }
 export type OpenReceivable = Awaited<ReturnType<typeof fetchOpenReceivables>>[number]
 
-const PAYMENT_COLUMNS = 'id, payment_number, customer_id, amount, method, reference, notes, balance_before, balance_after, status, created_by, created_at, voided_by, voided_at, void_reason'
+const PAYMENT_COLUMNS = 'id, payment_number, offline_code, customer_id, amount, method, reference, notes, balance_before, balance_after, status, created_by, created_at, voided_by, voided_at, void_reason'
 
 export interface PaymentFilters { customerId?: string; status: 'all' | 'applied' | 'voided'; from: string; to: string; page: number; pageSize: number }
 
 export async function fetchPayments(storeId: string, f: PaymentFilters, timeZone: string) {
+  if (offlineSelling(storeId)) return offlinePayments(storeId, f)
   let q = getSupabase().from('customer_payments').select(PAYMENT_COLUMNS, { count: 'exact' }).eq('store_id', storeId)
   if (f.customerId) q = q.eq('customer_id', f.customerId)
   if (f.status !== 'all') q = q.eq('status', f.status)
@@ -146,7 +158,7 @@ export async function fetchPayments(storeId: string, f: PaymentFilters, timeZone
   const res = await q.order('created_at', { ascending: false }).range(f.page * f.pageSize, f.page * f.pageSize + f.pageSize - 1)
   const rows = unwrap(res)
   const names = await customerNames([...new Set(rows.map((r) => r.customer_id))])
-  return { total: res.count ?? 0, rows: rows.map((r) => ({ ...r, customer_name: names.get(r.customer_id) ?? '' })) }
+  return { total: res.count ?? 0, rows: rows.map((r) => ({ ...r, customer_name: names.get(r.customer_id) ?? '', code: undefined as string | undefined, local: false })) }
 }
 export type PaymentRow = Awaited<ReturnType<typeof fetchPayments>>['rows'][number]
 
@@ -195,6 +207,7 @@ export interface StatementLine {
 
 /** Estado de cuenta: saldo inicial al comienzo del período + movimientos del libro mayor. */
 export async function fetchStatement(customerId: string, from: string, to: string, timeZone: string) {
+  if (offlineStoreId()) throw needsInternet('ver el estado de cuenta')
   const supa = getSupabase()
   const cols = 'id, created_at, movement_type, amount, balance_after, description, sale_id, payment_id'
   let q = supa.from('customer_account_movements').select(cols).eq('customer_id', customerId)
@@ -246,10 +259,15 @@ export interface PaymentInput {
   bankAccountId: string | null
 }
 
-const payResultSchema = z.object({ payment_id: z.string(), payment_number: z.coerce.number(), balance_after: z.coerce.number(), existing: z.boolean() })
+const payResultSchema = z.object({
+  payment_id: z.string(), payment_number: z.coerce.number(), balance_after: z.coerce.number(), existing: z.boolean(),
+  /** Recibo del equipo (F1-R000001) cuando se cobró sin internet. */
+  code: z.string().optional(),
+})
 export type PaymentResult = z.infer<typeof payResultSchema>
 
 export async function registerPayment(storeId: string, p: PaymentInput): Promise<PaymentResult> {
+  if (offlineSelling(storeId)) return createOfflinePayment(storeId, p)
   const { data, error } = await getSupabase().rpc('register_customer_payment', {
     p_store_id: storeId,
     p_client_op_id: p.clientOpId,
@@ -270,11 +288,15 @@ export async function registerPayment(storeId: string, p: PaymentInput): Promise
 }
 
 export async function voidPayment(storeId: string, paymentId: string, reason: string): Promise<void> {
+  if (offlineSelling(storeId) || paymentId.startsWith('local-')) throw needsInternet('anular abonos')
   const { error } = await getSupabase().rpc('void_customer_payment', { p_store_id: storeId, p_payment_id: paymentId, p_reason: reason })
   if (error) throw error
 }
 
 export const receiptCode = (n: number) => `R-${String(n).padStart(6, '0')}`
+/** Número que se muestra: el del equipo si aún no llegó a la nube; si no, el de la nube (y el del equipo entre paréntesis). */
+export const paymentLabel = (p: { payment_number: number; code?: string | null; offline_code?: string | null }) =>
+  p.code ? p.code : p.offline_code ? `${receiptCode(p.payment_number)} (${p.offline_code})` : receiptCode(p.payment_number)
 export const METHOD_LABEL: Record<string, string> = { cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia' }
 export const MOVEMENT_LABEL: Record<string, string> = {
   charge: 'Venta al crédito', charge_void: 'Anulación de venta', payment: 'Abono', payment_void: 'Anulación de abono', adjustment: 'Ajuste',

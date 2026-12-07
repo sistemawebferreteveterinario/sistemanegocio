@@ -5,8 +5,8 @@ import type { Json } from '@/types/database'
 import { sanitizeSearch } from '@/features/catalog/catalog.service'
 import type { CartLine, PaymentInput, PresentationOption } from './cart'
 import { resolveCode, type CodeMatch } from '@/features/scanner/scanner.service'
-import { isDesktop } from '@/desktop/platform'
-import { getConnectionState } from '@/desktop/connection'
+import { offlineStoreId } from '@/desktop/offlineContext'
+import { offlineCloseCash, offlineOpenCash, offlineRegisters } from '@/desktop/offlineCash'
 import {
   createOfflineSale, offlineCash, offlineCustomer, offlineCustomers, offlineFindByCode, offlineProducts, offlineSelling,
   offlineSettings, rememberCash,
@@ -237,8 +237,10 @@ export const cashSummarySchema = z.object({
   credit_total: num,
   counted_amount: num.optional(),
   difference: num.optional(),
-  /** Caja conocida sin internet: los montos no están disponibles. */
+  /** Calculada en esta computadora, sin internet. */
   offline: z.boolean().optional(),
+  /** Sin internet y sin la cifra completa (solo lo hecho desde la descarga). */
+  partial: z.boolean().optional(),
 })
 export type CashSummary = z.infer<typeof cashSummarySchema>
 
@@ -254,17 +256,19 @@ export async function fetchMyCashSession(storeId: string): Promise<CashSummary |
 }
 
 export async function fetchRegisters(storeId: string) {
+  if (offlineSelling(storeId)) return offlineRegisters(storeId)
   return unwrap(await getSupabase().from('cash_registers').select('id, name').eq('store_id', storeId).eq('active', true).order('name'))
 }
 
 export async function openCashSession(storeId: string, registerId: string, amount: number, notes: string): Promise<void> {
-  if (offlineSelling(storeId)) throw needsInternet('abrir caja')
+  if (offlineSelling(storeId)) return offlineOpenCash(storeId, registerId, amount, notes)
   const { error } = await getSupabase().rpc('open_cash_session', { p_store_id: storeId, p_register_id: registerId, p_opening_amount: amount, p_notes: notes })
   if (error) throw error
 }
 
 export async function closeCashSession(sessionId: string, counted: number, notes: string): Promise<CashSummary> {
-  if (isDesktop() && getConnectionState() === 'offline') throw needsInternet('cerrar caja')
+  const offStore = offlineStoreId()
+  if (offStore) return offlineCloseCash(offStore, sessionId, counted, notes)
   const { data, error } = await getSupabase().rpc('close_cash_session', { p_session_id: sessionId, p_counted_amount: counted, p_notes: notes })
   if (error) throw error
   const parsed = cashSummarySchema.safeParse(data)

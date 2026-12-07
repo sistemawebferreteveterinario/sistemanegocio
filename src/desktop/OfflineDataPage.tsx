@@ -11,7 +11,7 @@ import { formatDateTime } from '@/lib/format'
 import { isDesktop } from './platform'
 import { useConnection } from './connection'
 import { isStale, refreshSnapshot, useOfflineData } from './offlineData'
-import { OfflineSalesList } from './OfflineSalesList'
+import { OfflineOpsList } from './OfflineOpsList'
 import { formatInvoice, localLastNumber, useQueueState } from './offlineQueue'
 
 /** «Datos sin internet»: qué tiene guardado esta computadora y cuándo se descargó. */
@@ -96,11 +96,11 @@ export function OfflineDataPage() {
         </Card>
       )}
 
-      {status !== 'no-device' && <OfflineSalesList storeId={store.store_id} timeZone={store.timezone} currency={store.currency_symbol} />}
+      {status !== 'no-device' && <OfflineOpsList storeId={store.store_id} timeZone={store.timezone} currency={store.currency_symbol} />}
 
       <p className="mt-6 text-xs text-gray-500">
         Se actualiza solo al entrar, cada 5 minutos y al volver el internet. No guarda costos, contraseñas ni códigos.
-        Sin internet se puede vender (con la serie del equipo); abrir o cerrar caja y cobrar abonos llegan en las próximas fases.
+        Sin internet se puede vender, abrir y cerrar caja, registrar ingresos y egresos y cobrar abonos (con la serie del equipo). Registrar clientes nuevos y entrar al programa todavía necesitan internet.
       </p>
     </>
   )

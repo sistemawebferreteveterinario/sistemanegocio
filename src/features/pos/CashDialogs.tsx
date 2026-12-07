@@ -83,7 +83,7 @@ export function CloseCashDialog({ storeId, session, currency, timeZone, onClose 
 
   const submit = () => {
     if (!isValidAmount(c, 2)) return setError('Indique el efectivo contado.')
-    if (diff !== 0 && notes.trim().length < 3) return setError('Hay diferencia: explique el motivo en las notas.')
+    if (diff !== 0 && !session.partial && notes.trim().length < 3) return setError('Hay diferencia: explique el motivo en las notas.')
     setError(null)
     close.mutate()
   }
@@ -113,17 +113,26 @@ export function CloseCashDialog({ storeId, session, currency, timeZone, onClose 
             </div>
           ))}
         </dl>
+        {session.offline && (
+          <Alert tone="warning">
+            Sin internet: {session.partial ? 'no se conoce todo lo vendido antes de la última descarga; la diferencia la calcula la nube al recibir el cierre.' : 'cifras calculadas en esta computadora. La nube confirma el cierre al volver la conexión y avisa si algo no cuadra.'}
+          </Alert>
+        )}
         <p className="text-xs text-gray-500">
           {session.sales_count} ventas · tarjeta {formatMoney(session.card_total, currency)} · transferencia {formatMoney(session.transfer_total, currency)} · crédito {formatMoney(session.credit_total, currency)} (no son efectivo)
         </p>
         {result ? (
-          <Alert tone={result.difference === 0 ? 'success' : 'warning'} title={result.difference === 0 ? 'Caja cuadrada' : (result.difference ?? 0) > 0 ? 'Sobrante' : 'Faltante'}>
-            Contado {formatMoney(result.counted_amount, currency)} · diferencia {formatMoney(result.difference, currency)}
-          </Alert>
+          result.difference === undefined ? (
+            <Alert tone="info" title="Cierre guardado sin internet">Contado {formatMoney(result.counted_amount, currency)}. Se enviará al volver la conexión.</Alert>
+          ) : (
+            <Alert tone={result.difference === 0 ? 'success' : 'warning'} title={result.difference === 0 ? 'Caja cuadrada' : (result.difference ?? 0) > 0 ? 'Sobrante' : 'Faltante'}>
+              Contado {formatMoney(result.counted_amount, currency)} · diferencia {formatMoney(result.difference, currency)}{session.offline ? ' (sin internet: se confirmará al enviar)' : ''}
+            </Alert>
+          )
         ) : (
           <>
             <TextField label="Efectivo contado" inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} autoFocus
-              hint={diff === null ? 'Cuente el efectivo físico de la gaveta.' : diff === 0 ? 'Cuadra con lo esperado.' : `${diff > 0 ? 'Sobrante' : 'Faltante'}: ${formatMoney(Math.abs(diff), currency)}`} />
+              hint={diff === null ? 'Cuente el efectivo físico de la gaveta.' : session.partial ? 'La diferencia la calcula la nube al recibir el cierre.' : diff === 0 ? 'Cuadra con lo esperado.' : `${diff > 0 ? 'Sobrante' : 'Faltante'}: ${formatMoney(Math.abs(diff), currency)}`} />
             <TextAreaField label="Notas del cierre" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
           </>
         )}

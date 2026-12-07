@@ -11,11 +11,11 @@ Usa la misma nube (Supabase): los datos, usuarios y permisos son los mismos.
 | 2 | Caja y serie de factura por equipo; descarga de productos, precios, existencias, clientes, saldos, usuarios y configuración | Lista |
 | 3 | Vender sin internet (serie de factura por caja), ticket impreso | Lista |
 | 4 | Envío automático de lo pendiente al volver el internet | Lista |
-| 5 | Caja y abonos sin internet | Pendiente |
+| 5 | Abrir y cerrar caja, ingresos/egresos y abonos sin internet | Lista |
 | 6 | Entrar con código sin internet | Pendiente |
 | 7 | Revisión de diferencias (existencias, crédito) | Pendiente |
 
-> Hoy, sin internet se puede **vender** (contado, tarjeta, transferencia y crédito) en una caja que se abrió con internet. Todavía se necesita internet para abrir o cerrar caja, registrar clientes nuevos, cobrar abonos y entrar al programa (fases 5 y 6).
+> Hoy, sin internet se puede **vender** (contado, tarjeta, transferencia y crédito), **abrir y cerrar caja**, registrar **ingresos y egresos** y **cobrar abonos**. Todavía se necesita internet para registrar o modificar clientes, anular, ver el historial de cajas y el estado de cuenta, y para entrar al programa (fase 6).
 
 ## Obtener el instalador
 
@@ -49,7 +49,7 @@ Para publicar una versión: cree la etiqueta `vX.Y.Z` (igual a la versión de `p
 
 ## Vender sin internet (Fases 3 y 4)
 
-Requisitos: el equipo tiene **serie** (Fase 2), los datos se descargaron al menos una vez y la vendedora **abrió su caja con internet** antes del corte.
+Requisitos: el equipo tiene **serie** (Fase 2), los datos se descargaron al menos una vez y la vendedora tiene su caja abierta (con o sin internet, ver Fase 5).
 
 1. Si se va el internet, el punto de venta muestra «Vendiendo sin internet · serie F1». Se busca, se escanea y se cobra igual que siempre, con los precios y existencias de la última descarga.
 2. Cada venta recibe el siguiente número de la serie del equipo (F1-000001, F1-000002…). Con 3 computadoras (F1, F2, F3) nunca se repite un número. El ticket se imprime en el momento.
@@ -59,6 +59,21 @@ Requisitos: el equipo tiene **serie** (Fase 2), los datos se descargaron al meno
 6. Las existencias pueden quedar negativas **solo** por ventas sin internet; se corrigen con un ajuste de inventario.
 
 En `/equipo` («Datos sin internet») está la lista de ventas hechas sin internet con su estado (Por enviar, Enviada, Revisar, Rechazada) y el ticket de cada una.
+
+## Caja y abonos sin internet (Fase 5)
+
+- **Abrir caja**: igual que siempre. No deja abrir una caja que otra persona tiene abierta (según la última descarga y lo hecho en esta computadora).
+- **Efectivo esperado**: se calcula en la computadora con la última cifra vista con internet más lo hecho aquí (ventas, abonos, ingresos, egresos). Si la caja nunca se vio con internet en esta computadora, se avisa que la cifra es parcial y la diferencia la calcula la nube.
+- **Ingresos y egresos**: desde **Caja**, como siempre. No deja sacar más efectivo del que hay.
+- **Abonos**: desde **Créditos y abonos** o la ficha del cliente. Se aplican a las facturas que vencen antes (sin internet no se eligen facturas). El recibo lleva el número de la serie del equipo: **F1-R000001**, y se imprime en el momento. En la nube queda con su número normal (R-000123) y el del equipo entre paréntesis.
+- **Cerrar caja**: se cuenta el efectivo y se ve la diferencia calculada. Al volver el internet, la nube calcula el esperado definitivo; si no coincide con el de la computadora, el cierre queda marcado «Revisar».
+- Todo se envía **en orden** (la apertura antes que sus ventas, el cierre al final). Lo que no cuadre queda para revisión con su motivo, por ejemplo:
+  - la persona ya tenía otra caja abierta: se usa esa;
+  - la caja estaba abierta por otra persona: no se abre dos veces;
+  - el cliente ya debía menos (abonó en otra caja): se abona lo que debía y el **excedente en efectivo** entra a la caja como ingreso, para que cuadre y el administrador lo devuelva o lo aplique;
+  - un egreso mayor que el efectivo;
+  - un cierre de una caja ya cerrada.
+- Un abono en efectivo sin ninguna caja abierta en la nube no se puede registrar: queda **Rechazado** y guardado (tabla `offline_ops`) para registrarlo a mano.
 
 ## Seguridad
 

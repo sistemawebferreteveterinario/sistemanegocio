@@ -14,7 +14,7 @@ export function OfflinePosBanner({ storeId }: { storeId: string }) {
   const snap = getSnapshot(storeId)
   if (conn !== 'offline') {
     return q.pending > 0
-      ? <Alert tone="info">{q.syncing ? 'Enviando' : 'Por enviar'} {q.pending} venta(s) hechas sin internet…</Alert>
+      ? <Alert tone="info">{q.syncing ? 'Enviando' : 'Por enviar'} {q.pending} operación(es) hechas sin internet…</Alert>
       : null
   }
   if (!snap) {
@@ -28,7 +28,7 @@ export function OfflinePosBanner({ storeId }: { storeId: string }) {
       <CloudOff className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
       <div>
         <p className="font-semibold">Vendiendo sin internet · serie {snap.device.invoice_series}</p>
-        <p>Las ventas se guardan en esta computadora y se envían solas cuando vuelva la conexión.{q.pending > 0 ? ` Por enviar: ${q.pending}.` : ''} Sin internet no se pueden registrar clientes nuevos ni abrir o cerrar caja.</p>
+        <p>Ventas, abonos y caja se guardan en esta computadora y se envían solos cuando vuelva la conexión.{q.pending > 0 ? ` Por enviar: ${q.pending}.` : ''} Sin internet no se pueden registrar clientes nuevos.</p>
       </div>
     </div>
   )

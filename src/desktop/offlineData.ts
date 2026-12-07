@@ -25,7 +25,7 @@ export const REFRESH_EVERY_MS = 5 * 60_000
 /** Pasado este tiempo sin descargar, se avisa que los datos pueden estar viejos. */
 export const STALE_AFTER_MS = 24 * 60 * 60_000
 
-export interface SnapshotDevice { id: string; name: string; invoice_series: string | null; register_id: string | null; last_number: number }
+export interface SnapshotDevice { id: string; name: string; invoice_series: string | null; register_id: string | null; last_number: number; last_receipt?: number }
 export interface SnapshotProduct { id: string; name: string; sku: string | null; barcode: string | null; track_inventory: boolean; min_stock: number | null; base_unit_symbol: string; category_name: string | null; image_path: string | null; quantity: number }
 export interface SnapshotPresentation { id: string; product_id: string; name: string; factor: number; price: number; allows_fraction: boolean; is_base: boolean; barcode: string | null; sort_order: number }
 export interface SnapshotCustomer { id: string; full_name: string; phone: string | null; id_number: string | null; credit_limit: number; credit_days: number | null; credit_blocked: boolean; balance: number }
@@ -33,7 +33,7 @@ export interface SnapshotReceivable { id: string; customer_id: string; sale_id: 
 export interface SnapshotMember { member_id: string; user_id: string; full_name: string; is_admin: boolean; is_owner: boolean; permissions: string[] }
 export interface SnapshotRegister { id: string; name: string }
 export interface SnapshotBankAccount { id: string; name: string; bank_name: string | null; accepts_card: boolean; accepts_transfer: boolean }
-export interface SnapshotOpenSession { id: string; register_id: string; opened_by: string; opened_at: string }
+export interface SnapshotOpenSession { id: string; register_id: string; opened_by: string; opened_at: string; opening_amount?: number }
 
 export interface OfflineSnapshot {
   generated_at: string
@@ -151,6 +151,7 @@ let state: SyncState = { status: 'idle', summary: null, error: null }
 /** Copia completa en memoria (para vender sin internet sin leer el disco a cada búsqueda). */
 let snapshot: OfflineSnapshot | null = null
 export const getSnapshot = (storeId: string): OfflineSnapshot | null => (snapshot?.store.id === storeId ? snapshot : null)
+export const getAnySnapshot = (): OfflineSnapshot | null => snapshot
 const listeners = new Set<() => void>()
 function set(patch: Partial<SyncState>) {
   state = { ...state, ...patch }

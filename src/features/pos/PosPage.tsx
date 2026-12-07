@@ -30,7 +30,7 @@ import { OfflinePosBanner } from '@/desktop/OfflinePosBanner'
 import { PaymentDialog, type CheckoutData } from './PaymentDialog'
 import {
   createSale, errorHint, fetchMyCashSession, fetchSalesSettings, findByCode, lookupCode, searchPosProducts, type CodeLookup,
-  type PosCustomer, type PosProduct, type SaleResult,
+  type CashSummary, type PosCustomer, type PosProduct, type SaleResult,
 } from './pos.service'
 
 /** Resultado de la última lectura del lector, para mostrarlo grande en pantalla. */
@@ -69,6 +69,8 @@ export function PosPage() {
   const [paying, setPaying] = useState(false)
   const [done, setDone] = useState<(SaleResult & { expectedTotal: number }) | null>(null)
   const [cashDialog, setCashDialog] = useState<'open' | 'close' | null>(null)
+  // La caja que se está cerrando: el resultado se sigue viendo aunque la caja ya no esté abierta.
+  const [closing, setClosing] = useState<CashSummary | null>(null)
   const [amountFor, setAmountFor] = useState<{ key: string; seed: string } | null>(null)
   /** Cambio manual de una línea: cierra «vender por monto» para que no quede un monto viejo en pantalla. */
   const editLine = (key: string, f: (l: CartLine) => CartLine) => {
@@ -239,14 +241,15 @@ export function PosPage() {
         <div className="flex items-center gap-2 text-sm">
           <Wallet className="size-4 text-gray-500" aria-hidden="true" />
           {cash.isLoading ? <Spinner className="size-4" /> : cash.data?.offline ? (
-            <span data-testid="cash-offline"><span className="font-medium">{cash.data.register_name}</span> abierta {formatDateTime(cash.data.opened_at, store.timezone)} · <span className="text-amber-800">sin internet: el efectivo esperado se verá al volver la conexión</span></span>
+            <span data-testid="cash-offline"><span className="font-medium">{cash.data.register_name}</span> abierta {formatDateTime(cash.data.opened_at, store.timezone)} · {cash.data.partial
+              ? <span className="text-amber-800">sin internet: efectivo desde la última descarga <span className="font-semibold tabular">{formatMoney(cash.data.expected_amount, sym)}</span></span>
+              : <>efectivo esperado <span className="font-semibold tabular">{formatMoney(cash.data.expected_amount, sym)}</span> <span className="text-amber-800">(calculado sin internet)</span></>}</span>
           ) : cash.data ? (
             <span><span className="font-medium">{cash.data.register_name}</span> abierta {formatDateTime(cash.data.opened_at, store.timezone)} · efectivo esperado <span className="font-semibold tabular">{formatMoney(cash.data.expected_amount, sym)}</span></span>
           ) : <span className="text-gray-600">Sin caja abierta</span>}
         </div>
         {can({ anyOf: ['cash.operate', 'cash.manage'] }) && (cash.data
-          ? <Button size="sm" variant="secondary" icon={<LockKeyhole className="size-4" />} onClick={() => setCashDialog('close')} disabled={!!cash.data.offline}
-              title={cash.data.offline ? 'Cerrar caja necesita internet' : undefined}>Cerrar caja</Button>
+          ? <Button size="sm" variant="secondary" icon={<LockKeyhole className="size-4" />} onClick={() => { setClosing(cash.data ?? null); setCashDialog('close') }}>Cerrar caja</Button>
           : <Button size="sm" icon={<Unlock className="size-4" />} onClick={() => setCashDialog('open')} disabled={cash.isLoading}>Abrir caja</Button>)}
       </div>
 
@@ -426,8 +429,8 @@ export function PosPage() {
         </Dialog>
       )}
       {cashDialog === 'open' && <OpenCashDialog storeId={store.store_id} onClose={() => setCashDialog(null)} />}
-      {cashDialog === 'close' && cash.data && (
-        <CloseCashDialog storeId={store.store_id} session={cash.data} currency={sym} timeZone={store.timezone} onClose={() => setCashDialog(null)} />
+      {cashDialog === 'close' && closing && (
+        <CloseCashDialog storeId={store.store_id} session={closing} currency={sym} timeZone={store.timezone} onClose={() => setCashDialog(null)} />
       )}
     </div>
   )

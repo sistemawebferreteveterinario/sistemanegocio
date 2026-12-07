@@ -17,7 +17,7 @@ import { useAuth, useStore } from '@/features/auth/useAuth'
 import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/cn'
-import { customerKeys, fetchCustomers, fetchPortfolio, receiptCode, type Customer, type CustomerFilters, type PaymentResult } from './customers.service'
+import { customerKeys, fetchCustomers, fetchPortfolio, paymentLabel, type Customer, type CustomerFilters, type PaymentResult } from './customers.service'
 import { RegisterPaymentDialog } from './CustomerDialogs'
 import { PaymentsTab } from './CustomerDetailPage'
 import { openReceipt } from './shared'
@@ -110,7 +110,8 @@ export function CreditsPage() {
           footer={<><Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openReceipt(paid.payment_id)}>Imprimir recibo</Button><Button onClick={() => setPaid(null)}>Listo</Button></>}>
           <div className="space-y-2 text-center">
             <CheckCircle2 className="mx-auto size-12 text-emerald-600" aria-hidden="true" />
-            <p className="text-lg font-semibold">Recibo {receiptCode(paid.payment_number)}</p>
+            <p className="text-lg font-semibold">Recibo {paymentLabel(paid)}</p>
+            {paid.code && <Alert tone="info">Cobrado sin internet: se enviará solo al volver la conexión.</Alert>}
             {paid.existing && <Alert tone="info">Este abono ya se había registrado; no se duplicó.</Alert>}
             <p className="text-sm text-gray-600">Nuevo saldo: <span className="font-semibold">{formatMoney(paid.balance_after, sym)}</span></p>
           </div>

@@ -557,6 +557,8 @@ export type Database = {
           voided_at: string | null
           void_reason: string | null
           bank_account_id: string | null
+          offline_code: string | null
+          offline_device_id: string | null
         }
         Insert: {
           id?: string
@@ -578,6 +580,8 @@ export type Database = {
           voided_at?: string | null
           void_reason?: string | null
           bank_account_id?: string | null
+          offline_code?: string | null
+          offline_device_id?: string | null
         }
         Update: {
           id?: string
@@ -599,6 +603,8 @@ export type Database = {
           voided_at?: string | null
           void_reason?: string | null
           bank_account_id?: string | null
+          offline_code?: string | null
+          offline_device_id?: string | null
         }
         Relationships: [
           {
@@ -607,6 +613,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "bank_accounts"
             referencedColumns: ["store_id", "id"]
+          },
+          {
+            foreignKeyName: "customer_payments_offline_device_id_fkey"
+            columns: ["offline_device_id"]
+            isOneToOne: false
+            referencedRelation: "pos_devices"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "customer_payments_store_id_cash_session_id_fkey"
@@ -814,6 +827,7 @@ export type Database = {
           payload: Json
           reviewed_by: string | null
           reviewed_at: string | null
+          result_id: string | null
         }
         Insert: {
           id: string
@@ -832,6 +846,7 @@ export type Database = {
           payload: Json
           reviewed_by?: string | null
           reviewed_at?: string | null
+          result_id?: string | null
         }
         Update: {
           id?: string
@@ -850,6 +865,7 @@ export type Database = {
           payload?: Json
           reviewed_by?: string | null
           reviewed_at?: string | null
+          result_id?: string | null
         }
         Relationships: [
           {
@@ -2219,6 +2235,7 @@ export type Database = {
       svc_pin_check: { Args: { p_token_hash: string; p_member_id: string; p_pin: string }; Returns: Json }
       svc_register_device: { Args: { p_user: string; p_store: string; p_token_hash: string; p_name: string }; Returns: Json }
       svc_user_has_permission: { Args: { p_user: string; p_store: string; p_perm: string }; Returns: boolean }
+      sync_offline_op: { Args: { p_store_id: string; p_device_token: string; p_op: Json }; Returns: Json }
       sync_offline_sale: { Args: { p_store_id: string; p_device_token: string; p_op: Json }; Returns: Json }
       unit_conversion_factor: { Args: { p_from: string; p_to: string }; Returns: number }
       unlock_member_pin: { Args: { p_store_id: string; p_member_id: string }; Returns: undefined }

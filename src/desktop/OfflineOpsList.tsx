@@ -5,10 +5,11 @@ import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Alert } from '@/components/ui/Alert'
 import { openTicket } from '@/features/pos/shared'
+import { openReceipt } from '@/features/customers/shared'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { useConnection } from './connection'
 import { refreshSnapshot } from './offlineData'
-import { listQueue, syncPending, useQueueState, type OpStatus } from './offlineQueue'
+import { listQueue, syncPending, useQueueState, type OpStatus, type QueuedOp } from './offlineQueue'
 import { issueText } from './issues'
 
 const LABEL: Record<OpStatus, { text: string; tone: 'warning' | 'success' | 'brand' | 'danger' }> = {
@@ -18,8 +19,20 @@ const LABEL: Record<OpStatus, { text: string; tone: 'warning' | 'success' | 'bra
   rechazada: { text: 'No aceptada', tone: 'danger' },
 }
 
-/** Ventas hechas sin internet en esta computadora y su estado de envío. */
-export function OfflineSalesList({ storeId, timeZone, currency }: { storeId: string; timeZone: string; currency: string }) {
+/** Título, monto y detalle de cada operación. */
+function describe(o: QueuedOp, currency: string): { title: string; amount: string; detail: string } {
+  const m = (v: number) => formatMoney(v, currency)
+  switch (o.kind) {
+    case 'venta': return { title: `Venta ${o.invoice}`, amount: m(o.receipt.total), detail: [o.receipt.seller_name, o.receipt.customer_name].filter(Boolean).join(' · ') }
+    case 'abono': return { title: `Abono ${o.invoice}`, amount: m(o.receipt.amount), detail: `${o.receipt.seller_name} · ${o.receipt.customer_name}` }
+    case 'apertura': return { title: `Apertura de ${o.receipt.register_name}`, amount: `fondo ${m(o.receipt.amount)}`, detail: o.receipt.seller_name }
+    case 'cierre': return { title: `Cierre de ${o.receipt.register_name}`, amount: `contado ${m(o.receipt.amount)}`, detail: o.receipt.seller_name }
+    case 'movimiento': return { title: o.data.type === 'income' ? 'Ingreso de efectivo' : 'Egreso de efectivo', amount: m(o.receipt.amount), detail: `${o.receipt.seller_name} · ${o.receipt.description}` }
+  }
+}
+
+/** Operaciones hechas sin internet en esta computadora y su estado de envío. */
+export function OfflineOpsList({ storeId, timeZone, currency }: { storeId: string; timeZone: string; currency: string }) {
   const conn = useConnection()
   const q = useQueueState()
   const qc = useQueryClient()
@@ -34,8 +47,8 @@ export function OfflineSalesList({ storeId, timeZone, currency }: { storeId: str
 
   return (
     <Card className="mt-6">
-      <CardHeader title="Ventas hechas sin internet"
-        description="Se envían solas a la nube cuando hay conexión. Lo que no cuadre (precio, existencia, crédito) se marca para que el administrador lo revise."
+      <CardHeader title="Hecho sin internet"
+        description="Ventas, abonos y movimientos de caja. Se envían solos a la nube, en orden, cuando hay conexión. Lo que no cuadre (precio, existencia, crédito, caja) se marca para que el administrador lo revise."
         actions={q.pending > 0 && (
           <Button size="sm" icon={<Send className="size-4" />} loading={q.syncing} disabled={conn === 'offline'} onClick={() => void sendNow()} data-testid="offline-send">
             Enviar ahora ({q.pending})
@@ -43,25 +56,27 @@ export function OfflineSalesList({ storeId, timeZone, currency }: { storeId: str
         )} />
       {q.lastError && q.pending > 0 && <div className="px-5 pb-3"><Alert tone="warning">No se pudo enviar: {q.lastError}. Se reintentará solo.</Alert></div>}
       {list.length === 0 ? (
-        <p className="px-5 pb-5 text-sm text-gray-500">No hay ventas hechas sin internet en esta computadora.</p>
+        <p className="px-5 pb-5 text-sm text-gray-500">No hay operaciones hechas sin internet en esta computadora.</p>
       ) : (
         <ul className="divide-y divide-line" data-testid="offline-sales">
           {list.map((o) => {
             const issues = o.result?.issues ?? []
-            const finalInvoice = o.result?.invoice_code && o.result.invoice_code !== o.invoice ? o.result.invoice_code : null
+            const finalInvoice = o.kind === 'venta' && o.result?.invoice_code && o.result.invoice_code !== o.invoice ? o.result.invoice_code : null
+            const d = describe(o, currency)
             return (
               <li key={o.id} className="flex flex-wrap items-start gap-3 px-5 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">
-                    {o.invoice}{finalInvoice && <span className="text-sm text-gray-500"> → {finalInvoice}</span>}
-                    <span className="ml-2 font-normal text-gray-500">{formatMoney(o.receipt.total, currency)}</span>
+                    {d.title}{finalInvoice && <span className="text-sm text-gray-500"> → {finalInvoice}</span>}
+                    <span className="ml-2 font-normal text-gray-500">{d.amount}</span>
                   </p>
-                  <p className="text-xs text-gray-500">{formatDateTime(o.createdAt, timeZone)} · {o.receipt.seller_name}{o.receipt.customer_name ? ` · ${o.receipt.customer_name}` : ''}</p>
+                  <p className="text-xs text-gray-500">{formatDateTime(o.createdAt, timeZone)} · {d.detail}</p>
                   {issues.length > 0 && <ul className="mt-1 list-disc pl-5 text-xs text-graphite">{issues.map((i, k) => <li key={k}>{issueText(i, currency)}</li>)}</ul>}
                   {o.status === 'rechazada' && o.lastError && <p className="mt-1 text-xs text-red-700">{o.lastError}. Quedó guardada para que el administrador la registre a mano.</p>}
                 </div>
                 <Badge tone={LABEL[o.status].tone}>{LABEL[o.status].text}</Badge>
-                <Button size="sm" variant="ghost" icon={<Printer className="size-4" />} onClick={() => openTicket(`local-${o.id}`)}>Ticket</Button>
+                {o.kind === 'venta' && <Button size="sm" variant="ghost" icon={<Printer className="size-4" />} onClick={() => openTicket(`local-${o.id}`)}>Ticket</Button>}
+                {o.kind === 'abono' && <Button size="sm" variant="ghost" icon={<Printer className="size-4" />} onClick={() => openReceipt(`local-${o.id}`)}>Recibo</Button>}
               </li>
             )
           })}

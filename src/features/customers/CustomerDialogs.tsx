@@ -14,6 +14,7 @@ import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatMoney } from '@/lib/format'
 import { isValidAmount, newOpId, parseDecimal } from '@/lib/numbers'
 import { BankAccountSelect } from '@/features/banks/BankAccountSelect'
+import { offlineSelling } from '@/desktop/offlineContext'
 import { allocateFifo, validateManual } from './allocation'
 import {
   customerKeys, fetchOpenReceivables, registerPayment, saveCustomer, voidPayment,
@@ -127,6 +128,8 @@ export function RegisterPaymentDialog({ storeId, customer, currency, timeZone, o
   const [bankAccount, setBankAccount] = useState('')
   const [notes, setNotes] = useState('')
   const [manual, setManual] = useState(false)
+  // Sin internet el abono se aplica a las facturas que vencen antes (como la nube al recibirlo).
+  const offline = offlineSelling(storeId)
   const [manualAmounts, setManualAmounts] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
 
@@ -175,16 +178,19 @@ export function RegisterPaymentDialog({ storeId, customer, currency, timeZone, o
           </SelectField>
           <TextField label="Referencia" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} disabled={method === 'cash'} />
         </div>
+        {offline && <Alert tone="warning">Sin internet: el abono queda guardado en esta computadora con un recibo de la serie del equipo y se envía solo al volver la conexión.</Alert>}
         {method === 'cash' ? <p className="text-xs text-gray-500">El efectivo se registra en su caja abierta.</p>
           : <BankAccountSelect storeId={storeId} method={method} value={bankAccount} onChange={setBankAccount} />}
 
         <div className="rounded-lg border border-line">
           <div className="flex items-center justify-between border-b border-line px-3 py-2">
             <p className="text-sm font-semibold">Aplicación a facturas</p>
-            <label className="flex items-center gap-2 text-xs">
-              <input type="checkbox" className="size-4 accent-ink" checked={manual} onChange={(e) => setManual(e.target.checked)} />
-              Elegir facturas
-            </label>
+            {offline ? <span className="text-xs text-amber-800">Sin internet</span> : (
+              <label className="flex items-center gap-2 text-xs">
+                <input type="checkbox" className="size-4 accent-ink" checked={manual} onChange={(e) => setManual(e.target.checked)} />
+                Elegir facturas
+              </label>
+            )}
           </div>
           {recs.isLoading ? <Spinner className="m-3" /> : recs.error ? <Alert tone="error" className="m-3">{toUserMessage(recs.error)}</Alert> : (
             <ul className="max-h-60 divide-y divide-line overflow-y-auto text-sm">

@@ -11,12 +11,9 @@ export const LOCAL_PREFIX = 'local-'
 
 export async function fetchLocalTicket(id: string) {
   const op = await getQueuedOp(id.slice(LOCAL_PREFIX.length))
-  if (!op) throw new AppError('No se encontró la venta en esta computadora.')
-  const local = await loadSnapshot()
-  if (!local || local.snapshot.store.id !== op.storeId) throw new AppError('Faltan los datos de la tienda en esta computadora.')
+  if (!op || op.kind !== 'venta') throw new AppError('No se encontró la venta en esta computadora.')
+  const store = await localStoreInfo(op.storeId)
   const r = op.receipt
-  const st = local.snapshot.store as Record<string, unknown>
-  const set = local.snapshot.settings as Record<string, unknown>
   const sale = {
     store_id: op.storeId,
     invoice_code: r.invoice_code,
@@ -41,7 +38,16 @@ export async function fetchLocalTicket(id: string) {
     due_date: r.due_date,
     pending: op.status === 'pendiente',
   }
-  const store = {
+  return { sale, store }
+}
+
+/** Datos de la tienda para imprimir, desde la copia guardada en la computadora. */
+export async function localStoreInfo(storeId: string) {
+  const local = await loadSnapshot()
+  if (!local || local.snapshot.store.id !== storeId) throw new AppError('Faltan los datos de la tienda en esta computadora.')
+  const st = local.snapshot.store as Record<string, unknown>
+  const set = local.snapshot.settings as Record<string, unknown>
+  return {
     name: String(st.name ?? ''),
     legal_name: (st.legal_name as string | null) ?? null,
     tax_id: (st.tax_id as string | null) ?? null,
@@ -54,5 +60,29 @@ export async function fetchLocalTicket(id: string) {
     ticket_footer: (set.ticket_footer as string | null) ?? null,
     logoUrl: null as string | null,
   }
-  return { sale, store }
+}
+
+/** Recibo de un abono hecho sin internet (mismo formato que el de la nube). */
+export async function fetchLocalReceipt(id: string) {
+  const op = await getQueuedOp(id.slice(LOCAL_PREFIX.length))
+  if (!op || op.kind !== 'abono') throw new AppError('No se encontró el abono en esta computadora.')
+  const store = await localStoreInfo(op.storeId)
+  const r = op.receipt
+  const payment = {
+    store_id: op.storeId,
+    code: r.code,
+    created_at: r.created_at,
+    cashier: r.seller_name,
+    customer: { full_name: r.customer_name, id_number: r.id_number },
+    status: 'applied',
+    method: r.method,
+    reference: r.reference || null,
+    amount: r.amount,
+    balance_before: r.balance_before,
+    balance_after: r.balance_after,
+    allocations: r.allocations.map((a, i) => ({ id: String(i), invoice_code: a.invoice_code, amount: a.amount })),
+    notes: r.notes || null,
+    pending: op.status === 'pendiente',
+  }
+  return { payment, store }
 }

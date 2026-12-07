@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { getSupabase } from '@/lib/supabase'
 import { AppError, unwrap } from '@/lib/errors'
 import { dayStartIso, nextDay } from '@/features/catalog/catalog.service'
+import { offlineSelling } from '@/desktop/offlineContext'
+import { offlineCashMovement } from '@/desktop/offlineCash'
 
 const num = z.coerce.number()
 const nnum = z.coerce.number().nullable()
@@ -85,6 +87,7 @@ export async function fetchSessions(storeId: string, f: SessionFilters, timeZone
 }
 
 export async function registerCashMovement(storeId: string, type: 'income' | 'expense', amount: number, description: string, clientOpId: string) {
+  if (offlineSelling(storeId)) return offlineCashMovement(storeId, type, amount, description, clientOpId)
   const { error } = await getSupabase().rpc('register_cash_movement', { p_store_id: storeId, p_type: type, p_amount: amount, p_description: description, p_client_op_id: clientOpId })
   if (error) throw error
 }

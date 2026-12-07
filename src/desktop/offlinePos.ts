@@ -10,27 +10,15 @@
 import { AppError } from '@/lib/errors'
 import type { CartLine, PaymentInput } from '@/features/pos/cart'
 import { cartTotals, lineBaseQty, lineNet, presentationOf, round2 } from '@/features/pos/cart'
-import type { CashSummary, CreateSaleInput, PosCustomer, PosProduct, SaleResult, SalesSettings } from '@/features/pos/pos.service'
+import type { CreateSaleInput, PosCustomer, PosProduct, SaleResult, SalesSettings } from '@/features/pos/pos.service'
 import type { BankChoices } from '@/features/banks/banks.service'
-import { isDesktop } from './platform'
-import { getConnectionState } from './connection'
-import { getSnapshot, type OfflineSnapshot } from './offlineData'
+import type { OfflineSnapshot } from './offlineData'
 import { enqueueSale, listQueue, unsyncedEffects, type OfflineReceipt, type OfflineSaleOp } from './offlineQueue'
+import { getOfflineActor, requireSnapshot } from './offlineContext'
+import { localCash } from './offlineCash'
 
-/** Persona con sesión (la que vende). La fija AuthProvider. */
-let actor: { userId: string; name: string } | null = null
-export function setOfflineActor(a: { userId: string; name: string } | null) { actor = a }
-
-/** ¿Este punto de venta trabaja ahora con la copia local? */
-export function offlineSelling(storeId: string): boolean {
-  return isDesktop() && getConnectionState() === 'offline' && !!getSnapshot(storeId)
-}
-
-function requireSnapshot(storeId: string): OfflineSnapshot {
-  const s = getSnapshot(storeId)
-  if (!s) throw new AppError('Sin internet y sin datos descargados en esta computadora.')
-  return s
-}
+export { setOfflineActor, offlineSelling } from './offlineContext'
+export { rememberCash, localCash as offlineCash } from './offlineCash'
 
 // ---------------------------------------------------------------- Búsquedas
 
@@ -140,38 +128,6 @@ export function offlineBankChoices(storeId: string): BankChoices {
   }
 }
 
-// ---------------------------------------------------------------- Caja
-
-/** Última caja conocida de cada persona (se guarda con internet para usarla sin él). */
-const cashKey = (storeId: string, userId: string) => `pos.cash.${storeId}.${userId}`
-type KnownCash = { session_id: string; register_id: string; register_name: string; opened_at: string } | null
-
-export function rememberCash(storeId: string, c: CashSummary | null) {
-  if (!isDesktop() || !actor) return
-  const userId = actor.userId
-  const v: KnownCash = c ? { session_id: c.session_id, register_id: c.register_id, register_name: c.register_name, opened_at: c.opened_at } : null
-  window.localStorage.setItem(cashKey(storeId, userId), JSON.stringify(v))
-}
-
-export function offlineCash(storeId: string): CashSummary | null {
-  const s = requireSnapshot(storeId)
-  if (!actor) return null
-  let known: KnownCash | undefined
-  try {
-    const raw = window.localStorage.getItem(cashKey(storeId, actor.userId))
-    if (raw !== null) known = JSON.parse(raw) as KnownCash
-  } catch { /* dato dañado */ }
-  if (known === undefined) {
-    const o = s.open_sessions.find((x) => x.opened_by === actor?.userId)
-    known = o ? { session_id: o.id, register_id: o.register_id, register_name: s.registers.find((r) => r.id === o.register_id)?.name ?? 'Caja', opened_at: o.opened_at } : null
-  }
-  if (!known) return null
-  return {
-    ...known, opening_amount: 0, cash_sales: 0, cash_payments: 0, income: 0, expense: 0, refunds: 0, expected_amount: 0,
-    sales_count: 0, card_total: 0, transfer_total: 0, credit_total: 0, offline: true,
-  }
-}
-
 // ---------------------------------------------------------------- Venta
 
 export interface OfflineSaleContext {
@@ -273,10 +229,11 @@ function addDays(date: string, days: number): string {
 export async function createOfflineSale(storeId: string, input: CreateSaleInput): Promise<SaleResult> {
   const s = requireSnapshot(storeId)
   if (!s.device.invoice_series) throw new AppError('Este equipo no tiene serie de factura. Un administrador debe asignarla en Usuarios → Equipos autorizados (con internet).')
+  const actor = getOfflineActor()
   if (!actor) throw new AppError('Sesión no válida.')
   const customer = input.customerId ? await offlineCustomer(storeId, input.customerId) : null
   if (input.customerId && !customer) throw new AppError('Cliente no válido o inactivo.')
-  const cash = offlineCash(storeId)
+  const cash = await localCash(storeId)
   const settings = offlineSettings(storeId)
   if (!cash && settings.require_open_cash_for_sales) {
     throw Object.assign(new AppError('Abra su caja antes de vender.'), { hint: 'CASH_SESSION_REQUIRED' })
@@ -284,7 +241,7 @@ export async function createOfflineSale(storeId: string, input: CreateSaleInput)
   const op = await enqueueSale(storeId, s.device.invoice_series, Number(s.device.last_number) || 0, (invoice) =>
     buildOfflineSale(input, {
       storeId, series: s.device.invoice_series as string, serverLast: Number(s.device.last_number) || 0,
-      seller: actor as { userId: string; name: string }, customer, cashSessionId: cash?.session_id ?? null,
+      seller: actor, customer, cashSessionId: cash?.session_id ?? null,
       timeZone: s.store.timezone, defaultCreditDays: settings.default_credit_days,
     }, invoice))
   return { sale_id: `local-${op.id}`, invoice_code: op.invoice, total: op.receipt.total, change_amount: op.receipt.change, existing: false }
