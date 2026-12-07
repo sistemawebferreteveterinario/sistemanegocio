@@ -796,6 +796,85 @@ export type Database = {
           },
         ]
       }
+      offline_ops: {
+        Row: {
+          id: string
+          store_id: string
+          device_id: string
+          kind: string
+          seller_id: string
+          synced_by: string
+          occurred_at: string
+          received_at: string
+          status: string
+          issues: Json
+          error: string | null
+          sale_id: string | null
+          invoice_code: string | null
+          payload: Json
+          reviewed_by: string | null
+          reviewed_at: string | null
+        }
+        Insert: {
+          id: string
+          store_id: string
+          device_id: string
+          kind: string
+          seller_id: string
+          synced_by: string
+          occurred_at: string
+          received_at?: string
+          status: string
+          issues?: Json
+          error?: string | null
+          sale_id?: string | null
+          invoice_code?: string | null
+          payload: Json
+          reviewed_by?: string | null
+          reviewed_at?: string | null
+        }
+        Update: {
+          id?: string
+          store_id?: string
+          device_id?: string
+          kind?: string
+          seller_id?: string
+          synced_by?: string
+          occurred_at?: string
+          received_at?: string
+          status?: string
+          issues?: Json
+          error?: string | null
+          sale_id?: string | null
+          invoice_code?: string | null
+          payload?: Json
+          reviewed_by?: string | null
+          reviewed_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offline_ops_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "pos_devices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offline_ops_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offline_ops_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_allocations: {
         Row: {
           id: string
@@ -1620,6 +1699,7 @@ export type Database = {
           replaces_sale_id: string | null
           replaced_by_sale_id: string | null
           edited_by: string | null
+          offline_device_id: string | null
         }
         Insert: {
           id?: string
@@ -1653,6 +1733,7 @@ export type Database = {
           replaces_sale_id?: string | null
           replaced_by_sale_id?: string | null
           edited_by?: string | null
+          offline_device_id?: string | null
         }
         Update: {
           id?: string
@@ -1686,8 +1767,16 @@ export type Database = {
           replaces_sale_id?: string | null
           replaced_by_sale_id?: string | null
           edited_by?: string | null
+          offline_device_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "sales_offline_device_id_fkey"
+            columns: ["offline_device_id"]
+            isOneToOne: false
+            referencedRelation: "pos_devices"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "sales_replaced_by_fk"
             columns: ["replaced_by_sale_id"]
@@ -2130,6 +2219,7 @@ export type Database = {
       svc_pin_check: { Args: { p_token_hash: string; p_member_id: string; p_pin: string }; Returns: Json }
       svc_register_device: { Args: { p_user: string; p_store: string; p_token_hash: string; p_name: string }; Returns: Json }
       svc_user_has_permission: { Args: { p_user: string; p_store: string; p_perm: string }; Returns: boolean }
+      sync_offline_sale: { Args: { p_store_id: string; p_device_token: string; p_op: Json }; Returns: Json }
       unit_conversion_factor: { Args: { p_from: string; p_to: string }; Returns: number }
       unlock_member_pin: { Args: { p_store_id: string; p_member_id: string }; Returns: undefined }
       update_store_member: { Args: { p_member_id: string; p_role_id: string; p_active: boolean }; Returns: undefined }

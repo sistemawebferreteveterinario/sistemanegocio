@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { getSupabase } from '@/lib/supabase'
 import { AppError, unwrap } from '@/lib/errors'
 import { dayStartIso, nextDay } from '@/features/catalog/catalog.service'
+import { offlineBankChoices, offlineSelling } from '@/desktop/offlinePos'
 
 export type BankMethod = 'card' | 'transfer'
 export const banksKey = (storeId: string) => ['banks', storeId] as const
@@ -11,6 +12,7 @@ export interface BankAccountOption { id: string; name: string; bank_name: string
 export interface BankChoices { accounts: BankAccountOption[]; defaultCard: string | null; defaultTransfer: string | null }
 
 export async function fetchBankChoices(storeId: string): Promise<BankChoices> {
+  if (offlineSelling(storeId)) return offlineBankChoices(storeId)
   const supa = getSupabase()
   const [acc, set] = await Promise.all([
     supa.from('bank_accounts').select('id, name, bank_name, accepts_card, accepts_transfer').eq('store_id', storeId).eq('active', true).order('name'),

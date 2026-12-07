@@ -8,6 +8,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { fetchSale, fetchTicketStore, PAYMENT_LABEL } from './sales.service'
+import { fetchLocalTicket, LOCAL_PREFIX } from '@/desktop/localTicket'
 
 // Ancho del papel y área imprimible real del cabezal térmico (80 mm → 72 mm; 58 mm → 48 mm).
 const PAPER: Record<string, string> = { '58mm': '58mm', '80mm': '80mm', letter: 'letter' }
@@ -22,10 +23,15 @@ export function TicketPage() {
   const { id = '' } = useParams()
   const [params] = useSearchParams()
   const autoPrint = params.get('imprimir') === '1'
-  const sale = useQuery({ queryKey: ['sale', id], queryFn: () => fetchSale(id), enabled: !!id })
+  // Venta hecha sin internet: todo sale de lo guardado en esta computadora.
+  const local = id.startsWith(LOCAL_PREFIX)
+  const localTicket = useQuery({ queryKey: ['local-ticket', id], queryFn: () => fetchLocalTicket(id), enabled: local })
+  const remote = useQuery({ queryKey: ['sale', id], queryFn: () => fetchSale(id), enabled: !!id && !local })
+  const sale = local ? { ...localTicket, data: localTicket.data?.sale } : remote
   // Los datos del negocio se toman del establecimiento de la venta, no del seleccionado.
-  const storeId = sale.data?.store_id
-  const info = useQuery({ queryKey: ['ticket-store', storeId], queryFn: () => fetchTicketStore(storeId as string), enabled: !!storeId, staleTime: 5 * 60_000 })
+  const storeId = local ? undefined : remote.data?.store_id
+  const remoteInfo = useQuery({ queryKey: ['ticket-store', storeId], queryFn: () => fetchTicketStore(storeId as string), enabled: !!storeId, staleTime: 5 * 60_000 })
+  const info = local ? { ...localTicket, data: localTicket.data?.store } : remoteInfo
   const ready = sale.isSuccess && info.isSuccess
 
   useEffect(() => {

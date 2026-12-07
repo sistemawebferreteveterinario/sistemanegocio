@@ -7,6 +7,8 @@ import { fetchMyContext, signOut as doSignOut } from './auth.service'
 import { satisfies } from './permissions'
 import { getDevice } from './device'
 import { AuthContext, type AuthState } from './authContext'
+import { contextWithFallback } from '@/desktop/contextCache'
+import { setOfflineActor } from '@/desktop/offlinePos'
 
 
 const storeKey = (userId: string) => `pos.selectedStore.${userId}`
@@ -46,8 +48,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const contextQuery = useQuery({
     queryKey: ['my-context', userId],
-    queryFn: fetchMyContext,
+    queryFn: () => contextWithFallback(userId as string, fetchMyContext),
     enabled: !!userId,
+    networkMode: 'always',
     staleTime: 60_000,
     refetchOnWindowFocus: true,
   })
@@ -57,6 +60,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     !userId ? null : selection?.userId === userId ? selection.storeId : window.localStorage.getItem(storeKey(userId))
 
   const context = contextQuery.data ?? null
+  // Quien vende sin internet: la persona con sesión.
+  useEffect(() => {
+    setOfflineActor(userId && context ? { userId, name: context.profile?.full_name || context.profile?.email || 'Usuario' } : null)
+  }, [userId, context])
   const store = useMemo<StoreContext | null>(() => {
     if (!context || context.stores.length === 0) return null
     const chosen = context.stores.find((s) => s.store_id === selectedStoreId)

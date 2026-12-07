@@ -26,6 +26,7 @@ import { ProductThumb } from '@/features/catalog/ProductThumb'
 import { beep } from '@/features/scanner/feedback'
 import { parseMultiplier } from '@/lib/scanner'
 import { CustomerPicker } from './CustomerPicker'
+import { OfflinePosBanner } from '@/desktop/OfflinePosBanner'
 import { PaymentDialog, type CheckoutData } from './PaymentDialog'
 import {
   createSale, errorHint, fetchMyCashSession, fetchSalesSettings, findByCode, lookupCode, searchPosProducts, type CodeLookup,
@@ -237,18 +238,22 @@ export function PosPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-white px-4 py-2.5 sm:px-6">
         <div className="flex items-center gap-2 text-sm">
           <Wallet className="size-4 text-gray-500" aria-hidden="true" />
-          {cash.isLoading ? <Spinner className="size-4" /> : cash.data ? (
+          {cash.isLoading ? <Spinner className="size-4" /> : cash.data?.offline ? (
+            <span data-testid="cash-offline"><span className="font-medium">{cash.data.register_name}</span> abierta {formatDateTime(cash.data.opened_at, store.timezone)} · <span className="text-amber-800">sin internet: el efectivo esperado se verá al volver la conexión</span></span>
+          ) : cash.data ? (
             <span><span className="font-medium">{cash.data.register_name}</span> abierta {formatDateTime(cash.data.opened_at, store.timezone)} · efectivo esperado <span className="font-semibold tabular">{formatMoney(cash.data.expected_amount, sym)}</span></span>
           ) : <span className="text-gray-600">Sin caja abierta</span>}
         </div>
         {can({ anyOf: ['cash.operate', 'cash.manage'] }) && (cash.data
-          ? <Button size="sm" variant="secondary" icon={<LockKeyhole className="size-4" />} onClick={() => setCashDialog('close')}>Cerrar caja</Button>
+          ? <Button size="sm" variant="secondary" icon={<LockKeyhole className="size-4" />} onClick={() => setCashDialog('close')} disabled={!!cash.data.offline}
+              title={cash.data.offline ? 'Cerrar caja necesita internet' : undefined}>Cerrar caja</Button>
           : <Button size="sm" icon={<Unlock className="size-4" />} onClick={() => setCashDialog('open')} disabled={cash.isLoading}>Abrir caja</Button>)}
       </div>
 
       <div className="grid flex-1 gap-4 p-4 sm:p-6 lg:grid-cols-[1fr_420px] lg:gap-6">
         {/* Productos */}
         <section aria-label="Productos" className="min-w-0 space-y-4">
+          <OfflinePosBanner storeId={store.store_id} />
           {blockedByCash && <Alert tone="warning" title="Abra su caja para vender">La configuración exige una caja abierta para registrar ventas.</Alert>}
           <form onSubmit={onSearchSubmit} className="relative">
             <label htmlFor="pos-search" className="sr-only">Buscar producto o escanear código</label>

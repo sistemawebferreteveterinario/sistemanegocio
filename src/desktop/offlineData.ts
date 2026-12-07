@@ -33,6 +33,7 @@ export interface SnapshotReceivable { id: string; customer_id: string; sale_id: 
 export interface SnapshotMember { member_id: string; user_id: string; full_name: string; is_admin: boolean; is_owner: boolean; permissions: string[] }
 export interface SnapshotRegister { id: string; name: string }
 export interface SnapshotBankAccount { id: string; name: string; bank_name: string | null; accepts_card: boolean; accepts_transfer: boolean }
+export interface SnapshotOpenSession { id: string; register_id: string; opened_by: string; opened_at: string }
 
 export interface OfflineSnapshot {
   generated_at: string
@@ -46,21 +47,25 @@ export interface OfflineSnapshot {
   members: SnapshotMember[]
   registers: SnapshotRegister[]
   bank_accounts: SnapshotBankAccount[]
+  open_sessions: SnapshotOpenSession[]
 }
 
 /** Tipos de datos que se guardan, cada uno en su fila. */
-export const ENTITIES = ['device', 'store', 'settings', 'products', 'presentations', 'customers', 'receivables', 'members', 'registers', 'bank_accounts'] as const
+export const ENTITIES = ['device', 'store', 'settings', 'products', 'presentations', 'customers', 'receivables', 'members', 'registers', 'bank_accounts', 'open_sessions'] as const
 const LIST_ENTITIES = ['products', 'presentations', 'customers', 'receivables', 'members', 'registers', 'bank_accounts'] as const
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /** Revisa que la respuesta tenga la forma esperada antes de guardarla. */
-export function parseSnapshot(raw: unknown): OfflineSnapshot {
+export function parseSnapshot(input: unknown): OfflineSnapshot {
+  let raw = input
   if (!isObj(raw) || typeof raw.generated_at !== 'string') throw new Error('Descarga incompleta')
   if (!isObj(raw.device) || typeof raw.device.id !== 'string') throw new Error('Descarga incompleta: equipo')
   if (!isObj(raw.store) || typeof raw.store.id !== 'string') throw new Error('Descarga incompleta: tienda')
   if (!isObj(raw.settings)) throw new Error('Descarga incompleta: configuración')
   for (const k of LIST_ENTITIES) if (!Array.isArray(raw[k])) throw new Error(`Descarga incompleta: ${k}`)
+  // Agregado después: una copia guardada por una versión anterior puede no traerlo.
+  if (!Array.isArray(raw.open_sessions)) raw = { ...raw, open_sessions: [] }
   return raw as unknown as OfflineSnapshot
 }
 
@@ -143,6 +148,9 @@ export type SyncStatus = 'idle' | 'downloading' | 'ok' | 'error' | 'no-device' |
 export interface SyncState { status: SyncStatus; summary: SnapshotSummary | null; error: string | null }
 
 let state: SyncState = { status: 'idle', summary: null, error: null }
+/** Copia completa en memoria (para vender sin internet sin leer el disco a cada búsqueda). */
+let snapshot: OfflineSnapshot | null = null
+export const getSnapshot = (storeId: string): OfflineSnapshot | null => (snapshot?.store.id === storeId ? snapshot : null)
 const listeners = new Set<() => void>()
 function set(patch: Partial<SyncState>) {
   state = { ...state, ...patch }
@@ -178,11 +186,13 @@ async function doRefresh(storeId: string): Promise<void> {
     const snap = parseSnapshot(data)
     if (snap.store.id !== storeId) throw new Error('La descarga no corresponde a esta tienda')
     const at = await saveSnapshot(snap)
+    snapshot = snap
     set({ status: 'ok', summary: summarize(snap, at), error: null })
   } catch (e) {
     // Equipo retirado: se borra la copia local por seguridad.
     if (isObj(e) && e.hint === 'DEVICE') {
       await clearSnapshot().catch(() => undefined)
+      snapshot = null
       set({ status: 'no-device', summary: null, error: 'Este equipo fue retirado. Un administrador debe volver a activarlo.' })
       return
     }
@@ -194,7 +204,10 @@ async function doRefresh(storeId: string): Promise<void> {
 export async function loadLocalSummary(storeId: string): Promise<void> {
   if (!isDesktop()) return
   const local = await loadSnapshot().catch(() => null)
-  if (local && local.snapshot.store.id === storeId && state.summary?.storeId !== storeId) set({ summary: summarize(local.snapshot, local.downloadedAt) })
+  if (local && local.snapshot.store.id === storeId) {
+    if (snapshot?.store.id !== storeId) snapshot = local.snapshot
+    if (state.summary?.storeId !== storeId) set({ summary: summarize(local.snapshot, local.downloadedAt) })
+  }
 }
 
 /** Empieza a mantener los datos al día. Devuelve la función para detenerlo. */
@@ -213,6 +226,10 @@ export function startOfflineSync(storeId: string): () => void {
 /** Para pruebas. */
 export function _resetOfflineData() {
   state = { status: 'idle', summary: null, error: null }
+  snapshot = null
   running = null
   listeners.clear()
 }
+
+/** Para pruebas. */
+export function _setSnapshot(s: OfflineSnapshot | null) { snapshot = s }

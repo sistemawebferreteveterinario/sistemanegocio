@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, CloudDownload, Contact, Hash, MonitorCog, Package, RefreshCw, UsersRound, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeader } from '@/components/ui/Card'
@@ -10,6 +11,8 @@ import { formatDateTime } from '@/lib/format'
 import { isDesktop } from './platform'
 import { useConnection } from './connection'
 import { isStale, refreshSnapshot, useOfflineData } from './offlineData'
+import { OfflineSalesList } from './OfflineSalesList'
+import { formatInvoice, localLastNumber, useQueueState } from './offlineQueue'
 
 /** «Datos sin internet»: qué tiene guardado esta computadora y cuándo se descargó. */
 export function OfflineDataPage() {
@@ -17,6 +20,14 @@ export function OfflineDataPage() {
   const { can } = useAuth()
   const conn = useConnection()
   const { status, summary, error } = useOfflineData()
+  const queue = useQueueState()
+  const series = summary?.series ?? null
+  // Lo emitido aquí cuenta aunque la nube aún no lo tenga (igual que al vender).
+  const local = useQuery({
+    queryKey: ['offline-local-number', series, queue.pending, queue.lastSync],
+    queryFn: () => (series ? localLastNumber(series) : Promise.resolve(0)),
+    enabled: isDesktop() && !!series,
+  })
 
   if (!isDesktop()) {
     return (
@@ -29,7 +40,7 @@ export function OfflineDataPage() {
 
   const busy = status === 'downloading'
   const stale = summary ? isStale(summary.downloadedAt) : true
-  const next = summary ? `${summary.series ?? ''}-${String(summary.lastNumber + 1).padStart(6, '0')}` : null
+  const next = summary && series ? formatInvoice(series, Math.max(summary.lastNumber, local.data ?? 0) + 1) : null
 
   return (
     <>
@@ -85,9 +96,11 @@ export function OfflineDataPage() {
         </Card>
       )}
 
+      {status !== 'no-device' && <OfflineSalesList storeId={store.store_id} timeZone={store.timezone} currency={store.currency_symbol} />}
+
       <p className="mt-6 text-xs text-gray-500">
         Se actualiza solo al entrar, cada 5 minutos y al volver el internet. No guarda costos, contraseñas ni códigos.
-        Vender, abrir caja y cobrar abonos sin internet llegan en las próximas fases.
+        Sin internet se puede vender (con la serie del equipo); abrir o cerrar caja y cobrar abonos llegan en las próximas fases.
       </p>
     </>
   )

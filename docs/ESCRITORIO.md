@@ -9,13 +9,13 @@ Usa la misma nube (Supabase): los datos, usuarios y permisos son los mismos.
 |---|---|---|
 | 1 | Programa instalable, base de datos local (SQLite), aviso «Sin internet», «Guardar como» para reportes, tickets en su propia ventana | Lista |
 | 2 | Caja y serie de factura por equipo; descarga de productos, precios, existencias, clientes, saldos, usuarios y configuración | Lista |
-| 3 | Vender sin internet (serie de factura por caja) | Pendiente |
-| 4 | Envío automático de lo pendiente al volver el internet | Pendiente |
+| 3 | Vender sin internet (serie de factura por caja), ticket impreso | Lista |
+| 4 | Envío automático de lo pendiente al volver el internet | Lista |
 | 5 | Caja y abonos sin internet | Pendiente |
 | 6 | Entrar con código sin internet | Pendiente |
 | 7 | Revisión de diferencias (existencias, crédito) | Pendiente |
 
-> Mientras no estén las fases 3 a 6, el programa **necesita internet para trabajar**, igual que la versión web. Sin conexión muestra el aviso «Sin internet».
+> Hoy, sin internet se puede **vender** (contado, tarjeta, transferencia y crédito) en una caja que se abrió con internet. Todavía se necesita internet para abrir o cerrar caja, registrar clientes nuevos, cobrar abonos y entrar al programa (fases 5 y 6).
 
 ## Obtener el instalador
 
@@ -46,6 +46,19 @@ Para publicar una versión: cree la etiqueta `vX.Y.Z` (igual a la versión de `p
 2. En **Usuarios → Equipos autorizados → Configurar**, asigne a cada computadora su **caja** y su **serie** (F1, F2, F3…). La serie no puede ser la misma de las ventas en línea y, una vez que tenga facturas, no se cambia.
 3. El programa descarga los datos al entrar, cada 5 minutos y al volver el internet. Para verlos: clic en «En línea» / «Sin internet» arriba a la derecha, o vaya a `/equipo` («Datos sin internet»). Ahí está el botón **Actualizar ahora**.
 4. Solo descarga una persona con sesión activa en esa tienda desde un equipo autorizado; el servidor lo valida con el token del equipo.
+
+## Vender sin internet (Fases 3 y 4)
+
+Requisitos: el equipo tiene **serie** (Fase 2), los datos se descargaron al menos una vez y la vendedora **abrió su caja con internet** antes del corte.
+
+1. Si se va el internet, el punto de venta muestra «Vendiendo sin internet · serie F1». Se busca, se escanea y se cobra igual que siempre, con los precios y existencias de la última descarga.
+2. Cada venta recibe el siguiente número de la serie del equipo (F1-000001, F1-000002…). Con 3 computadoras (F1, F2, F3) nunca se repite un número. El ticket se imprime en el momento.
+3. La venta queda guardada en la computadora (tabla `operaciones_pendientes`). Arriba se ve «Sin internet · N por enviar».
+4. Al volver el internet se envían solas, en orden (también cada minuto y con **Enviar ahora** en `/equipo`). La nube guarda la venta tal como ocurrió: vendedora, hora, precio cobrado y caja abierta. Enviar dos veces la misma venta no la duplica.
+5. Lo que no cuadre **no se pierde**: queda registrado y marcado «Revisar» con el motivo, por ejemplo precio distinto al actual, existencia que quedó negativa, crédito por encima del límite, cliente o producto desactivado, o factura renumerada. Si un dato es inválido, la venta queda «Rechazada» con el error y guardada en la nube (tabla `offline_ops`) para el administrador.
+6. Las existencias pueden quedar negativas **solo** por ventas sin internet; se corrigen con un ajuste de inventario.
+
+En `/equipo` («Datos sin internet») está la lista de ventas hechas sin internet con su estado (Por enviar, Enviada, Revisar, Rechazada) y el ticket de cada una.
 
 ## Seguridad
 

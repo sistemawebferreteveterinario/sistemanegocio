@@ -34,6 +34,7 @@ Orden (carpeta `supabase/migrations/`):
 18. `20261207023129_edit_sale.sql` (Editar ventas: la original queda «Editada» y la corregida recibe un número nuevo; permisos `sales.edit` y `sales.edit_date`; ventana de 30 días)
 19. `20261207023627_pin_profiles.sql` (Multiusuario: código de 4 dígitos por usuario, equipos autorizados, bloqueo por intentos, cierre por inactividad de 15 minutos)
 20. `20261207050014_offline_devices.sql` (Programa de escritorio: caja y serie de factura por equipo, descarga de datos para trabajar sin internet)
+21. `20261207053516_offline_sales.sql` (Ventas sin internet: envío seguro y sin duplicados, registro de diferencias para revisar, existencias negativas solo por ventas sin internet)
 
 Opción A — Supabase CLI:
 ```bash

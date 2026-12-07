@@ -5,11 +5,33 @@ import type { Json } from '@/types/database'
 import { sanitizeSearch } from '@/features/catalog/catalog.service'
 import type { CartLine, PaymentInput, PresentationOption } from './cart'
 import { resolveCode, type CodeMatch } from '@/features/scanner/scanner.service'
+import { isDesktop } from '@/desktop/platform'
+import { getConnectionState } from '@/desktop/connection'
+import {
+  createOfflineSale, offlineCash, offlineCustomer, offlineCustomers, offlineFindByCode, offlineProducts, offlineSelling,
+  offlineSettings, rememberCash,
+} from '@/desktop/offlinePos'
+
+/** Lo que necesita internet y no tiene versión sin conexión. */
+const needsInternet = (what: string) => new AppError(`Sin internet no se puede ${what}. Se podrá cuando vuelva la conexión.`)
 
 // ---------------------------------------------------------------------
 // Configuración del negocio relevante para vender
 // ---------------------------------------------------------------------
-export async function fetchSalesSettings(storeId: string) {
+export interface SalesSettings {
+  allow_negative_stock: boolean
+  max_discount_percent: number
+  require_open_cash_for_sales: boolean
+  default_credit_days: number | null
+  ticket_paper_width: string
+  ticket_header: string | null
+  ticket_footer: string | null
+  ticket_show_logo: boolean
+  invoice_prefix: string
+}
+
+export async function fetchSalesSettings(storeId: string): Promise<SalesSettings> {
+  if (offlineSelling(storeId)) return offlineSettings(storeId)
   const res = await getSupabase()
     .from('business_settings')
     .select('allow_negative_stock, max_discount_percent, require_open_cash_for_sales, default_credit_days, ticket_paper_width, ticket_header, ticket_footer, ticket_show_logo, invoice_prefix')
@@ -19,7 +41,6 @@ export async function fetchSalesSettings(storeId: string) {
   if (!res.data) throw new AppError('No se encontró la configuración del establecimiento.')
   return res.data
 }
-export type SalesSettings = Awaited<ReturnType<typeof fetchSalesSettings>>
 
 // ---------------------------------------------------------------------
 // Productos para vender
@@ -78,6 +99,7 @@ async function withPresentations(rows: ListRow[]): Promise<PosProduct[]> {
 const LIST_COLUMNS = 'id, name, sku, barcode, base_unit_symbol, track_inventory, quantity, category_name, image_path'
 
 export async function searchPosProducts(storeId: string, search: string): Promise<PosProduct[]> {
+  if (offlineSelling(storeId)) return offlineProducts(storeId, search)
   let q = getSupabase().from('v_product_list').select(LIST_COLUMNS).eq('store_id', storeId).eq('active', true)
   const s = sanitizeSearch(search)
   if (s) q = q.or(`name.ilike.*${s}*,sku.ilike.*${s}*,barcode.eq.${s}`)
@@ -87,6 +109,7 @@ export async function searchPosProducts(storeId: string, search: string): Promis
 
 /** Producto con sus presentaciones (dos consultas en paralelo). */
 export async function fetchPosProduct(storeId: string, productId: string): Promise<PosProduct | null> {
+  if (offlineSelling(storeId)) return (await offlineProducts(storeId, '')).find((p) => p.id === productId) ?? null
   const supa = getSupabase()
   const [rows, units] = await Promise.all([
     supa.from('v_product_list').select(LIST_COLUMNS).eq('store_id', storeId).eq('id', productId).eq('active', true),
@@ -107,6 +130,10 @@ export type CodeLookup =
  * producto o su SKU. Devuelve el producto listo para agregar al carrito.
  */
 export async function lookupCode(storeId: string, code: string): Promise<CodeLookup> {
+  if (offlineSelling(storeId)) {
+    const r = await offlineFindByCode(storeId, code)
+    return r ? { status: 'found', ...r, match: { productId: r.product.id, presentationId: r.presentationId, matchedBy: 'presentation', inactive: false, productName: r.product.name } } : { status: 'missing' }
+  }
   const match = await resolveCode(storeId, code)
   if (!match) return { status: 'missing' }
   if (match.inactive) return { status: 'inactive', match }
@@ -138,6 +165,7 @@ export interface PosCustomer {
 }
 
 export async function searchCustomers(storeId: string, search: string): Promise<PosCustomer[]> {
+  if (offlineSelling(storeId)) return offlineCustomers(storeId, search)
   let q = getSupabase()
     .from('customers')
     .select('id, full_name, phone, id_number, credit_limit, credit_days, credit_blocked')
@@ -152,6 +180,7 @@ export async function searchCustomers(storeId: string, search: string): Promise<
 
 /** Un cliente por id, con su saldo (para editar una venta ya hecha). Inactivo o sin permiso → null. */
 export async function fetchPosCustomer(storeId: string, id: string): Promise<PosCustomer | null> {
+  if (offlineSelling(storeId)) return offlineCustomer(storeId, id)
   const row = unwrap(await getSupabase().from('customers').select('id, full_name, phone, id_number, credit_limit, credit_days, credit_blocked')
     .eq('store_id', storeId).eq('id', id).maybeSingle())
   if (!row) return null
@@ -168,6 +197,7 @@ async function fetchBalances(ids: string[]): Promise<Map<string, number>> {
 export interface NewCustomerInput { full_name: string; phone: string; id_number: string; credit_limit: number; credit_days: number | null }
 
 export async function createCustomer(storeId: string, c: NewCustomerInput): Promise<PosCustomer> {
+  if (offlineSelling(storeId)) throw needsInternet('registrar clientes nuevos')
   const row = unwrap(
     await getSupabase()
       .from('customers')
@@ -207,15 +237,19 @@ export const cashSummarySchema = z.object({
   credit_total: num,
   counted_amount: num.optional(),
   difference: num.optional(),
+  /** Caja conocida sin internet: los montos no están disponibles. */
+  offline: z.boolean().optional(),
 })
 export type CashSummary = z.infer<typeof cashSummarySchema>
 
 export async function fetchMyCashSession(storeId: string): Promise<CashSummary | null> {
+  if (offlineSelling(storeId)) return offlineCash(storeId)
   const { data, error } = await getSupabase().rpc('get_my_cash_session', { p_store_id: storeId })
   if (error) throw error
-  if (data === null) return null
+  if (data === null) { rememberCash(storeId, null); return null }
   const parsed = cashSummarySchema.safeParse(data)
   if (!parsed.success) throw new AppError('Respuesta de caja con formato inesperado.')
+  rememberCash(storeId, parsed.data)
   return parsed.data
 }
 
@@ -224,11 +258,13 @@ export async function fetchRegisters(storeId: string) {
 }
 
 export async function openCashSession(storeId: string, registerId: string, amount: number, notes: string): Promise<void> {
+  if (offlineSelling(storeId)) throw needsInternet('abrir caja')
   const { error } = await getSupabase().rpc('open_cash_session', { p_store_id: storeId, p_register_id: registerId, p_opening_amount: amount, p_notes: notes })
   if (error) throw error
 }
 
 export async function closeCashSession(sessionId: string, counted: number, notes: string): Promise<CashSummary> {
+  if (isDesktop() && getConnectionState() === 'offline') throw needsInternet('cerrar caja')
   const { data, error } = await getSupabase().rpc('close_cash_session', { p_session_id: sessionId, p_counted_amount: counted, p_notes: notes })
   if (error) throw error
   const parsed = cashSummarySchema.safeParse(data)
@@ -255,6 +291,7 @@ const saleResultSchema = z.object({ sale_id: z.string(), invoice_code: z.string(
 export type SaleResult = z.infer<typeof saleResultSchema>
 
 export async function createSale(storeId: string, s: CreateSaleInput): Promise<SaleResult> {
+  if (offlineSelling(storeId)) return createOfflineSale(storeId, s)
   const items = s.lines.map((l) => ({ product_unit_id: l.presentationId, quantity: l.quantity, discount_amount: l.discount }))
   const payments = s.payments.filter((p) => p.amount > 0).map((p) => ({ method: p.method, amount: p.amount, reference: p.reference ?? null, bank_account_id: p.bank_account_id ?? null }))
   const { data, error } = await getSupabase().rpc('create_sale', {
