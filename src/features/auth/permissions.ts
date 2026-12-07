@@ -14,6 +14,7 @@ export const PERMISSIONS = [
   'sales.void',
   'sales.edit',
   'sales.edit_date',
+  'offline.review',
   'customers.view',
   'customers.manage',
   'credit.sell',

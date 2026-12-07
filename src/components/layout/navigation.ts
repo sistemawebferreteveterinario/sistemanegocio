@@ -1,5 +1,5 @@
 import {
-  BarChart3, Boxes, Building2, ClipboardList, Landmark, CreditCard, LayoutDashboard, Package, ScrollText,
+  BarChart3, Boxes, Building2, ClipboardCheck, ClipboardList, Landmark, CreditCard, LayoutDashboard, Package, ScrollText,
   Settings, ShoppingCart, Truck, Users, UserCog, Wallet, type LucideIcon,
 } from 'lucide-react'
 import type { PermissionRequirement } from '@/features/auth/permissions'
@@ -9,6 +9,8 @@ export interface NavItem {
   to: string
   icon: LucideIcon
   need?: PermissionRequirement
+  /** Muestra un contador (p. ej. lo que queda por revisar). */
+  badge?: 'offlineReview'
   /** Fase de desarrollo en la que se habilita. Los módulos aún no construidos se muestran deshabilitados. */
   availableInPhase?: number
 }
@@ -49,6 +51,7 @@ export const NAVIGATION: NavSection[] = [
     items: [
       { label: 'Reportes', to: '/reportes', icon: BarChart3, need: 'reports.view', availableInPhase: 6 },
       { label: 'Auditoría', to: '/auditoria', icon: ScrollText, need: 'audit.view', availableInPhase: 6 },
+      { label: 'Revisión sin internet', to: '/revision-sin-internet', icon: ClipboardCheck, need: { anyOf: ['offline.review', 'audit.view'] }, badge: 'offlineReview' },
       { label: 'Usuarios', to: '/usuarios', icon: UserCog, need: 'users.manage' },
       { label: 'Configuración', to: '/configuracion', icon: Settings, need: 'settings.manage', availableInPhase: 6 },
     ],

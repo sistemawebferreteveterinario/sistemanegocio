@@ -13,7 +13,7 @@ Usa la misma nube (Supabase): los datos, usuarios y permisos son los mismos.
 | 4 | Envío automático de lo pendiente al volver el internet | Lista |
 | 5 | Abrir y cerrar caja, ingresos/egresos y abonos sin internet | Lista |
 | 6 | Entrar y cambiar de usuario con código sin internet | Lista |
-| 7 | Revisión de diferencias (existencias, crédito) | Pendiente |
+| 7 | Revisión de lo que llegó «Revisar» o «Rechazado» | Lista |
 
 > Hoy, sin internet se puede **vender** (contado, tarjeta, transferencia y crédito), **abrir y cerrar caja**, registrar **ingresos y egresos** y **cobrar abonos**. También se puede **cambiar de usuario y entrar con el código** (quien ya entró antes con internet en esa computadora). Todavía se necesita internet para registrar o modificar clientes, anular, ver el historial de cajas y el estado de cuenta, y para entrar con correo y contraseña.
 
@@ -88,6 +88,15 @@ En `/equipo` («Datos sin internet») está la lista de ventas hechas sin intern
 - **Al volver el internet**, la sesión pasa sola a una sesión normal con el mismo código (que solo estuvo en memoria) y se envía lo pendiente. Si el programa se reinició mientras tanto, o el código ya no es válido / el usuario fue desactivado, se cierra la sesión y la persona vuelve a entrar con su código.
 - La sesión sin internet **no tiene acceso a la nube**. Lo que se hizo lleva el usuario que lo hizo, y la nube vuelve a revisar permisos, caja y saldos al recibirlo (lo que no cuadre queda «Revisar» o «Rechazado»).
 - Importante: un código de 4 números protege contra el uso casual, no contra alguien con acceso al disco de la computadora y conocimientos técnicos (podría probar las 10 000 combinaciones contra el verificador). Use cuentas de Windows con contraseña y no deje el equipo sin vigilancia. Para quitar el acceso sin internet de una computadora: retire el equipo en **Usuarios → Equipos autorizados**; la próxima vez que esa computadora muestre el panel con internet, borra todos los verificadores.
+
+## Revisión de lo hecho sin internet (Fase 7)
+
+- Menú **Administración → Revisión sin internet**, con un contador amarillo de lo que falta revisar.
+- Cada operación muestra: qué fue (venta, abono, apertura/cierre, ingreso/egreso), el número del equipo, cuándo, quién, en qué equipo y caja, el cliente y el monto; el **motivo** en lenguaje sencillo; si fue **Rechazada**, «Qué hacer»; y enlaces a la venta, el recibo, la caja o el cliente.
+- **Marcar como revisada** pide una nota (3 a 500 caracteres) y queda en la bitácora con quién y cuándo. **No cambia la operación**: si hay que corregir algo (anular, ajustar existencia, registrar el abono a mano), se hace antes en su pantalla, que deja su propio rastro. Marcar dos veces no cambia la primera nota.
+- Pestañas: **Por revisar**, **Revisadas** y **Todo lo recibido** (también lo que se aplicó sin problemas); filtro por tipo.
+- Permisos: ver la lista con «Revisar lo hecho sin internet» (`offline.review`) o «Bitácora»; marcar solo con `offline.review`. Lo tienen el Administrador y la plantilla Supervisor; se puede dar a otros en **Usuarios** (Ventas e historial).
+- Necesita internet.
 
 ## Seguridad
 

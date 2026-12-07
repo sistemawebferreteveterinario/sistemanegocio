@@ -3,7 +3,7 @@ import { ADMIN_ONLY, AREAS, TEMPLATES, areasOf, matchTemplate, pinProblem, toggl
 
 // Catálogo de permisos de la base de datos (migraciones).
 const CATALOG = ['dashboard.view', 'products.view', 'products.manage', 'products.view_cost', 'units.manage', 'inventory.view', 'inventory.adjust',
-  'sales.create', 'sales.view_all', 'sales.discount', 'sales.discount_override', 'sales.void', 'sales.edit', 'sales.edit_date',
+  'sales.create', 'sales.view_all', 'sales.discount', 'sales.discount_override', 'sales.void', 'sales.edit', 'sales.edit_date', 'offline.review',
   'customers.view', 'customers.manage', 'credit.sell', 'credit.manage', 'credit.override_limit', 'payments.create', 'payments.void',
   'suppliers.view', 'suppliers.manage', 'purchases.view', 'purchases.manage', 'cash.operate', 'cash.manage', 'banks.view', 'banks.manage',
   'reports.view', 'audit.view', 'users.manage', 'settings.manage']

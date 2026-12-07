@@ -19,6 +19,7 @@ export const ENTITY_LABEL: Record<string, string> = {
   roles: 'Roles',
   role_permissions: 'Permisos de roles',
   store_members: 'Usuarios',
+  offline_ops: 'Hecho sin internet',
 }
 
 const ACTION_LABEL: Record<string, string> = {
@@ -39,6 +40,9 @@ const ACTION_LABEL: Record<string, string> = {
   'bank.withdrawal': 'Registró un retiro bancario',
   'bank.fee': 'Registró una comisión bancaria',
   'bank.cash_deposit': 'Depositó efectivo de la caja al banco',
+  'offline.reviewed': 'Revisó algo hecho sin internet',
+  'offline.rejected': 'La nube rechazó algo hecho sin internet',
+  'sale.offline_rejected': 'La nube rechazó una venta hecha sin internet',
 }
 
 /** «insert/update/delete» de tablas se describen con la entidad. */
@@ -60,6 +64,7 @@ export function entityLink(entity: string, id: string | null): string | null {
     case 'products': return `/productos/${id}`
     case 'customers': return `/clientes/${id}`
     case 'cash_sessions': return `/caja/${id}`
+    case 'offline_ops': return '/revision-sin-internet'
     default: return null
   }
 }

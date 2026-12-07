@@ -36,6 +36,7 @@ import { CashReportPage } from '@/features/cash/CashReportPage'
 import { BanksPage } from '@/features/banks/BanksPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { AuditPage } from '@/features/audit/AuditPage'
+import { OfflineReviewPage } from '@/features/offlineReview/OfflineReviewPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { OfflineDataPage } from '@/desktop/OfflineDataPage'
 import { HomeRoute } from './HomeRedirect'
@@ -129,6 +130,7 @@ export const router = createBrowserRouter([
               },
               { path: 'reportes', element: <RequirePermission need="reports.view"><ReportsPage /></RequirePermission> },
               { path: 'auditoria', element: <RequirePermission need="audit.view"><AuditPage /></RequirePermission> },
+              { path: 'revision-sin-internet', element: <RequirePermission need={{ anyOf: ['offline.review', 'audit.view'] }}><OfflineReviewPage /></RequirePermission> },
               { path: 'configuracion', element: <RequirePermission need="settings.manage"><SettingsPage /></RequirePermission> },
               {
                 path: 'usuarios',

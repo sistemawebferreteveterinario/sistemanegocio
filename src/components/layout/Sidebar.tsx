@@ -1,6 +1,8 @@
 import { APP_VERSION, isDesktop } from '@/desktop/platform'
 import { NavLink } from 'react-router-dom'
 import { Lock } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { fetchOfflineReviewCount } from '@/features/offlineReview/offlineReview.service'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/features/auth/useAuth'
 import { BrandMark } from './BrandMark'
@@ -54,8 +56,13 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                           )
                         }
                       >
-                        <Icon className="size-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{item.label}</span>
+                        {({ isActive }) => (
+                          <>
+                            <Icon className="size-4 shrink-0" aria-hidden="true" />
+                            <span className="flex-1 truncate">{item.label}</span>
+                            {item.badge === 'offlineReview' && store && <ReviewCount storeId={store.store_id} active={isActive} />}
+                          </>
+                        )}
                       </NavLink>
                     </li>
                   )
@@ -67,5 +74,22 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
       <div className="border-t border-white/10 px-5 py-3 text-[11px] text-white/35">TechWorld Studio · {isDesktop() ? `Programa de escritorio v${APP_VERSION}` : `v0.${CURRENT_PHASE} (Fase ${CURRENT_PHASE})`}</div>
     </div>
+  )
+}
+
+/** Cuántas operaciones hechas sin internet esperan revisión. */
+function ReviewCount({ storeId, active }: { storeId: string; active: boolean }) {
+  const q = useQuery({
+    queryKey: ['offline-review-count', storeId],
+    queryFn: () => fetchOfflineReviewCount(storeId),
+    refetchInterval: 120_000,
+    retry: false,
+  })
+  if (!q.data) return null
+  return (
+    <span className={cn('rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular', active ? 'bg-ink text-brand' : 'bg-brand text-ink')} data-testid="review-count"
+      aria-label={`${q.data} por revisar`}>
+      {q.data > 99 ? '99+' : q.data}
+    </span>
   )
 }

@@ -828,6 +828,7 @@ export type Database = {
           reviewed_by: string | null
           reviewed_at: string | null
           result_id: string | null
+          review_note: string | null
         }
         Insert: {
           id: string
@@ -847,6 +848,7 @@ export type Database = {
           reviewed_by?: string | null
           reviewed_at?: string | null
           result_id?: string | null
+          review_note?: string | null
         }
         Update: {
           id?: string
@@ -866,6 +868,7 @@ export type Database = {
           reviewed_by?: string | null
           reviewed_at?: string | null
           result_id?: string | null
+          review_note?: string | null
         }
         Relationships: [
           {
@@ -2210,7 +2213,9 @@ export type Database = {
       get_my_cash_session: { Args: { p_store_id: string }; Returns: Json }
       get_my_context: { Args: Record<PropertyKey, never>; Returns: Json }
       get_sale_costs: { Args: { p_sale_id: string }; Returns: Json }
+      list_offline_ops: { Args: { p_store_id: string; p_state?: string; p_kind?: string; p_limit?: number; p_offset?: number }; Returns: Json }
       list_store_users: { Args: { p_store_id: string }; Returns: Json }
+      offline_review_count: { Args: { p_store_id: string }; Returns: number }
       open_cash_session: { Args: { p_store_id: string; p_register_id: string; p_opening_amount: number; p_notes?: string }; Returns: string }
       provision_store: { Args: { p_store_name: string; p_admin_user_id: string; p_admin_full_name?: string }; Returns: string }
       register_bank_movement: { Args: { p_store_id: string; p_account_id: string; p_type: string; p_amount: number; p_description: string; p_client_op_id: string }; Returns: number }
@@ -2222,6 +2227,7 @@ export type Database = {
       report_purchases: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
       report_receivables: { Args: { p_store_id: string }; Returns: Json }
       report_sales: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
+      review_offline_op: { Args: { p_store_id: string; p_op_id: string; p_note: string }; Returns: Json }
       revoke_pos_device: { Args: { p_store_id: string; p_device_id: string }; Returns: undefined }
       sales_totals: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
       save_member_access: { Args: { p_store_id: string; p_member_id: string; p_full_name: string; p_admin: boolean; p_permissions: string[] }; Returns: undefined }

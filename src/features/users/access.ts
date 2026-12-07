@@ -25,6 +25,7 @@ export const AREAS: AccessArea[] = [
       { code: 'sales.edit', label: 'Editar ventas (agregar o quitar productos)' },
       { code: 'sales.edit_date', label: 'Cambiar la fecha de una venta' },
       { code: 'sales.void', label: 'Anular ventas' },
+      { code: 'offline.review', label: 'Revisar lo hecho sin internet (programa de escritorio)' },
     ],
   },
   {
@@ -87,7 +88,7 @@ export const TEMPLATES: Array<{ key: string; label: string; description: string;
     key: 'supervisor', label: 'Supervisor', description: 'Todo lo del cajero, más editar, anular y reportes',
     permissions: ['dashboard.view', 'sales.create', 'sales.discount', 'sales.discount_override', 'sales.view_all', 'sales.edit', 'sales.void',
       'products.view', 'products.view_cost', 'inventory.view', 'customers.view', 'customers.manage', 'credit.sell', 'payments.create', 'payments.void',
-      'credit.manage', 'credit.override_limit', 'cash.operate', 'cash.manage', 'reports.view'],
+      'credit.manage', 'credit.override_limit', 'cash.operate', 'cash.manage', 'reports.view', 'offline.review'],
   },
 ]
 
