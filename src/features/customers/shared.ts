@@ -1,4 +1,6 @@
-const open = (path: string) => window.open(`${import.meta.env.BASE_URL}${path}`, '_blank', 'noopener,width=440,height=760')
+import { openAppWindow } from '@/desktop/openWindow'
+
+const open = (path: string) => openAppWindow(path, 'Imprimir')
 
 /** Recibo de abono imprimible. */
 export const openReceipt = (paymentId: string, print = true) => open(`recibo/${paymentId}${print ? '?imprimir=1' : ''}`)

@@ -1,0 +1,53 @@
+name: Programa de escritorio (Windows)
+
+# Genera el instalador de Windows (.exe y .msi).
+#  * Manual: Actions → «Programa de escritorio (Windows)» → Run workflow.
+#  * Al publicar una etiqueta vX.Y.Z se crea además un borrador de versión (Release) con los instaladores.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      # Valores PÚBLICOS por diseño (URL del proyecto y clave publicable), igual que la versión web.
+      # NUNCA colocar aquí la service_role / secret key.
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://tcelzlpyisskrleqnyhm.supabase.co' }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_XuULUEoiDhybrhJZMjIOTA_susi6uT6' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - name: Compilar instalador
+        run: npx tauri build --bundles nsis,msi
+      - name: Guardar instaladores
+        uses: actions/upload-artifact@v4
+        with:
+          name: SistemaPOS-Windows
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error
+      - name: Borrador de versión (solo con etiqueta)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --title "Sistema POS $GITHUB_REF_NAME" \
+            --notes "Instalador de Windows del Sistema POS." \
+            src-tauri/target/release/bundle/nsis/*.exe src-tauri/target/release/bundle/msi/*.msi

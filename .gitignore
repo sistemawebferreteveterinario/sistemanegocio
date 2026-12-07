@@ -11,3 +11,7 @@ coverage
 supabase/.temp
 supabase/.branches
 dist-visual/
+
+# Programa de escritorio (Tauri)
+src-tauri/target/
+src-tauri/gen/

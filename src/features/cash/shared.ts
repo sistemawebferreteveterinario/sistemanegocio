@@ -1,7 +1,7 @@
+import { openAppWindow } from '@/desktop/openWindow'
 import type { CashMovement } from './cash.service'
 
-export const openCashReport = (id: string) =>
-  window.open(`${import.meta.env.BASE_URL}cierre/${id}?imprimir=1`, '_blank', 'noopener,width=440,height=760')
+export const openCashReport = (id: string) => openAppWindow(`cierre/${id}?imprimir=1`, 'Cierre de caja')
 
 export function refLink(m: CashMovement): string | null {
   if (!m.reference_id) return null

@@ -1,3 +1,4 @@
+import { saveBlob } from '@/desktop/saveFile'
 /**
  * Modelo común de un reporte exportable. Cada reporte arma un `ReportDoc`
  * con sus cifras y tablas; luego se convierte a Excel (xlsx.ts) o a PDF
@@ -107,14 +108,7 @@ export function safeFileName(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_.-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '') || 'reporte'
 }
 
-/** Descarga un archivo generado en el navegador. */
-export function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = fileName
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 2000)
+/** Guarda un archivo generado: descarga en el navegador, «Guardar como» en el programa de escritorio. */
+export function downloadBlob(blob: Blob, fileName: string): Promise<boolean> {
+  return saveBlob(blob, fileName)
 }

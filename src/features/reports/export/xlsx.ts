@@ -121,5 +121,5 @@ export function buildSheets(doc: ReportDoc): Sheet<Blob>[] {
 
 export async function exportXlsx(doc: ReportDoc): Promise<void> {
   const blob = await writeXlsxFile(buildSheets(doc), { fontFamily: 'Calibri', fontSize: 11 }).toBlob()
-  downloadBlob(blob, `${safeFileName(doc.fileBase)}.xlsx`)
+  await downloadBlob(blob, `${safeFileName(doc.fileBase)}.xlsx`)
 }

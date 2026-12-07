@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
-import { Boxes, CreditCard, ShieldCheck } from 'lucide-react'
+import { Boxes, CloudOff, CreditCard, ShieldCheck } from 'lucide-react'
+import { useConnection } from '@/desktop/connection'
 import { BrandMark } from '@/components/layout/BrandMark'
 
 export function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children: ReactNode }) {
+  const offline = useConnection() === 'offline'
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
       <aside className="relative hidden overflow-hidden bg-ink p-10 text-white lg:flex lg:flex-col lg:justify-between">
@@ -27,6 +29,12 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
       <main className="flex items-center justify-center bg-mist p-6 sm:p-10">
         <div className="w-full max-w-sm">
           <div className="mb-8 lg:hidden"><BrandMark tone="dark" /></div>
+          {offline && (
+            <p role="status" data-testid="auth-offline" className="mb-6 flex gap-2 rounded-lg bg-amber-100 p-3 text-sm text-amber-900 ring-1 ring-amber-300">
+              <CloudOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              Sin internet. Para ingresar con correo y contraseña se necesita conexión.
+            </p>
+          )}
           <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
           {subtitle && <p className="mt-1.5 text-sm text-gray-500">{subtitle}</p>}
           <div className="mt-6">{children}</div>

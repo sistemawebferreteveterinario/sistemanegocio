@@ -1,7 +1,7 @@
 {
   "name": "sistemanegocio-pos",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Sistema de gestión comercial y punto de venta — TechWorld Studio",
   "type": "module",
   "engines": {
@@ -16,12 +16,18 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:db": "bash supabase/tests/run-local.sh",
-    "gen:types:local": "GEN_TYPES=1 bash supabase/tests/run-local.sh"
+    "gen:types:local": "GEN_TYPES=1 bash supabase/tests/run-local.sh",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.12",
     "@supabase/supabase-js": "^2.120.0",
     "@tanstack/react-query": "^5.108.4",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
+    "@tauri-apps/plugin-sql": "^2.7.0",
     "clsx": "^2.1.1",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
@@ -36,6 +42,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.0",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",

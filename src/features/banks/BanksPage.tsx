@@ -146,7 +146,7 @@ function MovementsSection({ accounts }: { accounts: BankAccountSummary[] }) {
     setExporting(true)
     try {
       const all = await fetchBankMovements(store.store_id, { ...filters, page: 0, pageSize: 5000 }, store.timezone)
-      downloadCsv(`bancos_${new Date().toISOString().slice(0, 10)}`, toCsv(all.rows, [
+      await downloadCsv(`bancos_${new Date().toISOString().slice(0, 10)}`, toCsv(all.rows, [
         { header: 'Fecha', value: (r) => formatDateTime(r.created_at, store.timezone) },
         { header: 'Cuenta', value: (r) => name.get(r.account_id) ?? '' },
         { header: 'Tipo', value: (r) => BANK_MOVEMENT_LABEL[r.movement_type] ?? r.movement_type },

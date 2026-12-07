@@ -1,3 +1,5 @@
+import { saveBlob } from '@/desktop/saveFile'
+
 /** Exportación CSV compatible con Excel (separador «;» y BOM UTF-8 para tildes). */
 export interface CsvColumn<T> { header: string; value: (row: T) => string | number | null | undefined }
 
@@ -15,14 +17,7 @@ export function toCsv<T>(rows: T[], columns: CsvColumn<T>[]): string {
   return lines.join('\r\n')
 }
 
-export function downloadCsv(filename: string, csv: string) {
+export function downloadCsv(filename: string, csv: string): Promise<boolean> {
   const blob = new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename.endsWith('.csv') ? filename : `${filename}.csv`
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return saveBlob(blob, filename.endsWith('.csv') ? filename : `${filename}.csv`)
 }

@@ -1,3 +1,4 @@
+import { APP_VERSION, isDesktop } from '@/desktop/platform'
 import { NavLink } from 'react-router-dom'
 import { Lock } from 'lucide-react'
 import { cn } from '@/lib/cn'
@@ -64,7 +65,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           )
         })}
       </nav>
-      <div className="border-t border-white/10 px-5 py-3 text-[11px] text-white/35">TechWorld Studio · v0.{CURRENT_PHASE} (Fase {CURRENT_PHASE})</div>
+      <div className="border-t border-white/10 px-5 py-3 text-[11px] text-white/35">TechWorld Studio · {isDesktop() ? `Programa de escritorio v${APP_VERSION}` : `v0.${CURRENT_PHASE} (Fase ${CURRENT_PHASE})`}</div>
     </div>
   )
 }

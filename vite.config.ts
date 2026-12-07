@@ -3,6 +3,11 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'node:url'
+import { readFileSync } from 'node:fs'
+
+/** La CLI de Tauri define TAURI_ENV_PLATFORM al compilar el programa de escritorio. */
+const desktop = !!process.env.TAURI_ENV_PLATFORM
+const version = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version
 
 /**
  * Content-Security-Policy solo en la compilación (en desarrollo Vite inyecta scripts en línea).
@@ -25,12 +30,14 @@ function securityHeaders(): Plugin {
         "style-src 'self' 'unsafe-inline'",
         `img-src 'self' data: blob: ${supabase}`,
         "font-src 'self' data:",
-        `connect-src 'self' ${supabase} ${ws}`,
+        // Programa de escritorio: además el canal interno de Tauri (ipc).
+        `connect-src 'self' ${supabase} ${ws}${desktop ? ' ipc: http://ipc.localhost' : ''}`,
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
         "frame-src 'none'",
-        'upgrade-insecure-requests',
+        // En escritorio no: convertiría http://ipc.localhost en https y cortaría el canal interno.
+        ...(desktop ? [] : ['upgrade-insecure-requests']),
       ].join('; ')
       const tags = `<meta http-equiv="Content-Security-Policy" content="${csp}" />\n    <meta name="referrer" content="strict-origin-when-cross-origin" />`
       return html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    ${tags}`)
@@ -40,7 +47,10 @@ function securityHeaders(): Plugin {
 
 export default defineConfig({
   // Ruta base del despliegue: '/' en local, '/<repo>/' en GitHub Pages (ver workflow).
-  base: process.env.BASE_PATH || '/',
+  base: desktop ? '/' : process.env.BASE_PATH || '/',
+  define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(version) },
+  // Tauri en desarrollo: puerto fijo y sin limpiar la consola.
+  clearScreen: false,
   plugins: [react(), tailwindcss(), securityHeaders()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

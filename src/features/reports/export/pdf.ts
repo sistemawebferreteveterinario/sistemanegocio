@@ -123,5 +123,5 @@ export function buildPdf(doc: ReportDoc): jsPDF {
 
 export async function exportPdf(doc: ReportDoc): Promise<void> {
   const blob = buildPdf(doc).output('blob')
-  downloadBlob(blob, `${safeFileName(doc.fileBase)}.pdf`)
+  await downloadBlob(blob, `${safeFileName(doc.fileBase)}.pdf`)
 }
