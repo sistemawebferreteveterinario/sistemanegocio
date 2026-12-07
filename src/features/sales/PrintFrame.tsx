@@ -1,7 +1,8 @@
 import { useEffect, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Printer } from 'lucide-react'
+import { ArrowLeft, Printer } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { canPrintDialog } from '@/desktop/platform'
 
 const PAPER: Record<string, string> = { '58mm': '58mm', '80mm': '80mm', letter: 'letter' }
 // Área imprimible real del cabezal térmico (80 mm → 72 mm; 58 mm → 48 mm).
@@ -12,7 +13,7 @@ export function PrintFrame({ paperWidth, ready, children }: { paperWidth: string
   const [params] = useSearchParams()
   const autoPrint = params.get('imprimir') === '1'
   useEffect(() => {
-    if (!ready || !autoPrint) return
+    if (!ready || !autoPrint || !canPrintDialog()) return
     const t = window.setTimeout(() => window.print(), 300)
     return () => window.clearTimeout(t)
   }, [ready, autoPrint])
@@ -21,13 +22,27 @@ export function PrintFrame({ paperWidth, ready, children }: { paperWidth: string
   return (
     <div className="min-h-dvh bg-mist py-6 print:bg-white print:py-0">
       <style>{`@page { size: ${letter ? 'letter' : `${PAPER[paperWidth] ?? '80mm'} auto`}; margin: ${letter ? '12mm' : '0'}; }`}</style>
-      <div className="mx-auto mb-4 flex justify-center gap-2 print:hidden">
-        <Button icon={<Printer className="size-4" />} onClick={() => window.print()}>Imprimir</Button>
-        <Button variant="secondary" onClick={() => window.close()}>Cerrar</Button>
-      </div>
+      <PrintBar />
       <article style={{ width }} className={`mx-auto bg-white p-3 font-mono leading-tight text-black shadow print:p-0 print:shadow-none ${paperWidth === '58mm' ? 'text-[10px]' : 'text-[12px]'}`}>
         {children}
       </article>
+    </div>
+  )
+}
+
+/** Botones de arriba: Imprimir y Cerrar. En la app de Android, solo «Volver» (no hay cuadro de impresión). */
+export function PrintBar() {
+  if (!canPrintDialog()) {
+    return (
+      <div className="mx-auto mb-4 flex justify-center gap-2 print:hidden">
+        <Button variant="secondary" icon={<ArrowLeft className="size-4" />} onClick={() => window.history.back()} data-testid="print-back">Volver</Button>
+      </div>
+    )
+  }
+  return (
+    <div className="mx-auto mb-4 flex justify-center gap-2 print:hidden">
+      <Button icon={<Printer className="size-4" />} onClick={() => window.print()}>Imprimir</Button>
+      <Button variant="secondary" onClick={() => window.close()}>Cerrar</Button>
     </div>
   )
 }

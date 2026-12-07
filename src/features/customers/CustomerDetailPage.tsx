@@ -23,6 +23,7 @@ import {
 } from './customers.service'
 import { CustomerFormDialog, RegisterPaymentDialog, VoidPaymentDialog } from './CustomerDialogs'
 import { openReceipt, openStatement, monthStart, todayIn } from './shared'
+import { printVerb } from '@/desktop/platform'
 
 type Tab = 'pendientes' | 'abonos' | 'estado'
 
@@ -86,7 +87,7 @@ export function CustomerDetailPage() {
       {paid && (
         <Dialog open size="sm" title="Abono registrado" onClose={() => setPaid(null)}
           footer={<>
-            <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openReceipt(paid.payment_id)}>Imprimir recibo</Button>
+            <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openReceipt(paid.payment_id)}>{printVerb()} recibo</Button>
             <Button onClick={() => setPaid(null)}>Listo</Button>
           </>}>
           <div className="space-y-2 text-center">
@@ -171,7 +172,7 @@ export function PaymentsTab({ customerId }: { customerId?: string }) {
                   <Td className="whitespace-nowrap text-right tabular">{formatMoney(p.balance_after, sym)}</Td>
                   <Td>{p.status === 'voided' ? <Badge tone="danger">Anulado</Badge> : p.local ? <Badge tone="warning">Sin internet</Badge> : <Badge tone="success">Aplicado</Badge>}</Td>
                   <Td className="whitespace-nowrap text-right">
-                    <Button size="sm" variant="ghost" aria-label={`Imprimir recibo ${label}`} icon={<Printer className="size-4" />} onClick={() => openReceipt(p.id)} />
+                    <Button size="sm" variant="ghost" aria-label={`${printVerb()} recibo ${label}`} icon={<Printer className="size-4" />} onClick={() => openReceipt(p.id)} />
                     {p.status === 'applied' && !p.local && can('payments.void') && (
                       <Button size="sm" variant="ghost" aria-label={`Anular ${label}`} icon={<Ban className="size-4 text-red-600" />} onClick={() => setVoiding({ id: p.id, label, cash: p.method === 'cash' })} />
                     )}
@@ -209,7 +210,7 @@ function StatementTab({ customerId }: { customerId: string }) {
       <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
         <TextField label="Desde" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         <TextField label="Hasta" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openStatement(customerId, from, to)}>Imprimir estado de cuenta</Button>
+        <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openStatement(customerId, from, to)}>{printVerb()} estado de cuenta</Button>
       </div>
       {st.isLoading ? <Spinner className="m-6" /> : st.error ? <Alert tone="error" className="m-4">{toUserMessage(st.error)}</Alert> : st.data && (
         <>

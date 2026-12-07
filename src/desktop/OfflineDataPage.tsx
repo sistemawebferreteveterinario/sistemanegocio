@@ -8,7 +8,7 @@ import { Alert } from '@/components/ui/Alert'
 import { StatCard } from '@/components/ui/StatCard'
 import { useAuth, useStore } from '@/features/auth/useAuth'
 import { formatDateTime } from '@/lib/format'
-import { isDesktop } from './platform'
+import { isAndroid, isDesktop } from './platform'
 import { useConnection } from './connection'
 import { isStale, refreshSnapshot, useOfflineData } from './offlineData'
 import { OfflineOpsList } from './OfflineOpsList'
@@ -97,7 +97,7 @@ export function OfflineDataPage() {
         </Card>
       )}
 
-      <PrinterSettingsCard />
+      {!isAndroid() && <PrinterSettingsCard />}
 
       {status !== 'no-device' && <OfflineOpsList storeId={store.store_id} timeZone={store.timezone} currency={store.currency_symbol} />}
 

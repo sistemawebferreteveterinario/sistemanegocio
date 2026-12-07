@@ -1,4 +1,4 @@
-import { isDesktop } from './platform'
+import { isAndroid, isDesktop } from './platform'
 
 let seq = 0
 
@@ -10,6 +10,13 @@ export function openAppWindow(path: string, title = 'Imprimir', size = { width: 
   const url = `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`
   if (!isDesktop()) {
     window.open(url, '_blank', `noopener,width=${size.width},height=${size.height}`)
+    return
+  }
+  if (isAndroid()) {
+    // Android: una sola pantalla. Se abre dentro de la app (sin imprimir automático) y se vuelve con «Volver».
+    const inApp = url.replace(/([?&])imprimir=1&?/, '$1').replace(/[?&]$/, '')
+    window.history.pushState({}, '', inApp)
+    window.dispatchEvent(new PopStateEvent('popstate'))
     return
   }
   void import('@tauri-apps/api/webviewWindow').then(({ WebviewWindow }) => {

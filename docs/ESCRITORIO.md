@@ -112,6 +112,29 @@ abre para imprimir con el cuadro de Windows como antes.
 - Código: `src/desktop/escpos.ts` (comandos), `ticketEscpos.ts` (ticket), `directPrint.ts`
   y `src-tauri/src/printer.rs` (envío RAW con la cola de impresión de Windows).
 
+## App de Android (APK)
+
+Es el mismo programa compilado para Android 7 o más nuevo (`.github/workflows/android.yml`).
+Hace lo mismo que el de Windows, con y sin internet (vender, caja, abonos, consultar), con
+estas diferencias:
+
+- No hay cuadro de impresión: tickets, recibos y cierres se **muestran** dentro de la app
+  (botón «Ver …» y «Volver»). La impresión por Bluetooth es una fase aparte.
+- No usa la impresora de tickets de Windows ni la impresión automática.
+- Se descarga en Configuración → App para Android (se instala directo, sin Play Store).
+
+**Firma (obligatoria para publicar):** secretos del repositorio en GitHub →
+Settings → Secrets and variables → Actions:
+
+| Secreto | Contenido |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | La llave `sistemapos-release.jks` en base64 |
+| `ANDROID_KEYSTORE_PASSWORD` | La contraseña de la llave (alias `sistemapos`) |
+
+Sin ellos el APK se compila pero no se publica. Guarde la llave y su contraseña fuera
+de GitHub: si se pierde, los teléfonos no aceptan la actualización y hay que desinstalar
+(se pierde lo guardado en el teléfono que no se haya enviado).
+
 ## Seguridad
 
 - El programa solo incluye la URL del proyecto y la clave **publicable**, igual que la web. Nunca la `service_role`.

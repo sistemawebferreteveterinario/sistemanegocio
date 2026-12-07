@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/toastContext'
 import { toUserMessage } from '@/lib/errors'
 import type { ReportDoc } from './doc'
+import { canPrintDialog } from '@/desktop/platform'
 
 type Format = 'xlsx' | 'pdf'
 
@@ -37,7 +38,7 @@ export function ExportButtons({ build }: { build: () => ReportDoc | Promise<Repo
     <div className="flex flex-wrap gap-2 print:hidden">
       <Button variant="secondary" size="sm" icon={<FileSpreadsheet className="size-4 text-emerald-700" />} loading={busy === 'xlsx'} disabled={busy !== null} onClick={() => void run('xlsx')}>Excel</Button>
       <Button variant="secondary" size="sm" icon={<FileText className="size-4 text-red-600" />} loading={busy === 'pdf'} disabled={busy !== null} onClick={() => void run('pdf')}>PDF</Button>
-      <Button variant="secondary" size="sm" icon={<Printer className="size-4" />} disabled={busy !== null} onClick={() => window.print()}>Imprimir</Button>
+      {canPrintDialog() && <Button variant="secondary" size="sm" icon={<Printer className="size-4" />} disabled={busy !== null} onClick={() => window.print()}>Imprimir</Button>}
     </div>
   )
 }

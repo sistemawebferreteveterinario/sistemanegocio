@@ -7,7 +7,7 @@
  */
 import { invoke } from '@tauri-apps/api/core'
 import { AppError } from '@/lib/errors'
-import { isDesktop } from './platform'
+import { isAndroid, isDesktop } from './platform'
 import { PAPERS, toRaster, type PaperKey, type Raster } from './escpos'
 import { buildSaleTicket, buildTestPage, type TicketSaleData, type TicketStoreData } from './ticketEscpos'
 
@@ -32,12 +32,12 @@ export function savePrinterSettings(s: PrinterSettings) {
 
 /** ¿Hay una impresora de tickets elegida en este equipo? */
 export function directPrintReady(): boolean {
-  return isDesktop() && !!getPrinterSettings().printer
+  return isDesktop() && !isAndroid() && !!getPrinterSettings().printer
 }
 
 export interface PrinterInfo { name: string; is_default: boolean }
 export async function listPrinters(): Promise<PrinterInfo[]> {
-  if (!isDesktop()) return []
+  if (!isDesktop() || isAndroid()) return []
   try { return await invoke<PrinterInfo[]>('list_printers') } catch (e) { throw new AppError(String(e)) }
 }
 

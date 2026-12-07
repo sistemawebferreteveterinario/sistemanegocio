@@ -28,6 +28,7 @@ import { parseMultiplier } from '@/lib/scanner'
 import { CustomerPicker } from './CustomerPicker'
 import { getAutoPrint, setAutoPrint } from './autoPrint'
 import { directPrintReady, openCashDrawer } from '@/desktop/directPrint'
+import { canPrintDialog, printVerb } from '@/desktop/platform'
 import { OfflinePosBanner } from '@/desktop/OfflinePosBanner'
 import { PaymentDialog, type CheckoutData } from './PaymentDialog'
 import {
@@ -431,7 +432,7 @@ export function PosPage() {
       {done && (
         <Dialog open onClose={() => { setDone(null); searchRef.current?.focus() }} size="sm" title="Venta registrada"
           footer={<>
-            <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openTicket(done.sale_id, true, toast)}>Imprimir ticket</Button>
+            <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openTicket(done.sale_id, true, toast)}>{printVerb()} ticket</Button>
             <Button onClick={() => { setDone(null); searchRef.current?.focus() }}>Nueva venta</Button>
           </>}>
           <div className="space-y-3 text-center">
@@ -443,10 +444,12 @@ export function PosPage() {
               : <Alert tone="warning">Esta venta ya se había registrado en un intento anterior por {formatMoney(done.total, sym)}, y no por {formatMoney(done.expectedTotal, sym)} como estaba en pantalla. No se cobró dos veces. Revise el ticket y, si falta algo, haga una venta nueva.</Alert>)}
             <p className="text-sm text-gray-600">Total {formatMoney(done.total, sym)}</p>
             {done.change_amount > 0 && <p className="rounded-xl bg-brand-soft py-3 text-2xl font-bold">Vuelto {formatMoney(done.change_amount, sym)}</p>}
-            <label className="flex cursor-pointer items-center justify-center gap-2 pt-1 text-sm text-gray-600">
-              <input type="checkbox" className="size-4 accent-ink" checked={autoPrint} onChange={(e) => toggleAutoPrint(e.target.checked)} data-testid="auto-print" />
-              Imprimir el ticket automáticamente al cobrar (en este equipo)
-            </label>
+            {canPrintDialog() && (
+              <label className="flex cursor-pointer items-center justify-center gap-2 pt-1 text-sm text-gray-600">
+                <input type="checkbox" className="size-4 accent-ink" checked={autoPrint} onChange={(e) => toggleAutoPrint(e.target.checked)} data-testid="auto-print" />
+                Imprimir el ticket automáticamente al cobrar (en este equipo)
+              </label>
+            )}
           </div>
         </Dialog>
       )}

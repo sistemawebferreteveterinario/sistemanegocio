@@ -1,0 +1,89 @@
+name: App Android
+
+# Genera la app de Android (APK que se instala directo, sin Play Store).
+#  * Automático con cada cambio en main. Al terminar, «Desplegar en GitHub Pages» la
+#    publica junto al sistema web: se descarga en Configuración → App para Android.
+#  * Manual: Actions → «App Android» → Run workflow.
+#  * Firma: necesita los secretos ANDROID_KEYSTORE_BASE64 y ANDROID_KEYSTORE_PASSWORD
+#    (Settings → Secrets and variables → Actions). Sin ellos se compila para revisar,
+#    pero no se publica: Android solo instala actualizaciones firmadas con la misma llave.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**/*.md', 'supabase/**', '.github/workflows/supabase-keepalive.yml', '.github/workflows/desktop.yml']
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      # Valores PÚBLICOS por diseño (URL del proyecto y clave publicable), igual que la versión web.
+      # NUNCA colocar aquí la service_role / secret key.
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://tcelzlpyisskrleqnyhm.supabase.co' }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_XuULUEoiDhybrhJZMjIOTA_susi6uT6' }}
+      VITE_WEB_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci
+      - name: Preparar proyecto Android
+        run: |
+          echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+          NDK_HOME="$ANDROID_NDK_LATEST_HOME" npx tauri android init --ci
+      - name: Compilar APK
+        run: |
+          code=$((1000000 + ${{ github.run_number }}))
+          npx tauri android build --apk --ci --target aarch64 --target armv7 \
+            --config "{\"bundle\":{\"android\":{\"versionCode\":$code}}}"
+          find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -print
+      - name: Firmar APK
+        if: env.HAS_KEY == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          unsigned=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)
+          [ -n "$unsigned" ] || { echo "::error::No se encontró el APK"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/llave.jks"
+          mkdir -p out
+          "$tools/zipalign" -p -f 4 "$unsigned" "$RUNNER_TEMP/alineado.apk"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/llave.jks" --ks-key-alias sistemapos \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
+            --out out/SistemaPOS.apk "$RUNNER_TEMP/alineado.apk"
+          rm -f "$RUNNER_TEMP/llave.jks"
+          "$tools/apksigner" verify --print-certs out/SistemaPOS.apk | grep -i 'SHA-256'
+          version=$(node -p "require('./package.json').version")
+          printf '{"version":"%s","code":%s}\n' "$version" "$((1000000 + ${{ github.run_number }}))" > out/version.json
+      - name: Sin llave de firma
+        if: env.HAS_KEY != 'true'
+        run: echo "::warning::Faltan los secretos ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD. El APK se compiló pero no se publica."
+      - name: Guardar APK firmado
+        if: env.HAS_KEY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: SistemaPOS-Android
+          path: out/
+          if-no-files-found: error

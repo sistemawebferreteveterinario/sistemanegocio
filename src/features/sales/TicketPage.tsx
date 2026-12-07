@@ -1,8 +1,6 @@
 import { useEffect } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Printer } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
 import { Alert } from '@/components/ui/Alert'
 import { Spinner } from '@/components/ui/Spinner'
 import { toUserMessage } from '@/lib/errors'
@@ -10,6 +8,8 @@ import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format
 import { fetchSale, fetchTicketStore, PAYMENT_LABEL } from './sales.service'
 import { fetchLocalTicket, LOCAL_PREFIX } from '@/desktop/localTicket'
 import { ticketUnit } from './ticketUnit'
+import { PrintBar } from './PrintFrame'
+import { canPrintDialog } from '@/desktop/platform'
 
 // Ancho del papel y área imprimible real del cabezal térmico (80 mm → 72 mm; 58 mm → 48 mm).
 const PAPER: Record<string, string> = { '58mm': '58mm', '80mm': '80mm', letter: 'letter' }
@@ -36,7 +36,7 @@ export function TicketPage() {
   const ready = sale.isSuccess && info.isSuccess
 
   useEffect(() => {
-    if (!ready || !autoPrint) return
+    if (!ready || !autoPrint || !canPrintDialog()) return
     const t = window.setTimeout(() => window.print(), 300)
     return () => window.clearTimeout(t)
   }, [ready, autoPrint])
@@ -54,10 +54,7 @@ export function TicketPage() {
   return (
     <div className="min-h-dvh bg-mist py-6 print:bg-white print:py-0">
       <style>{`@page { size: ${st.ticket_paper_width === 'letter' ? 'letter' : `${paper} auto`}; margin: ${st.ticket_paper_width === 'letter' ? '12mm' : '0'}; } @media print { article { margin-left: auto; margin-right: auto; } }`}</style>
-      <div className="mx-auto mb-4 flex justify-center gap-2 print:hidden">
-        <Button icon={<Printer className="size-4" />} onClick={() => window.print()}>Imprimir</Button>
-        <Button variant="secondary" onClick={() => window.close()}>Cerrar</Button>
-      </div>
+      <PrintBar />
       <article style={{ width }} className={`mx-auto bg-white p-3 font-mono text-black shadow print:p-0 print:shadow-none ${small ? 'text-[10px]' : 'text-[12px]'} leading-tight`}>
         <header className="text-center">
           {st.logoUrl && <img src={st.logoUrl} alt="" className="mx-auto mb-1 max-h-16 object-contain" />}

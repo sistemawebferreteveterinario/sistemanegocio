@@ -1,26 +1,30 @@
 import { z } from 'zod'
 
 /** Datos del instalador publicado junto al sistema web (lo genera «Desplegar en GitHub Pages»). */
-const manifestSchema = z.object({
+const schemaFor = (ext: 'exe' | 'apk') => z.object({
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
-  file: z.string().regex(/^[A-Za-z0-9._-]+\.exe$/),
+  file: z.string().regex(new RegExp(`^[A-Za-z0-9._-]+\\.${ext}$`)),
   size: z.number().int().positive(),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   built_at: z.string(),
 })
-export type DesktopManifest = z.infer<typeof manifestSchema>
+export type DesktopManifest = z.infer<ReturnType<typeof schemaFor>>
 
 const base = () => `${import.meta.env.BASE_URL}descargas/`
 
-/** null si todavía no hay instalador publicado. */
-export async function fetchDesktopManifest(): Promise<DesktopManifest | null> {
-  const res = await fetch(`${base()}escritorio.json`, { cache: 'no-store' })
+async function fetchManifest(name: string, ext: 'exe' | 'apk'): Promise<DesktopManifest | null> {
+  const res = await fetch(`${base()}${name}`, { cache: 'no-store' })
   if (!res.ok) return null
   const type = res.headers.get('content-type') ?? ''
   if (!type.includes('json')) return null // la web devuelve la página principal si no existe
-  const parsed = manifestSchema.safeParse(await res.json())
+  const parsed = schemaFor(ext).safeParse(await res.json())
   return parsed.success ? parsed.data : null
 }
+
+/** Instalador de Windows; null si todavía no hay uno publicado. */
+export const fetchDesktopManifest = () => fetchManifest('escritorio.json', 'exe')
+/** App de Android (APK); null si todavía no hay una publicada. */
+export const fetchAndroidManifest = () => fetchManifest('android.json', 'apk')
 
 export const installerUrl = (m: DesktopManifest) => `${base()}${m.file}`
 

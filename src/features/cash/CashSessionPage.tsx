@@ -14,6 +14,7 @@ import { formatDateTime, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { fetchMovements, fetchSession, MOVEMENT_LABEL } from './cash.service'
 import { openCashReport, refLink } from './shared'
+import { printVerb } from '@/desktop/platform'
 
 export function CashSessionPage() {
   const { id = '' } = useParams()
@@ -31,7 +32,7 @@ export function CashSessionPage() {
       <Link to="/caja" className="mb-3 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-ink"><ArrowLeft className="size-4" /> Caja</Link>
       <PageHeader title={`${d.register_name} · ${d.opened_by_name ?? ''}`}
         description={`Abierta ${formatDateTime(d.opened_at, store.timezone)}${d.closed_at ? ` · cerrada ${formatDateTime(d.closed_at, store.timezone)} por ${d.closed_by_name ?? ''}` : ''}`}
-        actions={<Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openCashReport(d.session_id)}>Imprimir {d.status === 'closed' ? 'arqueo' : 'corte parcial'}</Button>} />
+        actions={<Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openCashReport(d.session_id)}>{printVerb()} {d.status === 'closed' ? 'arqueo' : 'corte parcial'}</Button>} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card>
           {movs.isLoading ? <Spinner className="m-6" /> : movs.error ? <Alert tone="error" className="m-4">{toUserMessage(movs.error)}</Alert> : (

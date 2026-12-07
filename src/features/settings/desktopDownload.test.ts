@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchDesktopManifest, formatSize, installerUrl } from './desktopDownload'
+import { fetchAndroidManifest, fetchDesktopManifest, formatSize, installerUrl } from './desktopDownload'
 
 const ok = { version: '1.0.0', file: 'SistemaPOS-setup.exe', size: 9_157_321, sha256: 'a'.repeat(64), built_at: '2026-12-07T16:32:59Z' }
 const reply = (body: unknown, type = 'application/json', status = 200) =>
@@ -24,6 +24,15 @@ describe('descarga del programa de escritorio', () => {
     reply({ ...ok, file: '../otro.exe' })
     expect(await fetchDesktopManifest()).toBeNull()
     reply({ ...ok, sha256: 'xyz' })
+    expect(await fetchDesktopManifest()).toBeNull()
+  })
+  it('app de Android: solo acepta un .apk', async () => {
+    const apk = { ...ok, file: 'SistemaPOS.apk' }
+    reply(apk)
+    expect(await fetchAndroidManifest()).toEqual(apk)
+    reply(ok)
+    expect(await fetchAndroidManifest()).toBeNull()
+    reply(apk)
     expect(await fetchDesktopManifest()).toBeNull()
   })
 })

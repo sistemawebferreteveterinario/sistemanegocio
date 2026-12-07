@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   # Al terminar un instalador nuevo, se vuelve a publicar para incluirlo.
   workflow_run:
-    workflows: ['Programa de escritorio (Windows)']
+    workflows: ['Programa de escritorio (Windows)', 'App Android']
     types: [completed]
 
 permissions:
@@ -62,6 +62,25 @@ jobs:
           built=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" -q '.updated_at')
           printf '{"version":"%s","file":"SistemaPOS-setup.exe","size":%s,"sha256":"%s","built_at":"%s"}\n' "$version" "$size" "$sha" "$built" > dist/descargas/escritorio.json
           cat dist/descargas/escritorio.json
+      # App de Android firmada de la última compilación correcta (Configuración → App para Android).
+      - name: Agregar la app de Android
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?status=success&per_page=1" -q '.workflow_runs[0].id // empty')
+          if [ -z "$run_id" ] || ! gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n SistemaPOS-Android -D "$RUNNER_TEMP/apk"; then
+            echo "::warning::No hay app de Android firmada disponible."
+            exit 0
+          fi
+          [ -f "$RUNNER_TEMP/apk/SistemaPOS.apk" ] || { echo "::warning::La compilación no trae el APK"; exit 0; }
+          mkdir -p dist/descargas
+          cp "$RUNNER_TEMP/apk/SistemaPOS.apk" dist/descargas/SistemaPOS.apk
+          version=$(node -p "require('$RUNNER_TEMP/apk/version.json').version")
+          size=$(stat -c%s dist/descargas/SistemaPOS.apk)
+          sha=$(sha256sum dist/descargas/SistemaPOS.apk | cut -d' ' -f1)
+          built=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" -q '.updated_at')
+          printf '{"version":"%s","file":"SistemaPOS.apk","size":%s,"sha256":"%s","built_at":"%s"}\n' "$version" "$size" "$sha" "$built" > dist/descargas/android.json
+          cat dist/descargas/android.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

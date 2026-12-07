@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { Building2, Download, ImagePlus, MonitorDown, Receipt, Save, ShieldCheck, ShoppingCart, Trash2 } from 'lucide-react'
+import { Building2, Download, ImagePlus, MonitorDown, Receipt, Smartphone, Save, ShieldCheck, ShoppingCart, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -13,8 +13,8 @@ import { useAuth, useStore } from '@/features/auth/useAuth'
 import { toUserMessage } from '@/lib/errors'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { parseDecimal } from '@/lib/numbers'
-import { APP_VERSION, isDesktop } from '@/desktop/platform'
-import { fetchDesktopManifest, formatSize, installerUrl, WEB_URL } from './desktopDownload'
+import { APP_VERSION, isAndroid, isDesktop } from '@/desktop/platform'
+import { fetchAndroidManifest, fetchDesktopManifest, formatSize, installerUrl, WEB_URL, type DesktopManifest } from './desktopDownload'
 import {
   fetchSettings, LOGO_MAX_BYTES, removeLogo, saveSettings, saveStore, TIMEZONES, uploadLogo,
   type BusinessSettings, type StoreInfo,
@@ -35,6 +35,7 @@ export function SettingsPage() {
         <TicketSection key={`t-${settings.ticket_footer}-${settings.ticket_paper_width}`} info={info} settings={settings} logoUrl={logoUrl} />
         <SalesSection key={`s-${settings.max_discount_percent}-${settings.invoice_prefix}`} settings={settings} currency={info.currency_symbol} />
         <DesktopSection timeZone={info.timezone} />
+        <AndroidSection timeZone={info.timezone} />
       </div>
     </>
   )
@@ -267,7 +268,7 @@ function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange
 
 /** Descarga del programa de escritorio para Windows (trabaja sin internet). */
 function DesktopSection({ timeZone }: { timeZone: string }) {
-  const desktop = isDesktop()
+  const desktop = isDesktop() && !isAndroid()
   const q = useQuery({ queryKey: ['desktop-manifest'], queryFn: fetchDesktopManifest, enabled: !desktop, staleTime: 300_000 })
   return (
     <Section icon={MonitorDown} title="Programa de escritorio (Windows)"
@@ -284,11 +285,7 @@ function DesktopSection({ timeZone }: { timeZone: string }) {
         <Alert tone="info">Todavía no hay un instalador publicado. Se publica solo unos minutos después de cada actualización del sistema.</Alert>
       ) : (
         <div className="space-y-4" data-testid="desktop-download">
-          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-            <div><dt className="text-gray-500">Versión</dt><dd className="font-semibold">{q.data.version}</dd></div>
-            <div><dt className="text-gray-500">Tamaño</dt><dd className="font-semibold">{formatSize(q.data.size)}</dd></div>
-            <div><dt className="text-gray-500">Generado</dt><dd className="font-semibold">{formatDateTime(q.data.built_at, timeZone)}</dd></div>
-          </dl>
+          <ManifestFacts m={q.data} timeZone={timeZone} />
           <a href={installerUrl(q.data)} download className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand px-5 font-semibold text-ink hover:bg-brand-hover">
             <Download className="size-5" aria-hidden="true" /> Descargar para Windows
           </a>
@@ -297,6 +294,56 @@ function DesktopSection({ timeZone }: { timeZone: string }) {
             <li>Abra el archivo descargado. No pide permisos de administrador.</li>
             <li>Si aparece «Windows protegió su PC»: <strong>Más información → Ejecutar de todas formas</strong> (el programa aún no tiene firma digital).</li>
             <li>Un administrador entra con su correo y activa el equipo; luego asigne su caja y serie en <strong>Usuarios → Equipos autorizados</strong>.</li>
+          </ol>
+          <details className="text-xs text-gray-500">
+            <summary className="cursor-pointer">Huella de seguridad (SHA-256)</summary>
+            <p className="mt-1 break-all font-mono">{q.data.sha256}</p>
+          </details>
+        </div>
+      )}
+    </Section>
+  )
+}
+
+function ManifestFacts({ m, timeZone }: { m: DesktopManifest; timeZone: string }) {
+  return (
+    <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+      <div><dt className="text-gray-500">Versión</dt><dd className="font-semibold">{m.version}</dd></div>
+      <div><dt className="text-gray-500">Tamaño</dt><dd className="font-semibold">{formatSize(m.size)}</dd></div>
+      <div><dt className="text-gray-500">Generado</dt><dd className="font-semibold">{formatDateTime(m.built_at, timeZone)}</dd></div>
+    </dl>
+  )
+}
+
+/** Descarga de la app de Android (APK que se instala directo, sin Play Store). */
+function AndroidSection({ timeZone }: { timeZone: string }) {
+  const android = isAndroid()
+  const q = useQuery({ queryKey: ['android-manifest'], queryFn: fetchAndroidManifest, enabled: !android, staleTime: 300_000 })
+  return (
+    <Section icon={Smartphone} title="App para Android"
+      description="Consultar precios e inventario, vender, cobrar y hacer caja desde el teléfono o la tablet, también sin internet.">
+      {android ? (
+        <div className="space-y-2 text-sm" data-testid="android-installed">
+          <p>Está usando la app de Android{APP_VERSION ? <>, versión <strong>{APP_VERSION}</strong></> : null}.</p>
+          <p className="text-gray-600">
+            Para instalarla en otro teléfono, abra el sistema web en Chrome de ese teléfono
+            {WEB_URL ? <> (<span className="break-all font-medium">{WEB_URL}</span>)</> : null} y entre a Configuración.
+          </p>
+        </div>
+      ) : q.isLoading ? <Spinner /> : q.error ? <Alert tone="error">{toUserMessage(q.error)}</Alert> : !q.data ? (
+        <Alert tone="info">Todavía no hay una app de Android publicada. Se publica sola unos minutos después de cada actualización del sistema.</Alert>
+      ) : (
+        <div className="space-y-4" data-testid="android-download">
+          <ManifestFacts m={q.data} timeZone={timeZone} />
+          <a href={installerUrl(q.data)} download className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand px-5 font-semibold text-ink hover:bg-brand-hover">
+            <Download className="size-5" aria-hidden="true" /> Descargar para Android
+          </a>
+          <ol className="list-decimal space-y-1 pl-5 text-sm text-gray-600">
+            <li>Abra esta página en <strong>Chrome del teléfono</strong> y toque «Descargar para Android». Android 7 o más nuevo.</li>
+            <li>Abra el archivo descargado. Si Android lo pide, permita <strong>instalar apps de esta fuente</strong> (Chrome).</li>
+            <li>Si aparece «Play Protect»: <strong>Más detalles → Instalar de todas formas</strong> (la app no está en Play Store).</li>
+            <li>Un administrador entra con su correo y activa el teléfono; para vender sin internet, asígnele su caja y su serie en <strong>Usuarios → Equipos autorizados</strong>.</li>
+            <li>Para actualizar, descargue e instale la nueva encima: no se pierden los datos.</li>
           </ol>
           <details className="text-xs text-gray-500">
             <summary className="cursor-pointer">Huella de seguridad (SHA-256)</summary>

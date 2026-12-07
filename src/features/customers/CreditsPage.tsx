@@ -21,6 +21,7 @@ import { customerKeys, fetchCustomers, fetchPortfolio, paymentLabel, type Custom
 import { RegisterPaymentDialog } from './CustomerDialogs'
 import { PaymentsTab } from './CustomerDetailPage'
 import { openReceipt } from './shared'
+import { printVerb } from '@/desktop/platform'
 
 export function CreditsPage() {
   const store = useStore()
@@ -107,7 +108,7 @@ export function CreditsPage() {
       )}
       {paid && (
         <Dialog open size="sm" title="Abono registrado" onClose={() => setPaid(null)}
-          footer={<><Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openReceipt(paid.payment_id)}>Imprimir recibo</Button><Button onClick={() => setPaid(null)}>Listo</Button></>}>
+          footer={<><Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openReceipt(paid.payment_id)}>{printVerb()} recibo</Button><Button onClick={() => setPaid(null)}>Listo</Button></>}>
           <div className="space-y-2 text-center">
             <CheckCircle2 className="mx-auto size-12 text-emerald-600" aria-hidden="true" />
             <p className="text-lg font-semibold">Recibo {paymentLabel(paid)}</p>

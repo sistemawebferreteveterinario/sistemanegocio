@@ -7,7 +7,6 @@
     "core:default",
     "core:webview:allow-create-webview-window",
     "core:window:allow-set-focus",
-    "window-state:default",
     "sql:allow-load",
     "sql:allow-execute",
     "sql:allow-select",

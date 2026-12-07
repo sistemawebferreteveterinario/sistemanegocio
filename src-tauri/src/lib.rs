@@ -1,4 +1,4 @@
-//! Programa de escritorio del Sistema POS.
+//! Programa de escritorio del Sistema POS (Windows) y app de Android.
 //!
 //! La interfaz es la misma aplicación web (React). Aquí solo se agrega lo que
 //! necesita una computadora de caja:
@@ -13,6 +13,7 @@
 //! publicable, igual que la versión web.
 mod printer;
 
+#[cfg(desktop)]
 use tauri::Manager;
 use tauri_plugin_sql::{Migration, MigrationKind};
 
@@ -37,7 +38,10 @@ fn migrations() -> Vec<Migration> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Solo en computadoras: una sola ventana del programa y recordar su tamaño.
+    #[cfg(desktop)]
+    let builder = builder
         // Si el programa ya está abierto, se trae al frente en lugar de abrir otro.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
@@ -45,7 +49,8 @@ pub fn run() {
                 let _ = w.set_focus();
             }
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_window_state::Builder::default().build());
+    builder
         // «Guardar como…» para exportar reportes (Excel, PDF, CSV).
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
