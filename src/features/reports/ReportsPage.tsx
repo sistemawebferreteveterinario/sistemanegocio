@@ -108,7 +108,7 @@ function SalesReportView({ range }: { range: DateRange }) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {/* Igual que el panel principal: lo cobrado no incluye el crédito; los abonos sí. */}
         <Metric tone="dark" label="Cobrado" value={formatMoney(t.paid + d.collections.total, sym)} hint={`Contado ${formatMoney(t.paid, sym)} + abonos ${formatMoney(d.collections.total, sym)}`} />
-        <Metric label="Vendido al crédito" value={formatMoney(t.credit, sym)} tone={t.credit > 0 ? 'warn' : undefined} hint={`${t.credit_count} ventas con saldo · aparte, no suma a lo cobrado`} />
+        <Metric label="Vendido al crédito" value={formatMoney(t.credit, sym)} tone={t.credit > 0 ? 'warn' : undefined} hint={`${t.credit_count} ${t.credit_count === 1 ? 'venta' : 'ventas'} al crédito · aparte, no suma a lo cobrado`} />
         {d.cost_visible
           ? <Metric label="Ganancia cobrada" value={formatMoney(t.profit, sym)} hint={(t.profit_pending ?? 0) > 0 ? `Falta cobrar ${formatMoney(t.profit_pending, sym)} de ganancia` : 'Contado + abonos recibidos'} />
           : <Metric label="Descuentos" value={formatMoney(t.discounts, sym)} />}
@@ -151,17 +151,21 @@ function SalesReportView({ range }: { range: DateRange }) {
             <DataTable rows={[...months].reverse()} rowKey={(r) => r.month} columns={[
               { header: 'Mes', cell: (r) => <span className="whitespace-nowrap capitalize">{monthLabel(r.month)}</span>, mobile: 'title' },
               { header: 'Ventas', cell: (r) => r.count, align: 'right' },
-              { header: 'Contado', cell: (r) => formatMoney(r.cash_total, sym), align: 'right' },
+              { header: 'Contado', cell: (r) => formatMoney(r.paid, sym), align: 'right' },
               { header: 'Crédito', cell: (r) => formatMoney(r.credit, sym), align: 'right' },
-              { header: 'Total', cell: (r) => formatMoney(r.total, sym), align: 'right', mobile: 'value' },
+              { header: 'Total vendido', cell: (r) => formatMoney(r.total, sym), align: 'right' },
+              { header: 'Abonos', cell: (r) => formatMoney(r.collections, sym), align: 'right' },
+              { header: 'Cobrado', cell: (r) => <span className="font-semibold">{formatMoney(r.paid + r.collections, sym)}</span>, align: 'right', mobile: 'value' },
             ]} />
           ) : (
           <DataTable rows={[...d.by_day].reverse()} rowKey={(r) => r.day} columns={[
             { header: 'Fecha', cell: (r) => <span className="whitespace-nowrap">{formatDate(r.day, store.timezone)}</span>, mobile: 'title' },
             { header: 'Ventas', cell: (r) => r.count, align: 'right' },
-            { header: 'Contado', cell: (r) => formatMoney(r.cash_total, sym), align: 'right' },
+            { header: 'Contado', cell: (r) => formatMoney(r.paid, sym), align: 'right' },
             { header: 'Crédito', cell: (r) => formatMoney(r.credit, sym), align: 'right' },
-            { header: 'Total', cell: (r) => formatMoney(r.total, sym), align: 'right', mobile: 'value' },
+            { header: 'Total vendido', cell: (r) => formatMoney(r.total, sym), align: 'right' },
+            { header: 'Abonos', cell: (r) => formatMoney(r.collections, sym), align: 'right' },
+            { header: 'Cobrado', cell: (r) => <span className="font-semibold">{formatMoney(r.paid + r.collections, sym)}</span>, align: 'right', mobile: 'value' },
           ]} />
           )}
         </Card>

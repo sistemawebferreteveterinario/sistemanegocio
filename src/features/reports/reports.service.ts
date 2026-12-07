@@ -45,7 +45,7 @@ export const salesReportSchema = z.object({
   edited: z.object({ count: num }).default({ count: 0 }),
   by_method: z.object({ cash: num, card: num, transfer: num, credit: num }),
   collections: z.object({ count: num, total: num, cash: num, card: num, transfer: num }),
-  by_day: z.array(z.object({ day: z.string(), count: num, total: num, cash_total: num, credit: num, profit: nnum })),
+  by_day: z.array(z.object({ day: z.string(), count: num, total: num, cash_total: num, credit: num, paid: num.default(0), collections: num.default(0), profit: nnum })),
   by_seller: z.array(z.object({ user_id: z.string(), name: z.string().nullable(), count: num, total: num, credit: num })),
 })
 export type SalesReport = z.infer<typeof salesReportSchema>

@@ -42,6 +42,7 @@ Orden (carpeta `supabase/migrations/`):
 26. `20261207172047_walk_in_customer.sql` (Cliente ocasional: nombre en el ticket sin registrar cliente; solo ventas de contado)
 27. `20261207192910_inventory_summary.sql` (Totales del inventario: unidades, valor a precio de venta y costo total; el costo solo con permiso «ver costos»)
 28. `20261207203827_dashboard_cash_credit.sql` (Panel: contado y crédito por separado; lo cobrado suma contado + abonos)
+29. `20261207233210_report_day_paid.sql` (Reporte «Por día»: Contado incluye lo pagado al vender en ventas mixtas; se agregan Abonos y Cobrado por día)
 
 Opción A — Supabase CLI:
 ```bash

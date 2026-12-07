@@ -71,7 +71,7 @@ export function SalesPage() {
           {/* Contado y crédito por separado, igual que el panel principal. */}
           <Metric tone="dark" label="De contado" value={t ? formatMoney(t.paid, sym) : '…'}
             hint={t ? `Efectivo ${formatMoney(t.by_method.cash, sym)} · Tarjeta ${formatMoney(t.by_method.card, sym)} · Transf. ${formatMoney(t.by_method.transfer, sym)}` : undefined} />
-          <Metric label="Vendido al crédito" value={t ? formatMoney(t.credit, sym) : '…'} tone={t && t.credit > 0 ? 'warn' : undefined} hint={t ? `${t.credit_count} con saldo · aparte, suma al cobrar` : undefined} />
+          <Metric label="Vendido al crédito" value={t ? formatMoney(t.credit, sym) : '…'} tone={t && t.credit > 0 ? 'warn' : undefined} hint={t ? `${t.credit_count} ${t.credit_count === 1 ? 'venta' : 'ventas'} al crédito · aparte, suma al cobrar` : undefined} />
           <Metric label="Pagadas completas" value={t ? String(t.cash_count) : '…'} hint={t ? `${formatMoney(t.cash_total, sym)} sin saldo pendiente` : undefined} />
         </div>
       )}

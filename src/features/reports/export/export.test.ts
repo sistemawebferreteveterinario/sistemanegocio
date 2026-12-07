@@ -7,7 +7,7 @@ import type { SalesReport } from '../reports.service'
 
 const ctx: DocContext = { store: 'Agroveterinaria El Campo', currency: 'C$', timeZone: 'America/Managua', generatedBy: 'Ana', period: '1 ene 2026 al 31 dic 2026', stamp: '2026-01-01_a_2026-12-31' }
 
-const day = (d: string, total: number, credit = 0, profit: number | null = total * 0.2) => ({ day: d, count: 2, total, cash_total: total - credit, credit, profit })
+const day = (d: string, total: number, credit = 0, profit: number | null = total * 0.2) => ({ day: d, count: 2, total, cash_total: total - credit, credit, paid: total - credit, collections: 0, profit })
 const sales: SalesReport = {
   cost_visible: true,
   totals: { count: 6, total: 1254, subtotal: 1254, discounts: 0, paid: 1054, credit: 200, cash_count: 5, cash_total: 1054, credit_count: 1, credit_sales_total: 200, average: 209, cost: 967.88, profit: 250.5, profit_sales: 286.12, profit_from_payments: 10, profit_pending: 45.62 },
@@ -40,6 +40,10 @@ describe('reporte de ventas exportable', () => {
     const porDia = doc.tables[2]!
     expect(porDia.rows).toHaveLength(3)
     expect(porDia.totals?.[4]).toBe(1254)
+    // Contado + Crédito = Total vendido; Contado + Abonos = Cobrado.
+    expect(porDia.columns.map((c) => c.header).slice(1, 8)).toEqual(['Ventas', 'De contado', 'Al crédito', 'Total vendido', 'Abonos', 'Cobrado', 'Ganancia cobrada'])
+    expect(porDia.totals?.slice(2, 7)).toEqual([1054, 200, 1254, 50, 1104])
+    expect(porDia.rows[1]?.slice(2, 7)).toEqual([54, 200, 254, 0, 54])
   })
   it('sin permiso de costos no aparece la ganancia', () => {
     const d = salesDoc({ ...sales, cost_visible: false, totals: { ...sales.totals, cost: null, profit: null, profit_sales: null, profit_from_payments: null, profit_pending: null } }, ctx)

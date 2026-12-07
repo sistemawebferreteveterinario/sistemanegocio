@@ -34,11 +34,13 @@ export function salesByMonth(days: Day[]): Array<Omit<Day, 'day'> & { month: str
   const m = new Map<string, Omit<Day, 'day'> & { month: string }>()
   for (const d of days) {
     const k = d.day.slice(0, 7)
-    const cur = m.get(k) ?? { month: k, count: 0, total: 0, cash_total: 0, credit: 0, profit: d.profit === null ? null : 0 }
+    const cur = m.get(k) ?? { month: k, count: 0, total: 0, cash_total: 0, credit: 0, paid: 0, collections: 0, profit: d.profit === null ? null : 0 }
     cur.count += d.count
     cur.total = r2(cur.total + d.total)
     cur.cash_total = r2(cur.cash_total + d.cash_total)
     cur.credit = r2(cur.credit + d.credit)
+    cur.paid = r2(cur.paid + d.paid)
+    cur.collections = r2(cur.collections + d.collections)
     if (cur.profit !== null && d.profit !== null) cur.profit = r2(cur.profit + d.profit)
     m.set(k, cur)
   }
@@ -67,26 +69,29 @@ export function salesDoc(d: SalesReport, ctx: DocContext): ReportDoc {
   }]
   const dayCols = [
     { header: 'Ventas', kind: 'int' as const }, { header: 'De contado', kind: 'money' as const }, { header: 'Al crédito', kind: 'money' as const },
-    { header: 'Total vendido', kind: 'money' as const }, ...(cost ? [{ header: 'Ganancia cobrada', kind: 'money' as const }] : []),
+    { header: 'Total vendido', kind: 'money' as const }, { header: 'Abonos', kind: 'money' as const }, { header: 'Cobrado', kind: 'money' as const },
+    ...(cost ? [{ header: 'Ganancia cobrada', kind: 'money' as const }] : []),
   ]
-  const totalsRow = ['Total', t.count, sum(d.by_day, (x) => x.cash_total), t.credit, t.total, ...(cost ? [t.profit] : [])]
+  // Contado + Crédito = Total vendido; Contado + Abonos = Cobrado (igual que el panel).
+  const dayRow = (x: Omit<Day, 'day'>) => [x.count, x.paid, x.credit, x.total, x.collections, r2(x.paid + x.collections), ...(cost ? [x.profit] : [])]
+  const totalsRow = ['Total', t.count, t.paid, t.credit, t.total, d.collections.total, r2(t.paid + d.collections.total), ...(cost ? [t.profit] : [])]
   const months = salesByMonth(d.by_day)
   if (months.length > 1) {
     tables.push({
       title: 'Ventas por mes',
       columns: [{ header: 'Mes', kind: 'month', width: 18 }, ...dayCols],
-      rows: months.map((m) => [m.month, m.count, m.cash_total, m.credit, m.total, ...(cost ? [m.profit] : [])]),
+      rows: months.map((m) => [m.month, ...dayRow(m)]),
       totals: totalsRow,
     })
   }
   tables.push({
     title: 'Ventas por día',
     columns: [{ header: 'Fecha', kind: 'date', width: 14 }, ...dayCols],
-    rows: d.by_day.map((x) => [x.day, x.count, x.cash_total, x.credit, x.total, ...(cost ? [x.profit] : [])]),
+    rows: d.by_day.map((x) => [x.day, ...dayRow(x)]),
     totals: totalsRow,
     note: cost
-      ? 'Solo aparecen los días con ventas o abonos. «Ganancia cobrada»: la de lo vendido de contado ese día más la parte de cada abono recibido ese día.'
-      : 'Solo aparecen los días con ventas.',
+      ? 'Solo aparecen los días con ventas o abonos. «De contado» incluye lo pagado al vender en las ventas con abono + crédito. «Ganancia cobrada»: la de lo vendido de contado ese día más la parte de cada abono recibido ese día.'
+      : 'Solo aparecen los días con ventas o abonos. «De contado» incluye lo pagado al vender en las ventas con abono + crédito.',
   })
   tables.push({
     title: 'Ventas por vendedor',
@@ -98,7 +103,7 @@ export function salesDoc(d: SalesReport, ctx: DocContext): ReportDoc {
     ...base(ctx, 'Reporte de ventas', 'ventas'),
     metrics: [
       { label: 'Cobrado', value: r2(t.paid + d.collections.total), kind: 'money', hint: `Contado ${formatMoney(t.paid, ctx.currency)} + abonos ${formatMoney(d.collections.total, ctx.currency)}` },
-      { label: 'Vendido al crédito', value: t.credit, kind: 'money', hint: `${n(t.credit_count, 'venta', 'ventas')} con saldo · aparte, no suma a lo cobrado` },
+      { label: 'Vendido al crédito', value: t.credit, kind: 'money', hint: `${n(t.credit_count, 'venta', 'ventas')} al crédito · aparte, no suma a lo cobrado` },
       ...(cost ? [
         { label: 'Ganancia cobrada', value: t.profit, kind: 'money' as const, hint: 'Contado + la parte de los abonos recibidos. El crédito suma cuando el cliente abona.' },
         { label: 'Ganancia que vino de abonos', value: t.profit_from_payments, kind: 'money' as const, hint: 'Incluida en la ganancia cobrada' },
