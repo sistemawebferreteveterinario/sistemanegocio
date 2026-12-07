@@ -18,7 +18,8 @@
     "test:db": "bash supabase/tests/run-local.sh",
     "gen:types:local": "GEN_TYPES=1 bash supabase/tests/run-local.sh",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "tauri": "tauri"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.12",
