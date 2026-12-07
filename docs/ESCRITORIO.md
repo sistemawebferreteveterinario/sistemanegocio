@@ -12,10 +12,10 @@ Usa la misma nube (Supabase): los datos, usuarios y permisos son los mismos.
 | 3 | Vender sin internet (serie de factura por caja), ticket impreso | Lista |
 | 4 | Envío automático de lo pendiente al volver el internet | Lista |
 | 5 | Abrir y cerrar caja, ingresos/egresos y abonos sin internet | Lista |
-| 6 | Entrar con código sin internet | Pendiente |
+| 6 | Entrar y cambiar de usuario con código sin internet | Lista |
 | 7 | Revisión de diferencias (existencias, crédito) | Pendiente |
 
-> Hoy, sin internet se puede **vender** (contado, tarjeta, transferencia y crédito), **abrir y cerrar caja**, registrar **ingresos y egresos** y **cobrar abonos**. Todavía se necesita internet para registrar o modificar clientes, anular, ver el historial de cajas y el estado de cuenta, y para entrar al programa (fase 6).
+> Hoy, sin internet se puede **vender** (contado, tarjeta, transferencia y crédito), **abrir y cerrar caja**, registrar **ingresos y egresos** y **cobrar abonos**. También se puede **cambiar de usuario y entrar con el código** (quien ya entró antes con internet en esa computadora). Todavía se necesita internet para registrar o modificar clientes, anular, ver el historial de cajas y el estado de cuenta, y para entrar con correo y contraseña.
 
 ## Obtener el instalador
 
@@ -74,6 +74,20 @@ En `/equipo` («Datos sin internet») está la lista de ventas hechas sin intern
   - un egreso mayor que el efectivo;
   - un cierre de una caja ya cerrada.
 - Un abono en efectivo sin ninguna caja abierta en la nube no se puede registrar: queda **Rechazado** y guardado (tabla `offline_ops`) para registrarlo a mano.
+
+## Entrar sin internet (Fase 6)
+
+- Cuando alguien entra **con internet** con su código en un equipo, la computadora guarda un **verificador** del código (PBKDF2-SHA256 con sal aleatoria, 310 000 vueltas). El código nunca se guarda.
+- Si se va el internet, el panel de usuarios muestra el aviso «Sin internet» y solo a quienes ya entraron antes en **esa** computadora. Cada uno entra con su mismo código; arriba a la derecha se lee «Entró sin internet».
+- **Cambiar usuario** funciona igual que siempre, con o sin internet. El cierre por inactividad también.
+- Límites:
+  - vence a los **30 días** sin entrar con internet en esa computadora;
+  - **5 errores** seguidos bloquean 5 minutos; **10** borran el verificador (esa persona deberá entrar con internet);
+  - si en la nube el usuario se desactiva, se bloquea o se queda sin código, se borra su verificador la próxima vez que el panel carga con internet;
+  - si un administrador cambia el código, el anterior sigue sirviendo **sin internet** en esa computadora hasta que la persona entre con internet con el nuevo (o se desactive el usuario).
+- **Al volver el internet**, la sesión pasa sola a una sesión normal con el mismo código (que solo estuvo en memoria) y se envía lo pendiente. Si el programa se reinició mientras tanto, o el código ya no es válido / el usuario fue desactivado, se cierra la sesión y la persona vuelve a entrar con su código.
+- La sesión sin internet **no tiene acceso a la nube**. Lo que se hizo lleva el usuario que lo hizo, y la nube vuelve a revisar permisos, caja y saldos al recibirlo (lo que no cuadre queda «Revisar» o «Rechazado»).
+- Importante: un código de 4 números protege contra el uso casual, no contra alguien con acceso al disco de la computadora y conocimientos técnicos (podría probar las 10 000 combinaciones contra el verificador). Use cuentas de Windows con contraseña y no deje el equipo sin vigilancia. Para quitar el acceso sin internet de una computadora: retire el equipo en **Usuarios → Equipos autorizados**; la próxima vez que esa computadora muestre el panel con internet, borra todos los verificadores.
 
 ## Seguridad
 

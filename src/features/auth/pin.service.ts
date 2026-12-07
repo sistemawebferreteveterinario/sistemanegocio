@@ -52,10 +52,11 @@ export async function fetchDeviceProfiles(token: string): Promise<DeviceProfiles
 }
 
 /** Verifica el código en el servidor y abre la sesión de ese usuario en este equipo. */
-export async function pinLogin(token: string, memberId: string, pin: string): Promise<void> {
+export async function pinLogin(token: string, memberId: string, pin: string): Promise<{ userId: string }> {
   const s = await call<{ access_token: string; refresh_token: string }>({ action: 'login', device_token: token, member_id: memberId, pin })
-  const { error } = await getSupabase().auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token })
-  if (error) throw new PinError('No fue posible abrir la sesión. Intente de nuevo.', 'ERROR')
+  const { data, error } = await getSupabase().auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token })
+  if (error || !data.user) throw new PinError('No fue posible abrir la sesión. Intente de nuevo.', 'ERROR')
+  return { userId: data.user.id }
 }
 
 /** Autoriza este equipo (requiere sesión de administrador con correo). */

@@ -12,12 +12,12 @@ import { getDevice, setupSkipped } from './device'
 
 /** Exige sesión iniciada. */
 export function RequireAuth() {
-  const { initializing, session, recoveryMode } = useAuth()
+  const { initializing, userId, recoveryMode } = useAuth()
   const location = useLocation()
   if (initializing) return <PageLoader label="Verificando sesión…" />
   if (recoveryMode) return <Navigate to="/restablecer-contrasena" replace />
   // En un equipo autorizado se vuelve al panel de usuarios; si no, al ingreso con correo.
-  if (!session) return getDevice() ? <Navigate to="/perfiles" replace /> : <Navigate to="/ingresar" replace state={{ from: location.pathname }} />
+  if (!userId) return getDevice() ? <Navigate to="/perfiles" replace /> : <Navigate to="/ingresar" replace state={{ from: location.pathname }} />
   return <Outlet />
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Crown, KeyRound, Lock, LogIn, RefreshCw, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Crown, KeyRound, Lock, LogIn, RefreshCw, ShieldCheck, WifiOff } from 'lucide-react'
 import { BrandMark } from '@/components/layout/BrandMark'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/cn'
@@ -10,6 +10,9 @@ import { useAuth } from './useAuth'
 import { clearDevice, getDevice, onDeviceChange } from './device'
 import { PinPad } from './PinPad'
 import { PinError, fetchDeviceProfiles, pinLogin, type PanelProfile } from './pin.service'
+import { OfflinePinError, forgetAllPins, forgetPin, offlinePinLogin, offlineProfiles, pruneOfflinePins, rememberPin } from '@/desktop/offlineAuth'
+import { isDesktop } from '@/desktop/platform'
+import { getConnectionState, onConnectionChange } from '@/desktop/connection'
 
 const useDevice = () => useSyncExternalStore(onDeviceChange, () => window.localStorage.getItem('pos.device'))
 
@@ -54,7 +57,7 @@ function minutesLeft(iso: string | null | undefined): number | null {
  * Cada persona toca su nombre y escribe su código de 4 números.
  */
 export function ProfilePanelPage() {
-  const { session, initializing, signOutReason } = useAuth()
+  const { userId, initializing, signOutReason } = useAuth()
   useDevice()
   const device = getDevice()
   const navigate = useNavigate()
@@ -66,29 +69,81 @@ export function ProfilePanelPage() {
   const q = useQuery({
     queryKey: ['panel-profiles', device?.token],
     queryFn: () => fetchDeviceProfiles(device!.token),
-    enabled: !!device && !session,
-    retry: (n, e) => !(e instanceof PinError && e.code === 'DEVICE') && n < 2,
+    enabled: !!device && !userId,
+    retry: (n, e) => !(e instanceof PinError && e.code === 'DEVICE') && getConnectionState() !== 'offline' && n < 2,
     staleTime: 0,
     refetchOnWindowFocus: true,
   })
   const deviceRevoked = q.error instanceof PinError && q.error.code === 'DEVICE'
+  const noInternet = q.error instanceof PinError && q.error.code === 'NETWORK'
+  const storeId = device?.storeId
+
+  // La lista de la nube manda: quien ya no está, no tiene código o está bloqueado no entra sin internet.
+  useEffect(() => {
+    if (storeId && q.data) pruneOfflinePins(storeId, q.data.profiles)
+  }, [storeId, q.data])
+  useEffect(() => {
+    if (storeId && deviceRevoked) forgetAllPins(storeId)
+  }, [storeId, deviceRevoked])
+  // Volvió el internet: se pide de nuevo la lista a la nube.
+  const refetch = q.refetch
+  useEffect(() => onConnectionChange((c) => { if (c === 'online') void refetch() }), [refetch])
+
+  // Sin internet: quienes ya entraron con internet en esta computadora (Fase 6).
+  const localProfiles: PanelProfile[] = noInternet && storeId && isDesktop()
+    ? offlineProfiles(storeId).map((p) => ({ member_id: p.member_id, full_name: p.full_name, is_admin: p.is_admin, is_owner: p.is_owner, has_pin: true, locked_until: p.locked_until }))
+    : []
+  const offlineMode = noInternet && localProfiles.length > 0
 
   if (initializing) return <div className="grid min-h-dvh place-items-center bg-ink"><Spinner className="size-6 text-brand" /></div>
-  if (session) return <Navigate to="/" replace />
+  if (userId) return <Navigate to="/" replace />
   if (!device) return <Navigate to="/ingresar" replace />
 
   const back = () => { setSelected(null); setPin(''); setError(null) }
+
+  const loginOffline = async (memberId: string, code: string) => {
+    await offlinePinLogin(device.storeId, memberId, code)
+    navigate('/', { replace: true })
+  }
 
   const submit = async (code: string) => {
     if (!selected || busy) return
     setBusy(true)
     setError(null)
     try {
-      await pinLogin(device.token, selected.member_id, code)
-      navigate('/', { replace: true })
+      if (offlineMode) {
+        await loginOffline(selected.member_id, code)
+        return
+      }
+      try {
+        const { userId: uid } = await pinLogin(device.token, selected.member_id, code)
+        // Para poder entrar con este código si después se va el internet.
+        await rememberPin(device.storeId, { member_id: selected.member_id, user_id: uid, full_name: selected.full_name, is_admin: selected.is_admin, is_owner: selected.is_owner }, code)
+          .catch(() => undefined)
+        navigate('/', { replace: true })
+      } catch (e) {
+        // Se fue el internet justo ahora: si esta persona ya entró antes aquí, se verifica en la computadora.
+        if (e instanceof PinError && e.code === 'NETWORK' && offlineProfiles(device.storeId).some((p) => p.member_id === selected.member_id)) {
+          await loginOffline(selected.member_id, code)
+          return
+        }
+        if (e instanceof PinError && (e.code === 'LOCKED' || e.code === 'MEMBER')) forgetPin(device.storeId, selected.member_id)
+        throw e
+      }
     } catch (e) {
       setPin('')
       let text = e instanceof Error ? e.message : 'No fue posible ingresar.'
+      if (e instanceof OfflinePinError) {
+        if (e.code === 'WRONG_PIN' && e.attemptsLeft != null) {
+          text = `Código incorrecto. ${e.attemptsLeft === 1 ? 'Queda 1 intento' : `Quedan ${e.attemptsLeft} intentos`} antes del bloqueo.`
+        }
+        if (e.code === 'LOCKED') {
+          const m = minutesLeft(e.lockedUntil)
+          text = `Demasiados intentos. Espere ${m ?? 'unos'} ${m === 1 ? 'minuto' : 'minutos'} e intente de nuevo.`
+          setSelected((p) => (p ? { ...p, locked_until: e.lockedUntil } : p))
+        }
+        if (e.code === 'WIPED' || e.code === 'UNKNOWN') setSelected(null)
+      }
       if (e instanceof PinError) {
         if (e.code === 'WRONG_PIN' && e.extra.attemptsLeft != null) {
           text = `Código incorrecto. ${e.extra.attemptsLeft === 1 ? 'Queda 1 intento' : `Quedan ${e.extra.attemptsLeft} intentos`} antes del bloqueo.`
@@ -138,18 +193,27 @@ export function ProfilePanelPage() {
             )}
             <h1 className="text-center text-2xl font-bold sm:text-3xl">¿Quién va a usar el sistema?</h1>
             <p className="mt-2 text-center text-white/60">Toque su nombre y escriba su código de 4 números.</p>
+            {offlineMode && (
+              <p role="status" className="mx-auto mt-5 flex w-fit max-w-xl items-start gap-2 rounded-xl bg-brand/15 px-4 py-2.5 text-sm text-white/90" data-testid="panel-offline">
+                <WifiOff className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+                <span>Sin internet. Pueden entrar quienes ya entraron antes en esta computadora. Lo que hagan se envía al volver la conexión.</span>
+              </p>
+            )}
             {q.isLoading ? (
               <div className="mt-12 flex justify-center"><Spinner className="size-6 text-brand" /></div>
-            ) : q.error ? (
+            ) : q.error && !offlineMode ? (
               <div className="mt-10 text-center">
                 <p className="text-white/70">{q.error.message}</p>
+                {noInternet && isDesktop() && (
+                  <p className="mx-auto mt-2 max-w-md text-sm text-white/50">Sin internet solo pueden entrar quienes ya entraron antes con su código en esta computadora.</p>
+                )}
                 <button type="button" onClick={() => void q.refetch()} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 font-medium hover:bg-white/20">
                   <RefreshCw className="size-4" /> Reintentar
                 </button>
               </div>
             ) : (
               <ul className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4" data-testid="profile-list">
-                {q.data?.profiles.map((p) => {
+                {(offlineMode ? localProfiles : q.data?.profiles ?? []).map((p) => {
                   const locked = !!p.locked_until
                   return (
                     <li key={p.member_id}>

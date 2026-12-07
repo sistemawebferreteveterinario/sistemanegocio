@@ -7,7 +7,7 @@ import { initials } from '@/lib/format'
 import { ConnectionBadge } from '@/desktop/ConnectionBadge'
 
 export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
-  const { context, store, signOut } = useAuth()
+  const { context, store, signOut, offlineSession } = useAuth()
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const name = context?.profile?.full_name || context?.profile?.email || 'Usuario'
@@ -54,7 +54,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
           <span className="grid size-8 place-items-center rounded-full bg-ink text-xs font-bold text-brand">{initials(name)}</span>
           <span className="hidden text-left leading-tight sm:block">
             <span className="block max-w-40 truncate text-sm font-medium">{name}</span>
-            <span className="block text-xs text-gray-500">{store?.role_name}</span>
+            <span className="block text-xs text-gray-500" data-testid={offlineSession ? 'offline-session' : undefined}>{offlineSession ? 'Entró sin internet' : store?.role_name}</span>
           </span>
           <ChevronDown className="size-4 text-gray-400" />
         </button>

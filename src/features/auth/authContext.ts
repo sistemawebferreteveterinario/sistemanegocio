@@ -7,6 +7,10 @@ export interface AuthState {
   /** true mientras se determina si hay sesión. */
   initializing: boolean
   session: Session | null
+  /** Usuario con sesión: la de la nube o, en el programa de escritorio, la abierta sin internet. */
+  userId: string | null
+  /** La sesión se abrió sin internet con el código (no tiene acceso a la nube). */
+  offlineSession: boolean
   /** Se recibió un enlace de recuperación de contraseña. */
   recoveryMode: boolean
   context: MyContext | null

@@ -20,7 +20,7 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>
 
 export function LoginPage() {
-  const { session, initializing, signOutReason } = useAuth()
+  const { userId, initializing, signOutReason } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [error, setError] = useState<string | null>(null)
@@ -28,7 +28,7 @@ export function LoginPage() {
   const { register, handleSubmit, formState } = useForm<FormValues>({ resolver: zodResolver(schema) })
 
   const from = (location.state as { from?: string } | null)?.from ?? '/'
-  if (!initializing && session) return <Navigate to={from} replace />
+  if (!initializing && userId) return <Navigate to={from} replace />
 
   const onSubmit = handleSubmit(async (values) => {
     setError(null)

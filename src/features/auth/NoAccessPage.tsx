@@ -5,13 +5,13 @@ import { AuthLayout } from './AuthLayout'
 import { useAuth } from './useAuth'
 
 export function NoAccessPage() {
-  const { context, signOut, session, refreshContext } = useAuth()
-  if (!session) return <Navigate to="/ingresar" replace />
+  const { context, signOut, session, userId, refreshContext } = useAuth()
+  if (!userId) return <Navigate to="/ingresar" replace />
   if (context && context.stores.length > 0) return <Navigate to="/" replace />
   return (
     <AuthLayout title="Sin acceso a establecimientos">
       <Alert tone="warning">
-        Su usuario ({session.user.email}) no está asignado a ningún establecimiento activo o fue desactivado.
+        Su usuario ({session?.user.email ?? context?.profile?.full_name ?? ''}) no está asignado a ningún establecimiento activo o fue desactivado.
         Comuníquese con el administrador.
       </Alert>
       <div className="mt-4 flex gap-2">
