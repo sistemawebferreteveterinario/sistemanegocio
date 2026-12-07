@@ -50,15 +50,19 @@ export function DashboardPage() {
       <section aria-label="Indicadores" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 [&>:first-child]:col-span-2 sm:[&>:first-child]:col-span-1">
         <StatCard
           tone="brand"
-          label={s?.scope === 'own' ? 'Mis ventas de hoy' : 'Ventas de hoy'}
+          label={s?.scope === 'own' ? 'Lo que cobré hoy' : 'Cobrado hoy'}
           icon={ShoppingCart}
           loading={summary.isLoading}
-          value={formatMoney(s?.sales_today_total, sym)}
-          hint={s ? `${s.sales_today_count} ${s.sales_today_count === 1 ? 'venta' : 'ventas'}` : undefined}
+          value={formatMoney(s ? s.sales_today_cash + s.payments_today : undefined, sym)}
+          hint={s ? `Contado ${formatMoney(s.sales_today_cash, sym)} + abonos ${formatMoney(s.payments_today, sym)} · ${s.sales_today_count} ${s.sales_today_count === 1 ? 'venta' : 'ventas'}` : undefined}
         />
+        <StatCard label={s?.scope === 'own' ? 'Mi crédito de hoy' : 'Vendido al crédito hoy'} icon={CreditCard} loading={summary.isLoading}
+          value={formatMoney(s?.sales_today_credit, sym)} hint="Aparte: suma a lo cobrado cuando el cliente abona" />
         {s?.financials_visible !== false && (
           <>
-            <StatCard label="Ventas del mes" icon={TrendingUp} loading={summary.isLoading} value={formatMoney(s?.sales_month_total, sym)} hint="Contado + crédito, sin anuladas" />
+            <StatCard label="Cobrado del mes" icon={TrendingUp} loading={summary.isLoading}
+              value={formatMoney(s?.sales_month_cash != null ? s.sales_month_cash + (s.payments_month ?? 0) : s?.sales_month_total, sym)}
+              hint={s?.sales_month_cash != null ? `Contado ${formatMoney(s.sales_month_cash, sym)} + abonos ${formatMoney(s.payments_month ?? 0, sym)} · al crédito ${formatMoney(s.sales_month_credit ?? 0, sym)}` : undefined} />
             <StatCard label="Ganancia cobrada (mes)" icon={Wallet} loading={summary.isLoading} value={formatMoney(s?.profit_month_estimate, sym)}
               hint={s?.profit_today != null ? `Hoy ${formatMoney(s.profit_today, sym)} · el crédito suma al abonar` : 'El crédito suma cuando el cliente abona'} />
             <StatCard label="Compras del mes" icon={Truck} loading={summary.isLoading} value={formatMoney(s?.purchases_month_total, sym)} />

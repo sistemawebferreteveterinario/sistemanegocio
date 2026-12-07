@@ -42,6 +42,13 @@ export const dashboardSummarySchema = z.object({
   financials_visible: z.boolean(),
   sales_today_total: z.coerce.number(),
   sales_today_count: z.coerce.number(),
+  // Contado y crédito por separado (los abonos suman a lo cobrado).
+  sales_today_cash: z.coerce.number().default(0),
+  sales_today_credit: z.coerce.number().default(0),
+  payments_today: z.coerce.number().default(0),
+  sales_month_cash: z.coerce.number().nullable().optional(),
+  sales_month_credit: z.coerce.number().nullable().optional(),
+  payments_month: z.coerce.number().nullable().optional(),
   sales_month_total: z.coerce.number().nullable(),
   profit_month_estimate: z.coerce.number().nullable(),
   profit_today: z.coerce.number().nullable().optional(),
