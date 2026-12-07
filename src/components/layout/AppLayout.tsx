@@ -6,6 +6,7 @@ import { getDevice } from '@/features/auth/device'
 import { ScannerProvider } from '@/features/scanner/ScannerProvider'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
+import { useOfflineSync } from '@/desktop/useOfflineSync'
 
 export function AppLayout() {
   const { store, signOut } = useAuth()
@@ -14,6 +15,7 @@ export function AppLayout() {
     void signOut(getDevice() ? `Se bloqueó tras ${store?.session_idle_minutes ?? 15} minutos sin uso.` : 'Su sesión se cerró por inactividad.')
   }, [signOut, store?.session_idle_minutes])
   useIdleLogout(store?.session_idle_minutes ?? null, onIdle)
+  useOfflineSync()
 
   return (
     <ScannerProvider>

@@ -17,6 +17,7 @@ import { formatDateTime, initials } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { areasOf } from './access'
 import { UserEditorDialog } from './UserEditorDialog'
+import { DeviceConfigDialog } from './DeviceConfigDialog'
 import { fetchDevices, fetchStoreUsers, revokeDevice, setMemberActive, unlockMember, type DeviceRow, type StoreUser } from './users.service'
 
 type Confirm =
@@ -30,6 +31,7 @@ export function UsersPage() {
   const qc = useQueryClient()
   const [editing, setEditing] = useState<{ user: StoreUser | null } | null>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
+  const [configuring, setConfiguring] = useState<DeviceRow | null>(null)
 
   const users = useQuery({ queryKey: ['store-users', store.store_id], queryFn: () => fetchStoreUsers(store.store_id) })
   const devices = useQuery({ queryKey: ['pos-devices', store.store_id], queryFn: () => fetchDevices(store.store_id) })
@@ -127,7 +129,7 @@ export function UsersPage() {
       )}
 
       <Card className="mt-8">
-        <CardHeader title="Equipos autorizados" description="Computadoras y teléfonos donde se muestra el panel de usuarios. Si pierde un equipo, retírelo aquí." />
+        <CardHeader title="Equipos autorizados" description="Computadoras y teléfonos donde se muestra el panel de usuarios. A cada computadora de caja asígnele su caja y su serie (F1, F2, F3) para vender sin internet. Si pierde un equipo, retírelo aquí." />
         {devices.isLoading ? <div className="p-4"><Spinner /></div>
           : devices.error ? <div className="p-4"><Alert tone="error">{toUserMessage(devices.error)}</Alert></div>
           : (devices.data?.length ?? 0) === 0 ? (
@@ -140,7 +142,12 @@ export function UsersPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{d.name}</p>
                     <p className="text-xs text-gray-500">Activado {formatDateTime(d.created_at, store.timezone)}{d.last_used_at ? ` · usado ${formatDateTime(d.last_used_at, store.timezone)}` : ''}</p>
+                    <p className="mt-1 flex flex-wrap gap-1.5">
+                      {d.invoice_series ? <Badge tone="brand">Serie {d.invoice_series}</Badge> : <Badge>Sin serie</Badge>}
+                      {d.register_id && <Badge>Caja asignada</Badge>}
+                    </p>
                   </div>
+                  <Button size="sm" variant="secondary" onClick={() => setConfiguring(d)} data-testid="device-configure">Configurar</Button>
                   <Button size="sm" variant="ghost" className="text-red-600 hover:bg-red-50" onClick={() => setConfirm({ kind: 'device', device: d })}>Retirar</Button>
                 </li>
               ))}
@@ -151,6 +158,11 @@ export function UsersPage() {
       {editing && (
         <UserEditorDialog storeId={store.store_id} user={editing.user} isSelf={editing.user?.user_id === context?.user_id}
           onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh() }} />
+      )}
+
+      {configuring && (
+        <DeviceConfigDialog storeId={store.store_id} device={configuring} onClose={() => setConfiguring(null)}
+          onSaved={() => { setConfiguring(null); refresh() }} />
       )}
 
       {confirm && (

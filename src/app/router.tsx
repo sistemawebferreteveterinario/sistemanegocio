@@ -37,6 +37,7 @@ import { BanksPage } from '@/features/banks/BanksPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { AuditPage } from '@/features/audit/AuditPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { OfflineDataPage } from '@/desktop/OfflineDataPage'
 import { HomeRoute } from './HomeRedirect'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -68,6 +69,7 @@ export const router = createBrowserRouter([
             children: [
               { index: true, element: <HomeRoute /> },
               { path: 'perfil', element: <ProfilePage /> },
+              { path: 'equipo', element: <OfflineDataPage /> },
               { path: 'pos', element: <RequirePermission need="sales.create"><PosPage /></RequirePermission> },
               {
                 path: 'ventas',

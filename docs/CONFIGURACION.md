@@ -33,6 +33,7 @@ Orden (carpeta `supabase/migrations/`):
 17. `20261207020202_product_images.sql` (Imágenes de productos: máximo 500 KB por archivo ya comprimido; la ruta debe estar en la carpeta del producto)
 18. `20261207023129_edit_sale.sql` (Editar ventas: la original queda «Editada» y la corregida recibe un número nuevo; permisos `sales.edit` y `sales.edit_date`; ventana de 30 días)
 19. `20261207023627_pin_profiles.sql` (Multiusuario: código de 4 dígitos por usuario, equipos autorizados, bloqueo por intentos, cierre por inactividad de 15 minutos)
+20. `20261207050014_offline_devices.sql` (Programa de escritorio: caja y serie de factura por equipo, descarga de datos para trabajar sin internet)
 
 Opción A — Supabase CLI:
 ```bash

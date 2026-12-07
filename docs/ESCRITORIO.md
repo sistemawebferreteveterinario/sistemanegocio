@@ -8,14 +8,14 @@ Usa la misma nube (Supabase): los datos, usuarios y permisos son los mismos.
 | Fase | Qué agrega | Estado |
 |---|---|---|
 | 1 | Programa instalable, base de datos local (SQLite), aviso «Sin internet», «Guardar como» para reportes, tickets en su propia ventana | Lista |
-| 2 | Descarga de productos, precios, clientes, usuarios y configuración para consultarlos sin internet | Pendiente |
+| 2 | Caja y serie de factura por equipo; descarga de productos, precios, existencias, clientes, saldos, usuarios y configuración | Lista |
 | 3 | Vender sin internet (serie de factura por caja) | Pendiente |
 | 4 | Envío automático de lo pendiente al volver el internet | Pendiente |
 | 5 | Caja y abonos sin internet | Pendiente |
 | 6 | Entrar con código sin internet | Pendiente |
 | 7 | Revisión de diferencias (existencias, crédito) | Pendiente |
 
-> Mientras no estén las fases 2 a 6, el programa **necesita internet para trabajar**, igual que la versión web. Sin conexión muestra el aviso «Sin internet».
+> Mientras no estén las fases 3 a 6, el programa **necesita internet para trabajar**, igual que la versión web. Sin conexión muestra el aviso «Sin internet».
 
 ## Obtener el instalador
 
@@ -36,8 +36,16 @@ Para publicar una versión: cree la etiqueta `vX.Y.Z` (igual a la versión de `p
 ## Dónde guarda los datos
 
 - Base local: `%APPDATA%\com.techworldstudio.sistemapos\pos-local.db` (SQLite).
-- Hoy guarda: versión del programa, último inicio y la bitácora de conexión (cuándo se fue y volvió el internet).
-- No contiene contraseñas ni claves secretas.
+- Guarda: versión del programa, último inicio, la bitácora de conexión y la **copia de la tienda** (tabla `datos_descargados`): productos, presentaciones y precios, existencias, clientes con su saldo, cuentas por cobrar, usuarios con sus permisos, cajas, bancos y configuración.
+- No contiene costos, contraseñas, códigos de 4 dígitos ni claves secretas. Sí contiene nombres y teléfonos de clientes: proteja la computadora con la contraseña de Windows.
+- Si un administrador **retira** el equipo, la copia se borra en cuanto el programa vuelve a tener internet.
+
+## Datos sin internet (Fase 2)
+
+1. Active el equipo: un administrador entra con su correo y contraseña en esa computadora y acepta «Activar este equipo».
+2. En **Usuarios → Equipos autorizados → Configurar**, asigne a cada computadora su **caja** y su **serie** (F1, F2, F3…). La serie no puede ser la misma de las ventas en línea y, una vez que tenga facturas, no se cambia.
+3. El programa descarga los datos al entrar, cada 5 minutos y al volver el internet. Para verlos: clic en «En línea» / «Sin internet» arriba a la derecha, o vaya a `/equipo` («Datos sin internet»). Ahí está el botón **Actualizar ahora**.
+4. Solo descarga una persona con sesión activa en esa tienda desde un equipo autorizado; el servidor lo valida con el token del equipo.
 
 ## Seguridad
 

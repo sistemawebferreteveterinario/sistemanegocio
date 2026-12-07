@@ -66,6 +66,15 @@ function subscribe(l: () => void) {
   return () => { listeners.delete(l) }
 }
 
+/** Avisa cada vez que cambia el estado (para descargar al volver el internet). */
+export function onConnectionChange(l: (s: ConnectionState) => void): () => void {
+  const fn = () => l(state)
+  listeners.add(fn)
+  return () => { listeners.delete(fn) }
+}
+
+export const getConnectionState = () => state
+
 /** Para pruebas. */
 export function _resetConnection() {
   if (timer) window.clearInterval(timer)

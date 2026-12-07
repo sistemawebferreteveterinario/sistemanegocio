@@ -19,6 +19,11 @@ fn migrations() -> Vec<Migration> {
         description: "estructura_inicial",
         kind: MigrationKind::Up,
         sql: include_str!("../migrations/0001_inicial.sql"),
+    }, Migration {
+        version: 2,
+        description: "datos_descargados",
+        kind: MigrationKind::Up,
+        sql: include_str!("../migrations/0002_datos_descargados.sql"),
     }]
 }
 
