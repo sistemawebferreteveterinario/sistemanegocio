@@ -26,6 +26,7 @@ import { ProductThumb } from '@/features/catalog/ProductThumb'
 import { beep } from '@/features/scanner/feedback'
 import { parseMultiplier } from '@/lib/scanner'
 import { CustomerPicker } from './CustomerPicker'
+import { getAutoPrint, setAutoPrint } from './autoPrint'
 import { OfflinePosBanner } from '@/desktop/OfflinePosBanner'
 import { PaymentDialog, type CheckoutData } from './PaymentDialog'
 import {
@@ -67,7 +68,7 @@ export function PosPage() {
   const products = useQuery({ queryKey: ['pos-products', store.store_id, deferred], queryFn: () => searchPosProducts(store.store_id, deferred) })
   const thumbs = useProductThumbs(products.data?.map((p) => p.imagePath) ?? [])
   const [paying, setPaying] = useState(false)
-  const [done, setDone] = useState<(SaleResult & { expectedTotal: number }) | null>(null)
+  const [done, setDone] = useState<(SaleResult & { expectedTotal: number; printed?: boolean }) | null>(null)
   const [cashDialog, setCashDialog] = useState<'open' | 'close' | null>(null)
   // La caja que se está cerrando: el resultado se sigue viendo aunque la caja ya no esté abierta.
   const [closing, setClosing] = useState<CashSummary | null>(null)
@@ -199,6 +200,9 @@ export function PosPage() {
     }
   }
 
+  const [autoPrint, setAutoPrintState] = useState(getAutoPrint)
+  const toggleAutoPrint = (on: boolean) => { setAutoPrint(on); setAutoPrintState(on) }
+
   const sale = useSafeMutation({
     mutationFn: (d: CheckoutData) => createSale(store.store_id, {
       clientOpId: cart.opId, lines: cart.lines, customerId: cart.customer?.id ?? null, customerLabel: cart.customer ? null : cart.walkIn || null,
@@ -206,7 +210,9 @@ export function PosPage() {
     }),
     onSuccess: (r) => {
       setPaying(false)
-      setDone({ ...r, expectedTotal: totals.total })
+      const printed = getAutoPrint()
+      if (printed) openTicket(r.sale_id)
+      setDone({ ...r, expectedTotal: totals.total, printed })
       setCart(emptyCart())
       setScan(null)
       scanCache.current.clear() // existencias cambiaron
@@ -274,9 +280,15 @@ export function PosPage() {
             <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
               {products.data?.map((p) => {
                 const out = p.trackInventory && p.stock <= 0 && !allowNegative
+                // Tocar cualquier parte de la tarjeta agrega la presentación principal.
+                const main = p.presentations.find((x) => x.isBase) ?? p.presentations[0]
+                const addMain = () => { if (!out && main) addProduct(p, main.id) }
                 return (
-                  <Card key={p.id} className={cn('flex flex-col p-3', out && 'opacity-60')}>
-                    <div className="mb-2 flex items-start justify-between gap-2">
+                  <Card key={p.id} data-testid="pos-product" onClick={addMain}
+                    className={cn('flex flex-col p-3 transition', out ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-ink/40 hover:shadow-md')}>
+                    <button type="button" disabled={out} aria-label={`Agregar ${p.name}${main ? ` (${main.name})` : ''}`}
+                      onClick={(e) => { e.stopPropagation(); addMain() }}
+                      className="mb-2 flex items-start justify-between gap-2 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed">
                       <ProductThumb url={p.imagePath ? thumbs[p.imagePath] : undefined} name={p.name} className="size-12" />
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 font-medium leading-snug">{p.name}</p>
@@ -285,10 +297,10 @@ export function PosPage() {
                       {p.trackInventory && (
                         <Badge tone={out ? 'danger' : 'neutral'} className="shrink-0 tabular">{formatQty(p.stock)} {p.baseSymbol}</Badge>
                       )}
-                    </div>
+                    </button>
                     <div className="mt-auto flex flex-wrap gap-1.5">
                       {p.presentations.map((pr) => (
-                        <button key={pr.id} type="button" disabled={out} onClick={() => addProduct(p, pr.id)}
+                        <button key={pr.id} type="button" disabled={out} onClick={(e) => { e.stopPropagation(); addProduct(p, pr.id) }}
                           className="rounded-lg border border-line bg-mist/60 px-2.5 py-1.5 text-left text-xs hover:border-ink hover:bg-brand-soft disabled:cursor-not-allowed">
                           <span className="block font-medium">{pr.name}</span>
                           <span className="block tabular text-graphite">{formatMoney(pr.price, sym)}</span>
@@ -420,12 +432,17 @@ export function PosPage() {
           </>}>
           <div className="space-y-3 text-center">
             <CheckCircle2 className="mx-auto size-12 text-emerald-600" aria-hidden="true" />
+            {done.printed && <p className="text-sm text-gray-500">Se abrió el ticket para imprimir.</p>}
             <p className="text-lg font-semibold">{done.invoice_code}</p>
             {done.existing && (Math.abs(done.total - done.expectedTotal) < 0.005
               ? <Alert tone="info">Esta venta ya se había registrado (por ejemplo, al reintentar con internet lento); no se duplicó.</Alert>
               : <Alert tone="warning">Esta venta ya se había registrado en un intento anterior por {formatMoney(done.total, sym)}, y no por {formatMoney(done.expectedTotal, sym)} como estaba en pantalla. No se cobró dos veces. Revise el ticket y, si falta algo, haga una venta nueva.</Alert>)}
             <p className="text-sm text-gray-600">Total {formatMoney(done.total, sym)}</p>
             {done.change_amount > 0 && <p className="rounded-xl bg-brand-soft py-3 text-2xl font-bold">Vuelto {formatMoney(done.change_amount, sym)}</p>}
+            <label className="flex cursor-pointer items-center justify-center gap-2 pt-1 text-sm text-gray-600">
+              <input type="checkbox" className="size-4 accent-ink" checked={autoPrint} onChange={(e) => toggleAutoPrint(e.target.checked)} data-testid="auto-print" />
+              Imprimir el ticket automáticamente al cobrar (en este equipo)
+            </label>
           </div>
         </Dialog>
       )}
