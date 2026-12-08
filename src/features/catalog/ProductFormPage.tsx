@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { ArrowLeft, ImageIcon, ImagePlus, Plus, Save, Trash2 } from 'lucide-react'
+import { ArrowLeft, Camera, ImageIcon, ImagePlus, Plus, Save, Sparkles, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -19,12 +19,15 @@ import { catalogKeys, useCategories, useSupplierOptions, useUnits } from './hook
 import { conversionFactor, pricePerBase } from './unitMath'
 import { useScanHandler } from '@/features/scanner/scanContext'
 import { beep } from '@/features/scanner/feedback'
+import { BarcodeAssist } from './BarcodeAssist'
+import { useBarcodeAssist } from './useBarcodeAssist'
+import { PhotoDialog } from './photo/PhotoDialog'
 
 interface PresRow { key: string; unit_id: string; name: string; factor: string; price: string; allows_fraction: boolean }
 
 export function ProductFormPage() {
   const store = useStore()
-  const { can } = useAuth()
+  const { can, offlineSession } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()
   const qc = useQueryClient()
@@ -40,8 +43,6 @@ export function ProductFormPage() {
   const [params] = useSearchParams()
   // Desde el punto de venta: «Registrar producto con este código».
   const [barcode, setBarcode] = useState(() => params.get('barcode') ?? '')
-  // Lector de código de barras: el código va al campo «Código de barras», esté donde esté el cursor.
-  useScanHandler(({ code }) => { setBarcode(code); beep('ok') })
   const [description, setDescription] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [supplierId, setSupplierId] = useState('')
@@ -63,6 +64,28 @@ export function ProductFormPage() {
   const preview = useMemo(() => (image ? URL.createObjectURL(image) : null), [image])
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
   const imageInput = useRef<HTMLInputElement>(null)
+  const [photo, setPhoto] = useState<{ initial: File | null } | null>(null)
+
+  // Al escanear o escribir el código: avisa si ya existe y, si no, busca sus datos en internet.
+  const assist = useBarcodeAssist({
+    storeId: store.store_id,
+    offline: !!offlineSession,
+    snapshot: () => ({ name, description, image }),
+    fill: (p) => {
+      if (p.name !== undefined) setName(p.name)
+      if (p.description !== undefined) setDescription(p.description)
+      if (p.image !== undefined) setImage(p.image)
+    },
+  })
+  // Lector de código de barras: el código va al campo «Código de barras», esté donde esté el cursor.
+  useScanHandler(({ code }) => { setBarcode(code); beep('ok'); void assist.check(code) })
+  useEffect(() => {
+    const first = params.get('barcode')
+    if (!first) return
+    const t = setTimeout(() => void assist.check(first), 0)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const save = useSafeMutation({
     // Primero el producto (idempotente); luego la foto. Si la foto falla, el producto ya quedó guardado.
@@ -156,7 +179,8 @@ export function ProductFormPage() {
             <CardBody className="grid gap-4 sm:grid-cols-2">
               <TextField label="Nombre" required value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={160} containerClassName="sm:col-span-2" autoFocus />
               <TextField label="Código (SKU)" value={sku} onChange={(e) => setSku(e.target.value)} error={errors.sku} hint="Déjelo vacío para generarlo automáticamente." maxLength={40} />
-              <TextField label="Código de barras" value={barcode} onChange={(e) => setBarcode(e.target.value)} error={errors.barcode} maxLength={64} data-barcode-field="" hint="Escanee el código con el lector o escríbalo." />
+              <TextField label="Código de barras" value={barcode} onChange={(e) => setBarcode(e.target.value)} error={errors.barcode} maxLength={64} data-barcode-field="" hint="Escanéelo: si está en internet, se llenan los datos solos." onBlur={() => void assist.check(barcode)} />
+              <BarcodeAssist state={assist.state} onApplyAll={assist.applyAll} onUndo={assist.undo} onRetry={() => void assist.check(barcode, true)} />
               <SelectField label="Categoría" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
                 <option value="">— Sin categoría —</option>
                 {flattenCategories((categories.data ?? []).filter((c) => c.active)).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -247,19 +271,22 @@ export function ProductFormPage() {
 
         <div className="space-y-6">
           <Card>
-            <CardHeader title="Imagen" description="Opcional. Se achica sola para ahorrar espacio." />
+            <CardHeader title="Imagen" description="Opcional. Tómele una foto al producto o elija una; se achica sola para ahorrar espacio." />
             <CardBody className="space-y-3">
               <div className="grid aspect-[4/3] place-items-center overflow-hidden rounded-lg bg-mist">
                 {image && preview ? <img src={preview} alt="Vista previa" className="size-full object-contain" /> : <ImageIcon className="size-10 text-gray-300" aria-hidden="true" />}
               </div>
               <input ref={imageInput} type="file" accept="image/*" className="hidden" aria-label="Elegir imagen del producto"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) setImage(f); e.target.value = '' }} />
-              <div className="flex gap-2">
-                <Button type="button" variant="secondary" size="sm" className="flex-1" icon={<ImagePlus className="size-4" />} onClick={() => imageInput.current?.click()}>
-                  {image ? 'Cambiar imagen' : 'Elegir imagen'}
+              <div className="grid grid-cols-2 gap-2">
+                <Button type="button" variant="secondary" size="sm" icon={<Camera className="size-4" />} onClick={() => setPhoto({ initial: null })}>Tomar foto</Button>
+                <Button type="button" variant="secondary" size="sm" icon={<ImagePlus className="size-4" />} onClick={() => imageInput.current?.click()}>
+                  {image ? 'Cambiar' : 'Elegir imagen'}
                 </Button>
-                {image && <Button type="button" variant="ghost" size="sm" aria-label="Quitar imagen" icon={<Trash2 className="size-4" />} onClick={() => setImage(null)} />}
+                {image && <Button type="button" variant="secondary" size="sm" icon={<Sparkles className="size-4" />} onClick={() => setPhoto({ initial: image })}>Mejorar / editar</Button>}
+                {image && <Button type="button" variant="ghost" size="sm" icon={<Trash2 className="size-4" />} onClick={() => setImage(null)}>Quitar</Button>}
               </div>
+              {photo && <PhotoDialog initial={photo.initial} onClose={() => setPhoto(null)} onDone={(f) => { setImage(f); setPhoto(null) }} />}
             </CardBody>
           </Card>
           {track && canStock && (

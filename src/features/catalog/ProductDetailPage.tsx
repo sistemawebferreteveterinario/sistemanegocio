@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { ArrowLeft, Boxes, History, ImagePlus, Package, Pencil, Plus, Power, Save, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { ArrowLeft, Boxes, Camera, History, ImagePlus, Package, Pencil, Plus, Power, Save, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react'
+import { PhotoDialog } from './photo/PhotoDialog'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -268,8 +269,21 @@ function ProductImage({ storeId, product, canManage }: { storeId: string; produc
     onSuccess: () => { setConfirmRemove(false); toast.success('Imagen quitada.'); refresh() },
     onError: (e) => toast.error(toUserMessage(e)),
   })
+  const [photo, setPhoto] = useState<{ initial: File | null } | null>(null)
+  const [loadingCurrent, setLoadingCurrent] = useState(false)
+  const editCurrent = async () => {
+    if (!url.data) return
+    setLoadingCurrent(true)
+    try {
+      const res = await fetch(url.data)
+      if (!res.ok) throw new Error()
+      const blob = await res.blob()
+      setPhoto({ initial: new File([blob], 'actual.jpg', { type: blob.type || 'image/jpeg' }) })
+    } catch { toast.error('No se pudo abrir la foto actual. Revise el internet.') }
+    finally { setLoadingCurrent(false) }
+  }
   if (!product.image_path && !canManage) return null
-  const busy = upload.isPending || remove.isPending
+  const busy = upload.isPending || remove.isPending || loadingCurrent
   return (
     <Card className="overflow-hidden">
       <div className="relative grid aspect-[4/3] place-items-center bg-mist">
@@ -284,15 +298,20 @@ function ProductImage({ storeId, product, canManage }: { storeId: string; produc
       {canManage && (
         <div className="space-y-2 border-t border-line p-3">
           <input ref={input} type="file" accept="image/*" className="hidden" aria-label="Elegir imagen del producto"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = '' }} />
-          <div className="flex gap-2">
-            <Button variant="secondary" size="sm" className="flex-1" loading={upload.isPending} disabled={busy} icon={<ImagePlus className="size-4" />} onClick={() => input.current?.click()}>
-              {product.image_path ? 'Cambiar imagen' : 'Subir imagen'}
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) setPhoto({ initial: f }); e.target.value = '' }} />
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" size="sm" disabled={busy} icon={<Camera className="size-4" />} onClick={() => setPhoto({ initial: null })}>Tomar foto</Button>
+            <Button variant="secondary" size="sm" loading={upload.isPending} disabled={busy} icon={<ImagePlus className="size-4" />} onClick={() => input.current?.click()}>
+              {product.image_path ? 'Cambiar' : 'Subir imagen'}
             </Button>
             {product.image_path && (
-              <Button variant="ghost" size="sm" aria-label="Quitar imagen" disabled={busy} icon={<Trash2 className="size-4" />} onClick={() => setConfirmRemove(true)} />
+              <Button variant="secondary" size="sm" loading={loadingCurrent} disabled={busy || !url.data} icon={<Sparkles className="size-4" />} onClick={() => void editCurrent()}>Mejorar / editar</Button>
+            )}
+            {product.image_path && (
+              <Button variant="ghost" size="sm" disabled={busy} icon={<Trash2 className="size-4" />} onClick={() => setConfirmRemove(true)}>Quitar</Button>
             )}
           </div>
+          {photo && <PhotoDialog initial={photo.initial} onClose={() => setPhoto(null)} onDone={(f) => { setPhoto(null); upload.mutate(f) }} />}
           <p className="text-center text-xs text-gray-500">Tome una foto o elija una. Se achica sola para ahorrar espacio.</p>
         </div>
       )}

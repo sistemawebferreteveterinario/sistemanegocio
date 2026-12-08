@@ -7,3 +7,6 @@ verify_jwt = true
 [functions.pin-auth]
 # El panel de perfiles se usa sin sesión; la función verifica el token del equipo o el JWT por su cuenta.
 verify_jwt = false
+
+[functions.product-lookup]
+verify_jwt = true

@@ -62,9 +62,11 @@ Antes de aplicarlas, se pueden probar localmente: `npm run test:db`.
 ```bash
 npx supabase functions deploy admin-users
 npx supabase functions deploy pin-auth --no-verify-jwt
+npx supabase functions deploy product-lookup
 ```
 - `admin-users`: crear usuarios (con correo, o solo con código) y cambiar contraseñas. Exige sesión y el permiso `users.manage`.
 - `pin-auth`: panel de perfiles e ingreso con código. Va **sin** verificación de JWT (`verify_jwt = false` en `supabase/config.toml`) porque se usa antes de iniciar sesión; en su lugar exige el token del equipo autorizado (en la base solo se guarda su hash SHA-256) y el código, con bloqueo tras 5, 10 y 15 intentos fallidos. Autorizar un equipo sí exige la sesión de un administrador.
+- `product-lookup`: al registrar un producto nuevo, busca su código de barras en bases públicas y gratuitas (Open Food Facts, Open Pet Food Facts, Open Products Facts y Open Beauty Facts) y propone nombre, marca, descripción y foto. Exige sesión y el permiso `products.manage`; solo envía el código de barras. No necesita claves.
 
 `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` las inyecta Supabase automáticamente. Opcional: restringir CORS a su dominio:
 ```bash

@@ -54,9 +54,13 @@ export async function webDetectorFor(): Promise<DetectorLike> {
   return new BarcodeDetector({ formats: WANTED as never[] }) as unknown as DetectorLike
 }
 
-export async function openWebCamera(): Promise<MediaStream> {
+/** Abre la cámara trasera. `photo`: pide más resolución (para fotos de producto). */
+export async function openWebCamera(photo = false): Promise<MediaStream> {
   try {
-    return await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+    const video: MediaTrackConstraints = photo
+      ? { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }
+      : { facingMode: { ideal: 'environment' } }
+    return await navigator.mediaDevices.getUserMedia({ video, audio: false })
   } catch (e) {
     const name = (e as { name?: string })?.name
     if (name === 'NotAllowedError') {
