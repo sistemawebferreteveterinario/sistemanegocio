@@ -186,4 +186,4 @@ export async function fetchTicketStore(storeId: string) {
 }
 
 export const PAYMENT_LABEL: Record<string, string> = { cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia' }
-export const TYPE_LABEL: Record<string, string> = { cash: 'Contado', credit: 'Crédito', mixed: 'Abono + crédito' }
+export const TYPE_LABEL: Record<string, string> = { cash: 'Contado', credit: 'Crédito', mixed: 'Pagó una parte + crédito' }

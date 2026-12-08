@@ -15,6 +15,7 @@ import { todayIn } from '@/features/customers/shared'
 import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { cn } from '@/lib/cn'
+import { PAYMENT_METHOD_LABELS } from '@/features/dashboard/labels'
 import { rangeDays, rangeFor } from './range'
 import { DailyBars, Metric, periodLabel, RangeFilter, SectionTitle, ShareRow, type DateRange } from './components'
 import { ExportButtons } from './export/ExportButtons'
@@ -105,13 +106,16 @@ function SalesReportView({ range }: { range: DateRange }) {
   return (
     <div className="space-y-4">
       <div className="flex justify-end"><ExportButtons build={() => salesDoc(d, ctx)} /></div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        {/* Igual que el panel principal: lo cobrado no incluye el crédito; los abonos sí. */}
-        <Metric tone="dark" label="Cobrado" value={formatMoney(t.paid + d.collections.total, sym)} hint={`Contado ${formatMoney(t.paid, sym)} + abonos ${formatMoney(d.collections.total, sym)}`} />
-        <Metric label="Vendido al crédito" value={formatMoney(t.credit, sym)} tone={t.credit > 0 ? 'warn' : undefined} hint={`${t.credit_count} ${t.credit_count === 1 ? 'venta' : 'ventas'} al crédito · aparte, no suma a lo cobrado`} />
-        {d.cost_visible
-          ? <Metric label="Ganancia cobrada" value={formatMoney(t.profit, sym)} hint={(t.profit_pending ?? 0) > 0 ? `Falta cobrar ${formatMoney(t.profit_pending, sym)} de ganancia` : 'Contado + abonos recibidos'} />
-          : <Metric label="Descuentos" value={formatMoney(t.discounts, sym)} />}
+      {/* Igual que el panel: contado + abonos = cobrado; el crédito va aparte. */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="sales-metrics">
+        <Metric label="Ventas de contado" value={formatMoney(t.paid, sym)} hint="Dinero recibido al vender" />
+        <Metric label="Abonos recibidos" value={formatMoney(d.collections.total, sym)} hint={`${d.collections.count} ${d.collections.count === 1 ? 'abono' : 'abonos'} de clientes a créditos`} />
+        <Metric tone="dark" label="Cobrado total" value={formatMoney(t.paid + d.collections.total, sym)} hint="Contado + abonos: todo lo que entró" />
+        <Metric label="Vendido al crédito" value={formatMoney(t.credit, sym)} tone={t.credit > 0 ? 'warn' : undefined} hint={`${t.credit_count} ${t.credit_count === 1 ? 'venta' : 'ventas'} al crédito · aún no cobrado`} />
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {d.cost_visible && <Metric label="Ganancia cobrada" value={formatMoney(t.profit, sym)} hint={(t.profit_pending ?? 0) > 0 ? `Falta cobrar ${formatMoney(t.profit_pending, sym)} de ganancia` : 'Contado + abonos recibidos'} />}
+        <Metric label="Descuentos" value={formatMoney(t.discounts, sym)} />
       </div>
       {d.cost_visible && (
         <p className="rounded-lg bg-mist px-3 py-2 text-xs text-graphite" data-testid="profit-note">
@@ -179,9 +183,28 @@ function SalesReportView({ range }: { range: DateRange }) {
           ]} />
         </Card>
       </div>
+
+      <Card data-testid="payments-list">
+        <div className="p-4 pb-0">
+          <SectionTitle aside={<span className="text-xs text-gray-500">Pagos de clientes a sus créditos · no son ventas nuevas</span>}>Abonos recibidos</SectionTitle>
+        </div>
+        {d.collections_list.length === 0
+          ? <p className="p-4 text-sm text-gray-500">No hubo abonos en este periodo.</p>
+          : <DataTable rows={d.collections_list} rowKey={(r) => r.id} columns={[
+              { header: 'Fecha', cell: (r) => <span className="whitespace-nowrap">{formatDateTime(r.at, store.timezone)}</span> },
+              { header: 'Recibo', cell: (r) => <span className="whitespace-nowrap">{receiptLabel(r)}</span> },
+              { header: 'Cliente', cell: (r) => r.customer ?? '—', mobile: 'title' },
+              { header: 'Forma de pago', cell: (r) => PAYMENT_METHOD_LABELS[r.method] ?? r.method },
+              { header: 'Atendió', cell: (r) => r.cashier ?? '—' },
+              { header: 'Monto', cell: (r) => <span className="font-semibold">{formatMoney(r.amount, sym)}</span>, align: 'right', mobile: 'value' },
+            ]}
+            footer={['Total', '', '', '', '', formatMoney(d.collections.total, sym)]} />}
+      </Card>
     </div>
   )
 }
+
+const receiptLabel = (r: { number: number; code: string | null }) => r.code ?? `R-${String(r.number).padStart(6, '0')}`
 
 // ---------------------------------------------------------------------
 // Productos

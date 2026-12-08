@@ -23,6 +23,7 @@ const base = (ctx: DocContext, title: string, file: string): Omit<ReportDoc, 'me
 })
 
 const r2 = (n: number) => Math.round(n * 100) / 100
+const METHOD: Record<string, string> = { cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia' }
 /** «1 venta», «3 ventas». */
 const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 const sum = <T>(rows: T[], f: (r: T) => number | null | undefined) => r2(rows.reduce((a, r) => a + (f(r) ?? 0), 0))
@@ -99,11 +100,21 @@ export function salesDoc(d: SalesReport, ctx: DocContext): ReportDoc {
     rows: d.by_seller.map((s) => [s.name ?? 'Usuario', s.count, s.credit, s.total, t.total > 0 ? Math.round((s.total / t.total) * 1000) / 10 : 0]),
     totals: ['Total', t.count, t.credit, t.total, t.total > 0 ? 100 : 0],
   })
+  tables.push({
+    title: 'Abonos recibidos',
+    columns: [{ header: 'Fecha', kind: 'datetime', width: 18 }, { header: 'Recibo', kind: 'text' }, { header: 'Cliente', kind: 'text', width: 28 },
+      { header: 'Forma de pago', kind: 'text' }, { header: 'Atendió', kind: 'text' }, { header: 'Monto', kind: 'money' }],
+    rows: d.collections_list.map((c) => [c.at, c.code ?? `R-${String(c.number).padStart(6, '0')}`, c.customer ?? '', METHOD[c.method] ?? c.method, c.cashier ?? '', c.amount]),
+    totals: ['Total', n(d.collections.count, 'abono', 'abonos'), '', '', '', d.collections.total],
+    note: 'Pagos de clientes a sus créditos. Suman a lo cobrado, no son ventas nuevas.',
+  })
   return {
     ...base(ctx, 'Reporte de ventas', 'ventas'),
     metrics: [
-      { label: 'Cobrado', value: r2(t.paid + d.collections.total), kind: 'money', hint: `Contado ${formatMoney(t.paid, ctx.currency)} + abonos ${formatMoney(d.collections.total, ctx.currency)}` },
-      { label: 'Vendido al crédito', value: t.credit, kind: 'money', hint: `${n(t.credit_count, 'venta', 'ventas')} al crédito · aparte, no suma a lo cobrado` },
+      { label: 'Ventas de contado', value: t.paid, kind: 'money', hint: 'Dinero recibido al vender' },
+      { label: 'Abonos recibidos', value: d.collections.total, kind: 'money', hint: `${n(d.collections.count, 'abono', 'abonos')} de clientes a créditos` },
+      { label: 'Cobrado total', value: r2(t.paid + d.collections.total), kind: 'money', hint: 'Contado + abonos: todo lo que entró' },
+      { label: 'Vendido al crédito', value: t.credit, kind: 'money', hint: `${n(t.credit_count, 'venta', 'ventas')} al crédito · aún no cobrado` },
       ...(cost ? [
         { label: 'Ganancia cobrada', value: t.profit, kind: 'money' as const, hint: 'Contado + la parte de los abonos recibidos. El crédito suma cuando el cliente abona.' },
         { label: 'Ganancia que vino de abonos', value: t.profit_from_payments, kind: 'money' as const, hint: 'Incluida en la ganancia cobrada' },
@@ -111,7 +122,6 @@ export function salesDoc(d: SalesReport, ctx: DocContext): ReportDoc {
         { label: 'Ganancia por cobrar', value: t.profit_pending, kind: 'money' as const, hint: 'De las ventas al crédito de este periodo' },
       ] : []),
       { label: 'Descuentos', value: t.discounts, kind: 'money' },
-      { label: 'Abonos recibidos', value: d.collections.total, kind: 'money', hint: `${n(d.collections.count, 'abono', 'abonos')} de clientes` },
       { label: 'Ventas anuladas', value: d.voided.total, kind: 'money', hint: `${n(d.voided.count, 'anulada', 'anuladas')} (no suman)` },
       ...(cost ? [{ label: 'Costo de lo vendido', value: t.cost, kind: 'money' as const, hint: 'A costo promedio' }] : []),
     ],

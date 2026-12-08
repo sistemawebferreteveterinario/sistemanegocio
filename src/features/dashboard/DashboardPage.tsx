@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  AlertTriangle, ArrowDownRight, ArrowUpRight, Boxes, ClipboardList, CreditCard, HandCoins, Package, PackagePlus,
+  AlertTriangle, ArrowDownRight, ArrowUpRight, Banknote, Boxes, CalendarDays, ClipboardList, CreditCard, HandCoins, Package, PackagePlus,
   ShoppingCart, TrendingUp, Truck, UserPlus, Users, Wallet, type LucideIcon,
 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -16,7 +16,9 @@ import { CURRENT_PHASE } from '@/components/layout/navigation'
 import { useAuth, useStore } from '@/features/auth/useAuth'
 import type { Permission } from '@/features/auth/permissions'
 import { toUserMessage } from '@/lib/errors'
-import { formatDateTime, formatMoney, formatQty } from '@/lib/format'
+import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
+import { cn } from '@/lib/cn'
+import { todayIn } from '@/features/customers/shared'
 import { fetchDashboardSummary, fetchLowStock, fetchRecentMovements, fetchRecentPayments, fetchRecentSales } from './dashboard.service'
 import { MOVEMENT_LABELS, PAYMENT_METHOD_LABELS, SALE_TYPE_LABELS } from './labels'
 
@@ -34,9 +36,19 @@ export function DashboardPage() {
   const store = useStore()
   const { can, context } = useAuth()
   const sym = store.currency_symbol
-  const summary = useQuery({ queryKey: ['dashboard', store.store_id], queryFn: () => fetchDashboardSummary(store.store_id), refetchInterval: 60_000 })
+  const today = todayIn(store.timezone)
+  const [day, setDay] = useState(today)
+  const isToday = day === today
+  const summary = useQuery({
+    queryKey: ['dashboard', store.store_id, day],
+    queryFn: () => fetchDashboardSummary(store.store_id, isToday ? undefined : day),
+    refetchInterval: isToday ? 60_000 : false,
+  })
   const firstName = (context?.profile?.full_name ?? '').split(' ')[0]
   const s = summary.data
+  const own = s?.scope === 'own'
+  const dayName = isToday ? 'hoy' : day === addDays(today, -1) ? 'ayer' : `el ${formatDate(day, store.timezone)}`
+  const count = (n: number | undefined, one: string, many: string) => (n === undefined ? undefined : `${n} ${n === 1 ? one : many}`)
 
   return (
     <>
@@ -47,24 +59,48 @@ export function DashboardPage() {
 
       {summary.error && <Alert tone="error" className="mb-6">{toUserMessage(summary.error)}</Alert>}
 
-      <section aria-label="Indicadores" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 [&>:first-child]:col-span-2 sm:[&>:first-child]:col-span-1">
-        <StatCard
-          tone="brand"
-          label={s?.scope === 'own' ? 'Lo que cobré hoy' : 'Cobrado hoy'}
-          icon={ShoppingCart}
-          loading={summary.isLoading}
-          value={formatMoney(s ? s.sales_today_cash + s.payments_today : undefined, sym)}
-          hint={s ? `Contado ${formatMoney(s.sales_today_cash, sym)} + abonos ${formatMoney(s.payments_today, sym)} · ${s.sales_today_count} ${s.sales_today_count === 1 ? 'venta' : 'ventas'}` : undefined}
-        />
-        <StatCard label={s?.scope === 'own' ? 'Mi crédito de hoy' : 'Vendido al crédito hoy'} icon={CreditCard} loading={summary.isLoading}
-          value={formatMoney(s?.sales_today_credit, sym)} hint="Aparte: suma a lo cobrado cuando el cliente abona" />
+      {/* Lo que entró en el día elegido: contado + abonos = cobrado; el crédito va aparte. */}
+      <section aria-label="Resumen del día" className="rounded-[var(--radius-card)] border border-line bg-white p-3 shadow-[var(--shadow-card)] sm:p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold sm:text-lg">
+            {own ? 'Lo que cobré' : 'Lo que entró'} {dayName}
+          </h2>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Elegir día">
+            {[{ label: 'Hoy', value: today }, { label: 'Ayer', value: addDays(today, -1) }].map((b) => (
+              <button key={b.label} type="button" onClick={() => setDay(b.value)} aria-pressed={day === b.value}
+                className={cn('h-9 rounded-full border px-4 text-sm font-medium', day === b.value ? 'border-ink bg-ink text-white' : 'border-line bg-white text-graphite hover:bg-mist')}>
+                {b.label}
+              </button>
+            ))}
+            <label className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-white px-3 text-sm">
+              <CalendarDays className="size-4 text-gray-500" aria-hidden="true" />
+              <span className="sr-only">Otro día</span>
+              <input type="date" value={day} max={today} data-testid="dashboard-day"
+                onChange={(e) => { if (e.target.value && e.target.value <= today) setDay(e.target.value) }}
+                className="bg-transparent text-sm outline-none" />
+            </label>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          <StatCard label="Ventas de contado" icon={Banknote} loading={summary.isLoading}
+            value={formatMoney(s?.sales_today_cash, sym)} hint={count(s?.sales_today_cash_count, 'venta pagada', 'ventas pagadas') ?? 'Dinero recibido al vender'} />
+          <StatCard label="Abonos de clientes" icon={HandCoins} loading={summary.isLoading}
+            value={formatMoney(s?.payments_today, sym)} hint={count(s?.payments_today_count, 'abono a créditos', 'abonos a créditos') ?? 'Pagos a créditos'} />
+          <StatCard tone="brand" label={`Cobrado ${dayName}`} icon={Wallet} loading={summary.isLoading}
+            value={formatMoney(s ? s.sales_today_cash + s.payments_today : undefined, sym)} hint="Contado + abonos: todo lo que entró" />
+          <StatCard label="Vendido al crédito" icon={CreditCard} loading={summary.isLoading}
+            value={formatMoney(s?.sales_today_credit, sym)} hint="Aparte: aún no se cobra; suma cuando el cliente abona" />
+        </div>
+      </section>
+
+      <section aria-label="Indicadores" className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {s?.financials_visible !== false && (
           <>
             <StatCard label="Cobrado del mes" icon={TrendingUp} loading={summary.isLoading}
               value={formatMoney(s?.sales_month_cash != null ? s.sales_month_cash + (s.payments_month ?? 0) : s?.sales_month_total, sym)}
               hint={s?.sales_month_cash != null ? `Contado ${formatMoney(s.sales_month_cash, sym)} + abonos ${formatMoney(s.payments_month ?? 0, sym)} · al crédito ${formatMoney(s.sales_month_credit ?? 0, sym)}` : undefined} />
             <StatCard label="Ganancia cobrada (mes)" icon={Wallet} loading={summary.isLoading} value={formatMoney(s?.profit_month_estimate, sym)}
-              hint={s?.profit_today != null ? `Hoy ${formatMoney(s.profit_today, sym)} · el crédito suma al abonar` : 'El crédito suma cuando el cliente abona'} />
+              hint={s?.profit_today != null ? `${isToday ? 'Hoy' : `El día elegido`} ${formatMoney(s.profit_today, sym)} · el crédito suma al abonar` : 'El crédito suma cuando el cliente abona'} />
             <StatCard label="Compras del mes" icon={Truck} loading={summary.isLoading} value={formatMoney(s?.purchases_month_total, sym)} />
           </>
         )}
@@ -220,4 +256,11 @@ function RecentPayments({ storeId, sym, tz }: { storeId: string; sym: string; tz
       ))}
     </ListCard>
   )
+}
+
+/** Suma días a una fecha AAAA-MM-DD. */
+function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
 }

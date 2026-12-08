@@ -46,6 +46,12 @@ export const dashboardSummarySchema = z.object({
   sales_today_cash: z.coerce.number().default(0),
   sales_today_credit: z.coerce.number().default(0),
   payments_today: z.coerce.number().default(0),
+  // Día consultado (por defecto hoy) y cuántas ventas/abonos hubo.
+  date: z.string().optional(),
+  is_today: z.boolean().default(true),
+  sales_today_cash_count: z.coerce.number().optional(),
+  sales_today_credit_count: z.coerce.number().optional(),
+  payments_today_count: z.coerce.number().optional(),
   sales_month_cash: z.coerce.number().nullable().optional(),
   sales_month_credit: z.coerce.number().nullable().optional(),
   payments_month: z.coerce.number().nullable().optional(),

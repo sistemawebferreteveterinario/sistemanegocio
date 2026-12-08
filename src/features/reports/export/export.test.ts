@@ -17,6 +17,7 @@ const sales: SalesReport = {
   collections: { count: 1, total: 50, cash: 50, card: 0, transfer: 0 },
   by_day: [day('2026-01-15', 400), day('2026-01-20', 254, 200), day('2026-03-02', 600)],
   by_seller: [{ user_id: 'u1', name: 'Ana', count: 6, total: 1254, credit: 200 }],
+  collections_list: [{ id: 'p1', number: 7, code: null, at: '2026-01-20T15:00:00Z', customer: 'Juan Pérez', method: 'cash', amount: 50, cashier: 'Ana' }],
 }
 
 describe('agrupación por mes', () => {
@@ -36,7 +37,9 @@ describe('reporte de ventas exportable', () => {
     expect(doc.metrics.find((m) => m.label === 'Ganancia cobrada')?.value).toBe(250.5)
     expect(doc.metrics.find((m) => m.label === 'Ganancia de lo vendido')?.value).toBe(286.12)
     expect(doc.metrics.find((m) => m.label === 'Ganancia por cobrar')?.value).toBe(45.62)
-    expect(doc.tables.map((t) => t.title)).toEqual(['Cómo pagaron', 'Ventas por mes', 'Ventas por día', 'Ventas por vendedor'])
+    expect(doc.tables.map((t) => t.title)).toEqual(['Cómo pagaron', 'Ventas por mes', 'Ventas por día', 'Ventas por vendedor', 'Abonos recibidos'])
+    expect(doc.metrics.slice(0, 4).map((m) => [m.label, m.value])).toEqual([['Ventas de contado', 1054], ['Abonos recibidos', 50], ['Cobrado total', 1104], ['Vendido al crédito', 200]])
+    expect(doc.tables[4]!.rows[0]).toEqual(['2026-01-20T15:00:00Z', 'R-000007', 'Juan Pérez', 'Efectivo', 'Ana', 50])
     const porDia = doc.tables[2]!
     expect(porDia.rows).toHaveLength(3)
     expect(porDia.totals?.[4]).toBe(1254)
@@ -69,7 +72,7 @@ describe('Excel', () => {
   })
   it('una hoja de resumen más una por tabla, con totales al final', () => {
     const sheets = buildSheets(salesDoc(sales, ctx))
-    expect(sheets.map((s) => s.sheet)).toEqual(['Resumen', 'Cómo pagaron', 'Ventas por mes', 'Ventas por día', 'Ventas por vendedor'])
+    expect(sheets.map((s) => s.sheet)).toEqual(['Resumen', 'Cómo pagaron', 'Ventas por mes', 'Ventas por día', 'Ventas por vendedor', 'Abonos recibidos'])
     const dia = sheets[3]!
     const last = dia.data[dia.data.length - 1]!
     expect(last[0]).toMatchObject({ value: 'Total', fontWeight: 'bold' })

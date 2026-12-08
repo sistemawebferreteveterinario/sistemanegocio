@@ -2,8 +2,9 @@ import { getSupabase } from '@/lib/supabase'
 import { AppError, unwrap } from '@/lib/errors'
 import { dashboardSummarySchema, type DashboardSummary } from '@/types/domain'
 
-export async function fetchDashboardSummary(storeId: string): Promise<DashboardSummary> {
-  const { data, error } = await getSupabase().rpc('dashboard_summary', { p_store_id: storeId })
+/** Resumen del panel para un día (AAAA-MM-DD); sin día, el de hoy. */
+export async function fetchDashboardSummary(storeId: string, day?: string): Promise<DashboardSummary> {
+  const { data, error } = await getSupabase().rpc('dashboard_summary', day ? { p_store_id: storeId, p_date: day } : { p_store_id: storeId })
   if (error) throw error
   const parsed = dashboardSummarySchema.safeParse(data)
   if (!parsed.success) throw new AppError('Respuesta del panel con formato inesperado.')

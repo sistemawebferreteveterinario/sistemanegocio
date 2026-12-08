@@ -24,6 +24,8 @@ export const salesTotalsSchema = z.object({
   paid: num,
   credit: num,
   by_method: z.object({ cash: num, card: num, transfer: num }),
+  /** Abonos de clientes del periodo (aparte de las ventas). */
+  payments: z.object({ count: num, total: num, cash: num, card: num, transfer: num }).default({ count: 0, total: 0, cash: 0, card: 0, transfer: 0 }),
 })
 export type SalesTotals = z.infer<typeof salesTotalsSchema>
 export const fetchSalesTotals = (storeId: string, from: string, to: string) =>
@@ -47,6 +49,11 @@ export const salesReportSchema = z.object({
   collections: z.object({ count: num, total: num, cash: num, card: num, transfer: num }),
   by_day: z.array(z.object({ day: z.string(), count: num, total: num, cash_total: num, credit: num, paid: num.default(0), collections: num.default(0), profit: nnum })),
   by_seller: z.array(z.object({ user_id: z.string(), name: z.string().nullable(), count: num, total: num, credit: num })),
+  /** Cada abono recibido en el periodo, aparte de las ventas. */
+  collections_list: z.array(z.object({
+    id: z.string(), number: num, code: z.string().nullable(), at: z.string(), customer: z.string().nullable(),
+    method: z.string(), amount: num, cashier: z.string().nullable(),
+  })).default([]),
 })
 export type SalesReport = z.infer<typeof salesReportSchema>
 export const fetchSalesReport = (storeId: string, from: string, to: string) =>

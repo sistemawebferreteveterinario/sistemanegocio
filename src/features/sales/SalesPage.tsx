@@ -1,7 +1,7 @@
 import { useDeferredValue, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, ClipboardList, Search, ShoppingCart } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ClipboardList, HandCoins, Search, ShoppingCart } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -12,7 +12,9 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { DataTable } from '@/components/ui/DataTable'
 import { SelectField, TextField } from '@/components/ui/Field'
 import { useAuth, useStore } from '@/features/auth/useAuth'
-import { todayIn } from '@/features/customers/shared'
+import { openReceipt, todayIn } from '@/features/customers/shared'
+import { fetchPayments } from '@/features/customers/customers.service'
+import { PAYMENT_METHOD_LABELS } from '@/features/dashboard/labels'
 import { Metric, RangeFilter, type DateRange } from '@/features/reports/components'
 import { rangeFor } from '@/features/reports/range'
 import { fetchSalesTotals } from '@/features/reports/reports.service'
@@ -22,11 +24,13 @@ import { cn } from '@/lib/cn'
 import { fetchSales, type SaleFilters } from './sales.service'
 
 const PAGE_SIZE = 25
-const TYPES: Array<{ key: SaleFilters['type']; label: string }> = [
+type View = SaleFilters['type'] | 'payments'
+const TYPES: Array<{ key: View; label: string }> = [
   { key: 'all', label: 'Todas' },
   { key: 'cash', label: 'De contado' },
   { key: 'credit', label: 'Al crédito' },
-  { key: 'mixed', label: 'Abono + crédito' },
+  { key: 'mixed', label: 'Pagó una parte + crédito' },
+  { key: 'payments', label: 'Abonos de clientes' },
 ]
 
 export function SalesPage() {
@@ -37,7 +41,8 @@ export function SalesPage() {
   const [range, setRange] = useState<DateRange>({ key: 'today', ...rangeFor('today', today) })
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<SaleFilters['status']>('all')
-  const [type, setType] = useState<SaleFilters['type']>('all')
+  const [view, setView] = useState<View>('all')
+  const type: SaleFilters['type'] = view === 'payments' ? 'all' : view
   const [page, setPage] = useState(0)
   const deferred = useDeferredValue(search)
   const filters: SaleFilters = { search: deferred, status, type, from: range.from, to: range.to, page, pageSize: PAGE_SIZE }
@@ -45,6 +50,7 @@ export function SalesPage() {
     queryKey: ['sales', store.store_id, filters],
     queryFn: () => fetchSales(store.store_id, filters, store.timezone),
     placeholderData: keepPreviousData,
+    enabled: view !== 'payments',
   })
   const totals = useQuery({
     queryKey: ['sales', store.store_id, 'totals', range.from, range.to],
@@ -67,23 +73,26 @@ export function SalesPage() {
       <div className="mb-4"><RangeFilter value={range} today={today} onChange={reset(setRange)} /></div>
 
       {totals.error ? <Alert tone="error" className="mb-4">{toUserMessage(totals.error)}</Alert> : (
-        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-          {/* Contado y crédito por separado, igual que el panel principal. */}
-          <Metric tone="dark" label="De contado" value={t ? formatMoney(t.paid, sym) : '…'}
+        // Igual que el panel: contado + abonos = cobrado; el crédito va aparte.
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="sales-totals">
+          <Metric label="Ventas de contado" value={t ? formatMoney(t.paid, sym) : '…'}
             hint={t ? `Efectivo ${formatMoney(t.by_method.cash, sym)} · Tarjeta ${formatMoney(t.by_method.card, sym)} · Transf. ${formatMoney(t.by_method.transfer, sym)}` : undefined} />
-          <Metric label="Vendido al crédito" value={t ? formatMoney(t.credit, sym) : '…'} tone={t && t.credit > 0 ? 'warn' : undefined} hint={t ? `${t.credit_count} ${t.credit_count === 1 ? 'venta' : 'ventas'} al crédito · aparte, suma al cobrar` : undefined} />
-          <Metric label="Pagadas completas" value={t ? String(t.cash_count) : '…'} hint={t ? `${formatMoney(t.cash_total, sym)} sin saldo pendiente` : undefined} />
+          <Metric label="Abonos de clientes" value={t ? formatMoney(t.payments.total, sym) : '…'}
+            hint={t ? `${t.payments.count} ${t.payments.count === 1 ? 'abono' : 'abonos'} · Efectivo ${formatMoney(t.payments.cash, sym)} · Tarjeta ${formatMoney(t.payments.card, sym)} · Transf. ${formatMoney(t.payments.transfer, sym)}` : undefined} />
+          <Metric tone="dark" label="Cobrado total" value={t ? formatMoney(t.paid + t.payments.total, sym) : '…'} hint="Contado + abonos: todo lo que entró" />
+          <Metric label="Vendido al crédito" value={t ? formatMoney(t.credit, sym) : '…'} tone={t && t.credit > 0 ? 'warn' : undefined} hint={t ? `${t.credit_count} ${t.credit_count === 1 ? 'venta' : 'ventas'} al crédito · aún no cobrado` : undefined} />
         </div>
       )}
 
-      <div className="mb-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Tipo de venta">
-        {TYPES.map((x) => (
-          <button key={x.key} type="button" aria-pressed={type === x.key} onClick={() => reset(setType)(x.key)}
-            className={cn('shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium', type === x.key ? 'border-brand bg-brand text-ink' : 'border-line bg-white text-graphite hover:border-gray-400')}>
+      <div className="mb-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Qué mostrar">
+        {TYPES.filter((x) => x.key !== 'payments' || can('customers.view')).map((x) => (
+          <button key={x.key} type="button" aria-pressed={view === x.key} onClick={() => reset(setView)(x.key)}
+            className={cn('shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium', view === x.key ? 'border-brand bg-brand text-ink' : 'border-line bg-white text-graphite hover:border-gray-400')}>
             {x.label}
           </button>
         ))}
       </div>
+      {view === 'payments' ? <PaymentsList range={range} /> : <>
       <Card className="mb-4 grid gap-3 p-4 sm:grid-cols-2">
         <div className="relative">
           <TextField label="N.º de factura" type="search" value={search} onChange={(e) => reset(setSearch)(e.target.value)} placeholder="Código" className="pl-9" />
@@ -123,12 +132,54 @@ export function SalesPage() {
           </>
         )}
       </Card>
+      </>}
     </>
+  )
+}
+
+/** Abonos de clientes del periodo: pagos a créditos, aparte de las ventas. */
+function PaymentsList({ range }: { range: DateRange }) {
+  const store = useStore()
+  const sym = store.currency_symbol
+  const [page, setPage] = useState(0)
+  const q = useQuery({
+    queryKey: ['payments', store.store_id, 'sales-view', range.from, range.to, page],
+    queryFn: () => fetchPayments(store.store_id, { status: 'applied', from: range.from, to: range.to, page, pageSize: PAGE_SIZE }, store.timezone),
+    placeholderData: keepPreviousData,
+  })
+  const total = q.data?.total ?? 0
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  return (
+    <Card data-testid="sales-payments">
+      <p className="border-b border-line px-4 py-3 text-sm text-gray-600">Pagos que hicieron los clientes a sus créditos. Suman a lo cobrado, pero no son ventas nuevas.</p>
+      {q.isLoading ? <Spinner className="m-6" /> : q.error ? <Alert tone="error" className="m-4">{toUserMessage(q.error)}</Alert> : total === 0 ? (
+        <EmptyState icon={HandCoins} title="Sin abonos" description="No hubo abonos de clientes en este periodo." />
+      ) : (
+        <>
+          <DataTable rows={q.data?.rows ?? []} rowKey={(p) => p.id} onRowClick={(p) => openReceipt(p.id, false)}
+            columns={[
+              { header: 'Recibo', cell: (p) => <span className="font-medium">{p.code ?? p.offline_code ?? `R-${String(p.payment_number).padStart(6, '0')}`}</span> },
+              { header: 'Fecha', cell: (p) => <span className="whitespace-nowrap text-gray-600">{formatDateTime(p.created_at, store.timezone)}</span> },
+              { header: 'Cliente', cell: (p) => p.customer_name, mobile: 'title' },
+              { header: 'Forma de pago', cell: (p) => PAYMENT_METHOD_LABELS[p.method] ?? p.method },
+              { header: 'Monto', cell: (p) => <span className="font-medium">{formatMoney(p.amount, sym)}</span>, align: 'right', mobile: 'value' },
+            ]} />
+          <div className="flex items-center justify-between border-t border-line px-4 py-3 text-sm text-gray-600">
+            <span>{total} {total === 1 ? 'abono' : 'abonos'}</span>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="secondary" aria-label="Página anterior" disabled={page === 0} onClick={() => setPage((p) => p - 1)} icon={<ChevronLeft className="size-4" />} />
+              <span className="tabular">{page + 1} / {pages}</span>
+              <Button size="sm" variant="secondary" aria-label="Página siguiente" disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)} icon={<ChevronRight className="size-4" />} />
+            </div>
+          </div>
+        </>
+      )}
+    </Card>
   )
 }
 
 function TypeBadge({ type }: { type: string }) {
   if (type === 'cash') return <Badge tone="success">Contado</Badge>
   if (type === 'credit') return <Badge tone="warning">Crédito</Badge>
-  return <Badge tone="brand">Abono + crédito</Badge>
+  return <Badge tone="brand">Parte + crédito</Badge>
 }
