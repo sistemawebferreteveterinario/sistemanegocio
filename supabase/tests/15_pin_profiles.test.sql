@@ -52,12 +52,13 @@ select tests.eq(public.get_my_context()#>>'{stores,0,login_kind}', 'email', 'con
 select tests.login('f1000000-0000-0000-0000-00000000000b');
 select tests.throws(format($q$select public.list_store_users(%L)$q$, :'st'), '42501', 'Ana no ve la gestión de usuarios');
 select tests.throws(format($q$select public.set_member_pin(%L, %L, '8642')$q$, :'st', :'luis'), '42501', 'Ana no cambia el código de otro');
-select tests.lives(format($q$select public.set_member_pin(%L, %L, '8642')$q$, :'st', :'ana'), 'Ana cambia su propio código');
+select tests.throws(format($q$select public.set_member_pin(%L, %L, '8642')$q$, :'st', :'ana'), '42501', 'Ana no cambia su propio código (solo el administrador)');
 select tests.eq(public.get_my_context()#>>'{stores,0,login_kind}', 'pin', 'contexto de Ana: ingreso con código');
 select tests.eq(public.get_my_context()#>>'{stores,0,role_name}', 'Usuario', 'el rol personal se muestra como «Usuario»');
 select tests.throws(format($q$select public.save_member_access(%L, %L, 'Ana', true, null)$q$, :'st', :'ana'), '42501', 'Ana no puede darse permisos');
 
 select tests.login('f1000000-0000-0000-0000-00000000000a');
+select tests.lives(format($q$select public.set_member_pin(%L, %L, '8642')$q$, :'st', :'ana'), 'el administrador cambia el código de Ana');
 reset role;
 
 -- Equipo autorizado ---------------------------------------------------------

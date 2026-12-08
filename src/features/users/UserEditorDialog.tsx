@@ -10,7 +10,7 @@ import { AppError, toUserMessage } from '@/lib/errors'
 import { cn } from '@/lib/cn'
 import { setMemberPin } from '@/features/auth/pin.service'
 import { AREAS, TEMPLATES, matchTemplate, pinProblem, toggle } from './access'
-import { createPinUser, saveMemberAccess, type StoreUser } from './users.service'
+import { createPinUser, saveMemberAccess, saveMemberProfile, type StoreUser } from './users.service'
 
 function PinInput({ label, value, onChange, show, error, autoFocus }: { label: string; value: string; onChange: (v: string) => void; show: boolean; error?: string; autoFocus?: boolean }) {
   return (
@@ -34,6 +34,7 @@ export function UserEditorDialog({ storeId, user, isSelf, onClose, onSaved }: Pr
   const toast = useToast()
   const creating = user === null
   const [name, setName] = useState(user?.full_name ?? '')
+  const [phone, setPhone] = useState(user?.phone ?? '')
   const [admin, setAdmin] = useState(user?.is_admin ?? false)
   const [perms, setPerms] = useState<Set<string>>(() => new Set(user && !user.is_admin ? user.permissions : TEMPLATES[0]!.permissions))
   const [pin, setPin] = useState('')
@@ -47,6 +48,9 @@ export function UserEditorDialog({ storeId, user, isSelf, onClose, onSaved }: Pr
   const pinError = changePin ? (pin.length === 0 ? (creating ? 'Escriba un código de 4 números' : 'Escriba el nuevo código') : pinProblem(pin)) : null
   const pin2Error = changePin && !pinError && pin2 !== pin ? 'Los códigos no coinciden' : null
   const nameError = name.trim().length < 2 ? 'Escriba el nombre' : null
+  const phoneError = !/^[0-9+\-\s()]*$/.test(phone) || phone.trim().length > 40 ? 'Solo números y símbolos telefónicos' : null
+  // El teléfono del administrador principal solo lo cambia él mismo (desde «Mi perfil»).
+  const canEditPhone = !!user && (!user.is_owner || isSelf)
   const permsError = !admin && perms.size === 0 ? 'Marque al menos un permiso' : null
   // El código del administrador principal solo lo cambia él mismo (desde «Mi perfil»).
   const canChangePin = !user || (!user.is_owner && !isSelf)
@@ -54,7 +58,7 @@ export function UserEditorDialog({ storeId, user, isSelf, onClose, onSaved }: Pr
   const save = useSafeMutation({
     mutationFn: async () => {
       setTried(true)
-      if (nameError || pinError || pin2Error || (!accessLocked && permsError)) throw new AppError('Revise los datos marcados en rojo.')
+      if (nameError || (canEditPhone && phoneError) || pinError || pin2Error || (!accessLocked && permsError)) throw new AppError('Revise los datos marcados en rojo.')
       const input = { storeId, fullName: name.trim(), admin, permissions: [...perms] }
       if (creating) {
         await createPinUser({ ...input, pin })
@@ -62,6 +66,7 @@ export function UserEditorDialog({ storeId, user, isSelf, onClose, onSaved }: Pr
       }
       if (accessLocked) await saveMemberAccess(user.member_id, { ...input, admin: user.is_admin, permissions: user.permissions })
       else await saveMemberAccess(user.member_id, input)
+      if (canEditPhone && phone.trim() !== (user.phone ?? '')) await saveMemberProfile(storeId, user.member_id, name, phone)
       if (changePin) await setMemberPin(storeId, user.member_id, pin)
     },
     onSuccess: () => {
@@ -88,6 +93,10 @@ export function UserEditorDialog({ storeId, user, isSelf, onClose, onSaved }: Pr
         <section className="grid gap-4 sm:grid-cols-2">
           <TextField label="Nombre" value={name} maxLength={60} autoFocus={creating} placeholder="Ej. María López"
             error={tried ? nameError ?? undefined : undefined} onChange={(e) => setName(e.target.value)} />
+          {canEditPhone && (
+            <TextField label="Teléfono" type="tel" value={phone} maxLength={40} placeholder="Opcional" data-testid="user-phone"
+              error={tried ? phoneError ?? undefined : undefined} onChange={(e) => setPhone(e.target.value)} />
+          )}
           <div>
             {!changePin ? (
               canChangePin ? (

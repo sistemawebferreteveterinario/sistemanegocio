@@ -13,10 +13,14 @@ import { toUserMessage } from '@/lib/errors'
 import { cn } from '@/lib/cn'
 import { CameraScanner, type ScanFeedback } from './CameraScanner'
 import { cameraKind, isPhoneLike } from './camera'
-import { linkQrText, linkTopic, newLinkCode, parseLinkQr, realtimeTransport, startGuest, startHost, type Guest, type Host } from './link'
+import { linkQrText, linkTopic, parseLinkQr, realtimeTransport, startGuest, startHost, type Guest, type Host } from './link'
 import { PhoneScanContext, usePhoneScan, type HostState } from './phoneScanContext'
 import { useScanner } from './scanContext'
 import { beep } from './feedback'
+import {
+  deviceLinkId, forgetGuestLink, hostAuto, hostLinkCode, hostWasPaired, retryDelay,
+  saveGuestLink, savedGuestLink, setGuestAuto, setHostAuto, type SavedLink,
+} from './pairing'
 
 type CameraMode = 'local' | 'remote' | 'pair'
 
@@ -49,15 +53,24 @@ export function PhoneScanProvider({ children }: { children: ReactNode }) {
   const hostRef = useRef<Host | null>(null)
   const guestRef = useRef<Guest | null>(null)
   const field = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
-  const deviceId = useMemo(() => crypto.randomUUID(), [])
+  const deviceId = useMemo(() => deviceLinkId(), [])
+  const phone = isPhoneLike()
+  const storeId = store.store_id
+  const [hostAutoOn, setHostAutoOn] = useState(() => hostAuto(storeId))
+  const [saved, setSaved] = useState<SavedLink | null>(() => savedGuestLink(storeId))
+  const [reconnecting, setReconnecting] = useState(false)
 
   // --- Computadora: recibir de los teléfonos --------------------------------
-  const startHosting = useCallback(async () => {
+  const hostRetry = useRef<{ timer: ReturnType<typeof setTimeout> | null; attempt: number }>({ timer: null, attempt: 0 })
+  const restartHostRef = useRef<() => void>(() => {})
+  const startHosting = useCallback(async (opts: { renew?: boolean; auto?: boolean } = {}) => {
     if (hostRef.current) return
-    const code = newLinkCode()
+    if (hostRetry.current.timer) { clearTimeout(hostRetry.current.timer); hostRetry.current.timer = null }
+    // El código es fijo en esta computadora: los teléfonos que ya se conectaron vuelven solos.
+    const code = hostLinkCode(storeId, { renew: opts.renew })
     setHost({ code, status: 'starting', peers: [] })
     try {
-      const t = await realtimeTransport(linkTopic(store.store_id, code))
+      const t = await realtimeTransport(linkTopic(storeId, code))
       let known = new Set<string>()
       hostRef.current = startHost(t, {
         name: `${userName} · computadora`,
@@ -69,41 +82,127 @@ export function PhoneScanProvider({ children }: { children: ReactNode }) {
           setHost((h) => (h ? { ...h, peers: [...peers] } : h))
         },
       })
+      hostRetry.current.attempt = 0
       setHost((h) => (h ? { ...h, status: 'ready' } : h))
     } catch (e) {
       setHost({ code, status: 'error', error: toUserMessage(e), peers: [] })
+      // Al entrar (automático) se reintenta solo, sin molestar.
+      const wait = opts.auto ? retryDelay(hostRetry.current.attempt++) : null
+      if (wait !== null) hostRetry.current.timer = setTimeout(() => { setHost(null); restartHostRef.current() }, wait)
     }
-  }, [store.store_id, userName, scanner, toast])
+  }, [storeId, userName, scanner, toast])
+
+  useEffect(() => { restartHostRef.current = () => { void startHosting({ auto: true }) } }, [startHosting])
 
   const stopHosting = useCallback(() => {
+    if (hostRetry.current.timer) { clearTimeout(hostRetry.current.timer); hostRetry.current.timer = null }
     hostRef.current?.close(); hostRef.current = null; setHost(null)
   }, [])
 
+  // Al entrar: si esta computadora ya tuvo un teléfono conectado, queda lista para recibir.
+  useEffect(() => {
+    if (phone || isOffline || !hostAutoOn || !hostWasPaired(storeId)) return
+    const t = setTimeout(() => { void startHosting({ auto: true }) }, 0)
+    return () => clearTimeout(t)
+  }, [phone, isOffline, hostAutoOn, storeId, startHosting])
+
   // --- Teléfono: enviar a una computadora -----------------------------------
-  const connectTo = useCallback(async (text: string): Promise<ScanFeedback> => {
-    const link = parseLinkQr(text)
-    if (!link) return { tone: 'error', text: 'Ese no es el QR de conexión. En la computadora toque «Teléfono» y lea el QR que aparece.' }
-    if (link.storeId !== store.store_id) return { tone: 'error', text: 'Ese QR es de otro negocio.' }
-    guestRef.current?.close()
-    const t = await realtimeTransport(linkTopic(link.storeId, link.code))
+  const guestRetry = useRef<{ timer: ReturnType<typeof setTimeout> | null; attempt: number; busy: boolean }>({ timer: null, attempt: 0, busy: false })
+  const reconnectRef = useRef<() => void>(() => {})
+
+  const join = useCallback(async (code: string): Promise<Guest> => {
+    guestRef.current?.close(); guestRef.current = null
+    const t = await realtimeTransport(linkTopic(storeId, code))
     const g = await startGuest(t, {
       id: deviceId,
       name: `${userName} (teléfono)`,
-      onLost: () => { guestRef.current = null; setGuest(null); toast.error('Se perdió la conexión con la computadora. Vuelva a conectarse.') },
+      onLost: () => {
+        guestRef.current = null; setGuest(null)
+        if (savedGuestLink(storeId)?.auto) { toast.info('Se perdió la conexión con la computadora. Reconectando solo…'); reconnectRef.current() }
+        else toast.error('Se perdió la conexión con la computadora. Vuelva a conectarse.')
+      },
     })
     guestRef.current = g
     setGuest(g)
+    const prev = savedGuestLink(storeId)
+    const link = { code, hostName: g.hostName, auto: prev?.code === code ? prev.auto : true }
+    saveGuestLink(storeId, link)
+    setSaved(link)
+    return g
+  }, [storeId, deviceId, userName, toast])
+
+  /** Reconectar solo a la última computadora (al entrar, al volver a la app o si se cortó). */
+  const reconnect = useCallback((now = false) => {
+    const r = guestRetry.current
+    if (r.timer) { clearTimeout(r.timer); r.timer = null }
+    const link = savedGuestLink(storeId)
+    if (!phone || isOffline || !link?.auto || guestRef.current || r.busy) return
+    const attempt = async () => {
+      r.timer = null
+      if (guestRef.current || !savedGuestLink(storeId)?.auto) return
+      r.busy = true; setReconnecting(true)
+      try {
+        const g = await join(link.code)
+        r.attempt = 0
+        toast.success(`Conectado a ${g.hostName}. Lo que escanee aparece en la computadora.`)
+      } catch {
+        const wait = retryDelay(r.attempt++)
+        if (wait !== null) r.timer = setTimeout(() => { void attempt() }, wait)
+      } finally { r.busy = false; setReconnecting(false) }
+    }
+    if (now) void attempt()
+    else r.timer = setTimeout(() => { void attempt() }, retryDelay(Math.min(r.attempt, 39)) ?? 60_000)
+  }, [storeId, phone, isOffline, join, toast])
+  useEffect(() => { reconnectRef.current = () => reconnect(false) }, [reconnect])
+
+  // Al entrar y al volver a la app: conectar solo.
+  useEffect(() => {
+    if (!phone || isOffline) return
+    const t = setTimeout(() => reconnect(true), 0)
+    const onVisible = () => { if (document.visibilityState === 'visible') { guestRetry.current.attempt = 0; reconnect(true) } }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { clearTimeout(t); document.removeEventListener('visibilitychange', onVisible) }
+  }, [phone, isOffline, reconnect])
+
+  const connectTo = useCallback(async (text: string): Promise<ScanFeedback> => {
+    const link = parseLinkQr(text)
+    if (!link) return { tone: 'error', text: 'Ese no es el QR de conexión. En la computadora toque «Teléfono» y lea el QR que aparece.' }
+    if (link.storeId !== storeId) return { tone: 'error', text: 'Ese QR es de otro negocio.' }
+    // Leer el QR = conectarse y recordar esta computadora para la próxima vez.
+    saveGuestLink(storeId, { code: link.code, hostName: savedGuestLink(storeId)?.hostName ?? 'Computadora', auto: true })
+    const g = await join(link.code)
     beep('ok')
     return { tone: 'ok', text: `Conectado a ${g.hostName}` }
-  }, [store.store_id, deviceId, userName, toast])
+  }, [storeId, join])
 
-  const disconnect = useCallback(() => { guestRef.current?.close(); guestRef.current = null; setGuest(null) }, [])
+  /** Desconectar: deja de conectarse solo hasta que el usuario lo pida. */
+  const disconnect = useCallback(() => {
+    if (guestRetry.current.timer) { clearTimeout(guestRetry.current.timer); guestRetry.current.timer = null }
+    guestRef.current?.close(); guestRef.current = null; setGuest(null)
+    setGuestAuto(storeId, false); setSaved(savedGuestLink(storeId))
+  }, [storeId])
 
-  useEffect(() => () => { hostRef.current?.close(); guestRef.current?.close() }, [])
+  const reconnectNow = useCallback(() => {
+    setGuestAuto(storeId, true); setSaved(savedGuestLink(storeId))
+    guestRetry.current.attempt = 0
+    reconnect(true)
+  }, [storeId, reconnect])
+
+  const toggleGuestAuto = useCallback((on: boolean) => { setGuestAuto(storeId, on); setSaved(savedGuestLink(storeId)) }, [storeId])
+  const forget = useCallback(() => { disconnect(); forgetGuestLink(storeId); setSaved(null) }, [disconnect, storeId])
+  const toggleHostAuto = useCallback((on: boolean) => { setHostAuto(storeId, on); setHostAutoOn(on) }, [storeId])
+
+  useEffect(() => () => {
+    hostRef.current?.close(); guestRef.current?.close()
+    if (hostRetry.current.timer) clearTimeout(hostRetry.current.timer)
+    if (guestRetry.current.timer) clearTimeout(guestRetry.current.timer)
+  }, [])
   useEffect(() => {
     if (!isOffline) return
     hostRef.current?.close(); hostRef.current = null
     guestRef.current?.close(); guestRef.current = null
+    const t = setTimeout(() => { setHost(null); setGuest(null) }, 0)
+    return () => clearTimeout(t)
   }, [isOffline])
 
   // --- Lo que hace la cámara con cada código --------------------------------
@@ -159,7 +258,6 @@ export function PhoneScanProvider({ children }: { children: ReactNode }) {
 
   const api = useMemo(() => ({ open, host, guestName: guest?.hostName ?? null }), [open, host, guest])
   const kind = cameraKind()
-  const phone = isPhoneLike()
 
   return (
     <PhoneScanContext.Provider value={api}>
@@ -171,12 +269,16 @@ export function PhoneScanProvider({ children }: { children: ReactNode }) {
           <div className="space-y-4" data-testid="phone-scan-dialog">
             {error && <Alert tone="error">{error}</Alert>}
             {phone ? (
-              <PhoneOptions kind={kind} offline={isOffline} guest={guest} busy={busy}
+              <PhoneOptions kind={kind} offline={isOffline} guest={guest} busy={busy} saved={saved} reconnecting={reconnecting}
                 onLocal={() => openCamera('local')} onRemote={() => openCamera('remote')} onPair={() => openCamera('pair')}
-                onDisconnect={() => { disconnect(); toast.info('Teléfono desconectado de la computadora.') }} />
+                onReconnect={reconnectNow} onToggleAuto={toggleGuestAuto}
+                onForget={() => { forget(); toast.info('Este teléfono olvidó la computadora. Para volver a usarlo, lea el QR otra vez.') }}
+                onDisconnect={() => { disconnect(); toast.info('Teléfono desconectado. Ya no se conectará solo hasta que toque «Volver a conectar».') }} />
             ) : (
               <ComputerPanel host={host} offline={isOffline} onRetry={() => { stopHosting(); void startHosting() }}
                 onStop={() => { stopHosting(); toast.info('Teléfonos desconectados.') }}
+                autoOn={hostAutoOn} onToggleAuto={toggleHostAuto}
+                onNewCode={() => { stopHosting(); void startHosting({ renew: true }); toast.info('QR nuevo: los teléfonos deben leerlo otra vez para conectarse.') }}
                 onCamera={kind ? () => openCamera('local') : undefined} />
             )}
           </div>
@@ -188,7 +290,8 @@ export function PhoneScanProvider({ children }: { children: ReactNode }) {
           hint={camera === 'pair' ? 'Apunte al QR que muestra la computadora.' : camera === 'remote' ? 'Cada código aparece en la computadora al instante.' : continuousPath(location.pathname) ? 'Lea un producto tras otro.' : 'Lea el código del producto.'}
           continuous={camera === 'remote' || (camera === 'local' && continuousPath(location.pathname))}
           onCode={async (c) => { setBusy(true); try { return await onCode(c) } finally { setBusy(false) } }}
-          onClose={() => setCamera(null)} />
+          onClose={() => setCamera(null)}
+          extra={camera === 'remote' ? { label: 'Conexión: desconectar u opciones', onClick: () => { setCamera(null); setDialog(true) }, testId: 'camera-link-options' } : undefined} />
       )}
     </PhoneScanContext.Provider>
   )
@@ -204,9 +307,20 @@ function Choice({ icon: Icon, title, text, onClick, testId, tone = 'light' }: { 
   )
 }
 
-function PhoneOptions({ kind, offline, guest, busy, onLocal, onRemote, onPair, onDisconnect }: {
+function AutoSwitch({ checked, onChange, label, testId }: { checked: boolean; onChange: (on: boolean) => void; label: string; testId: string }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2 text-sm">
+      <input type="checkbox" className="size-4 accent-ink" checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={testId} />
+      <span>{label}</span>
+    </label>
+  )
+}
+
+function PhoneOptions({ kind, offline, guest, busy, saved, reconnecting, onLocal, onRemote, onPair, onDisconnect, onReconnect, onToggleAuto, onForget }: {
   kind: ReturnType<typeof cameraKind>; offline: boolean; guest: Guest | null; busy: boolean
+  saved: SavedLink | null; reconnecting: boolean
   onLocal: () => void; onRemote: () => void; onPair: () => void; onDisconnect: () => void
+  onReconnect: () => void; onToggleAuto: (on: boolean) => void; onForget: () => void
 }) {
   if (!kind) {
     return <Alert tone="warning">Este navegador no puede leer códigos con la cámara. Use la app de Android del sistema (o Chrome en Android).</Alert>
@@ -221,11 +335,28 @@ function PhoneOptions({ kind, offline, guest, busy, onLocal, onRemote, onPair, o
           <p className="text-sm text-emerald-900">Lo que escanee aparece en esa computadora: en «Vender» se agrega a la venta; en un producto nuevo, llena su código.</p>
           <div className="flex flex-wrap gap-2">
             <Button icon={<ScanLine className="size-4" />} onClick={onRemote} disabled={busy}>Escanear para la computadora</Button>
-            <Button variant="secondary" icon={<Unlink className="size-4" />} onClick={onDisconnect}>Desconectar</Button>
+            <Button variant="secondary" icon={<Unlink className="size-4" />} onClick={onDisconnect} data-testid="guest-disconnect">Desconectar</Button>
           </div>
+          <AutoSwitch checked={saved?.auto ?? true} onChange={onToggleAuto} testId="guest-auto"
+            label="Conectarme solo a esta computadora cada vez que entre" />
         </div>
       ) : offline ? (
         <Alert tone="warning">Sin internet no se puede conectar a una computadora. Puede escanear aquí en el teléfono.</Alert>
+      ) : saved ? (
+        <div className="space-y-3 rounded-xl border border-line bg-mist p-4" data-testid="guest-saved">
+          <p className="flex items-center gap-2 font-semibold">
+            {reconnecting ? <Spinner className="size-4" /> : <MonitorSmartphone className="size-5" aria-hidden="true" />}
+            {reconnecting ? `Conectando a ${saved.hostName}…` : `Última computadora: ${saved.hostName}`}
+          </p>
+          {!reconnecting && saved.auto && <p className="text-sm text-gray-600">Se conectará sola cuando esa computadora tenga el sistema abierto.</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button icon={<Link2 className="size-4" />} onClick={onReconnect} disabled={reconnecting} data-testid="guest-reconnect">Volver a conectar</Button>
+            <Button variant="secondary" icon={<ScanLine className="size-4" />} onClick={onPair}>Leer otro QR</Button>
+            <Button variant="ghost" onClick={onForget} data-testid="guest-forget">Olvidar</Button>
+          </div>
+          <AutoSwitch checked={saved.auto} onChange={onToggleAuto} testId="guest-auto"
+            label="Conectarme solo a esta computadora cada vez que entre" />
+        </div>
       ) : (
         <Choice icon={MonitorSmartphone} title="Conectar a una computadora" testId="scan-pair" tone="brand"
           text="En la computadora toque «Teléfono» (arriba) y lea con este teléfono el QR que aparece." onClick={onPair} />
@@ -242,8 +373,9 @@ function QrCode({ text }: { text: string }) {
   return <div className="mx-auto size-56 rounded-xl border border-line bg-white p-2 [&>svg]:size-full" role="img" aria-label="Código QR para conectar el teléfono" data-testid="link-qr" dangerouslySetInnerHTML={{ __html: svg }} />
 }
 
-function ComputerPanel({ host, offline, onRetry, onStop, onCamera }: {
+function ComputerPanel({ host, offline, onRetry, onStop, onCamera, autoOn, onToggleAuto, onNewCode }: {
   host: HostState | null; offline: boolean; onRetry: () => void; onStop: () => void; onCamera?: () => void
+  autoOn: boolean; onToggleAuto: (on: boolean) => void; onNewCode: () => void
 }) {
   const store = useStore()
   if (offline) return <Alert tone="warning">Sin internet no se puede conectar un teléfono. Vuelva a intentarlo cuando haya conexión.</Alert>
@@ -265,12 +397,19 @@ function ComputerPanel({ host, offline, onRetry, onStop, onCamera }: {
               <Smartphone className="size-4" aria-hidden="true" /> {p.name} <span className="text-emerald-700">· conectado{p.scans ? ` · ${p.scans} leído${p.scans === 1 ? '' : 's'}` : ''}</span>
             </p>
           ))}
-          <p className="text-xs text-emerald-900">Puede cerrar esta ventana: la conexión sigue mientras el sistema esté abierto.</p>
+          <p className="text-xs text-emerald-900">Puede cerrar esta ventana: la conexión sigue mientras el sistema esté abierto, y la próxima vez que entren se conectan solos.</p>
           <Button size="sm" variant="secondary" icon={<Unlink className="size-4" />} onClick={onStop}>Desconectar teléfonos</Button>
         </div>
       ) : (
         <p className="flex items-center justify-center gap-2 text-sm text-gray-600"><Link2 className="size-4" aria-hidden="true" /> Esperando que un teléfono se conecte…</p>
       )}
+      <div className="space-y-2 border-t border-line pt-3">
+        <AutoSwitch checked={autoOn} onChange={onToggleAuto} testId="host-auto"
+          label="Recibir de los teléfonos automáticamente al entrar (no hay que leer el QR cada vez)" />
+        <button type="button" onClick={onNewCode} className="text-xs font-medium text-gray-600 underline hover:text-ink" data-testid="host-new-code">
+          Cambiar el QR (los teléfonos conectados antes tendrán que leerlo de nuevo)
+        </button>
+      </div>
       {onCamera && <Button variant="secondary" size="sm" icon={<Camera className="size-4" />} onClick={onCamera}>Escanear con la cámara de este equipo</Button>}
     </div>
   )

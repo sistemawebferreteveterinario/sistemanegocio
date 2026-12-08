@@ -8,6 +8,7 @@ const userSchema = z.object({
   user_id: z.string().uuid(),
   full_name: z.string(),
   email: z.string().nullable(),
+  phone: z.string().nullable().optional(),
   active: z.boolean(),
   is_owner: z.boolean(),
   login_kind: z.enum(['email', 'pin']),
@@ -55,6 +56,14 @@ export async function saveMemberAccess(memberId: string, input: AccessInput): Pr
   const { error } = await getSupabase().rpc('save_member_access', {
     p_store_id: input.storeId, p_member_id: memberId, p_full_name: input.fullName, p_admin: input.admin,
     p_permissions: input.admin ? [] : input.permissions,
+  })
+  if (error) throw error
+}
+
+/** Nombre y teléfono (solo el administrador; el servidor lo verifica). */
+export async function saveMemberProfile(storeId: string, memberId: string, fullName: string, phone: string): Promise<void> {
+  const { error } = await getSupabase().rpc('save_member_profile', {
+    p_store_id: storeId, p_member_id: memberId, p_full_name: fullName.trim(), p_phone: phone.trim(),
   })
   if (error) throw error
 }

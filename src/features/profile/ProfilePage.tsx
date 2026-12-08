@@ -13,7 +13,7 @@ import { useToast } from '@/components/ui/toastContext'
 import { useAuth, useStore } from '@/features/auth/useAuth'
 import { changePassword } from '@/features/auth/auth.service'
 import { passwordSchema } from '@/features/auth/passwordPolicy'
-import { getSupabase } from '@/lib/supabase'
+import { saveMemberProfile } from '@/features/users/users.service'
 import { MyPinCard } from './MyPinCard'
 import { AppError, toUserMessage } from '@/lib/errors'
 
@@ -27,7 +27,9 @@ const passwordFormSchema = z
   .refine((v) => v.password !== v.current, { path: ['password'], message: 'Debe ser diferente a la actual' })
 
 export function ProfilePage() {
-  const { context, refreshContext } = useAuth()
+  const { context, refreshContext, can } = useAuth()
+  // Solo el administrador cambia nombres, teléfonos y códigos (también los suyos).
+  const canEdit = can('users.manage')
   const store = useStore()
   const toast = useToast()
   const profile = context?.profile
@@ -39,8 +41,7 @@ export function ProfilePage() {
   const saveProfile = useSafeMutation({
     mutationFn: async (v: z.infer<typeof profileSchema>) => {
       if (!profile) throw new AppError('Perfil no disponible')
-      const { error } = await getSupabase().from('profiles').update({ full_name: v.full_name, phone: v.phone || null }).eq('id', profile.id)
-      if (error) throw error
+      await saveMemberProfile(store.store_id, store.member_id, v.full_name, v.phone)
     },
     onSuccess: async () => {
       toast.success('Perfil actualizado.')
@@ -69,13 +70,15 @@ export function ProfilePage() {
               {store.login_kind === 'email' && (
                 <TextField label="Correo electrónico" value={profile?.email ?? ''} disabled hint="El correo solo puede cambiarlo el administrador del sistema." />
               )}
-              <TextField label="Nombre completo" required error={pForm.formState.errors.full_name?.message} {...pForm.register('full_name')} />
-              <TextField label="Teléfono" type="tel" error={pForm.formState.errors.phone?.message} {...pForm.register('phone')} />
-              <Button type="submit" loading={saveProfile.isPending} icon={<Save className="size-4" />}>Guardar</Button>
+              <TextField label="Nombre completo" required disabled={!canEdit} error={pForm.formState.errors.full_name?.message} {...pForm.register('full_name')} />
+              <TextField label="Teléfono" type="tel" disabled={!canEdit} error={pForm.formState.errors.phone?.message} {...pForm.register('phone')} />
+              {canEdit
+                ? <Button type="submit" loading={saveProfile.isPending} icon={<Save className="size-4" />}>Guardar</Button>
+                : <Alert tone="info">Su nombre, teléfono y código de acceso solo los puede cambiar el administrador. Si necesita un cambio, pídaselo.</Alert>}
             </form>
           </CardBody>
         </Card>
-        <MyPinCard />
+        {canEdit && <MyPinCard />}
         {store.login_kind === 'email' && (
         <Card>
           <CardHeader title="Cambiar contraseña" description="Mínimo 10 caracteres, con mayúscula, minúscula y número." />

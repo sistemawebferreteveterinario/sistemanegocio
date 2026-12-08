@@ -90,7 +90,7 @@ update public.business_settings set max_discount_percent = 99 where store_id = :
 select tests.throws(format($$select public.update_store_member(%L, %L, false)$$, :'admin_member_a', :'admin_role_a'), '42501', 'vendedor A: no gestiona usuarios');
 select tests.ok(not (public.dashboard_summary(:'store_a')->>'financials_visible')::boolean, 'vendedor A: panel sin cifras financieras');
 select tests.ok(public.dashboard_summary(:'store_a')->'sales_month_total' = 'null'::jsonb, 'vendedor A: ventas del mes ocultas');
-select tests.lives($$update public.profiles set full_name = 'Vendedor Uno' where id = auth.uid()$$, 'vendedor A: edita su perfil');
+select tests.throws($$update public.profiles set full_name = 'Vendedor Uno' where id = auth.uid()$$, '42501', 'vendedor A: no edita su perfil directamente');
 select tests.throws($$update public.profiles set email = 'x@y.z' where id = auth.uid()$$, '42501', 'vendedor A: no cambia su email en perfiles');
 reset role;
 select tests.eq((select max_discount_percent from public.business_settings where store_id = :'store_a'), 15.00::numeric(5,2), 'el vendedor no pudo cambiar la configuración');

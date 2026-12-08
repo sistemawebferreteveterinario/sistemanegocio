@@ -2250,6 +2250,7 @@ export type Database = {
       revoke_pos_device: { Args: { p_store_id: string; p_device_id: string }; Returns: undefined }
       sales_totals: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
       save_member_access: { Args: { p_store_id: string; p_member_id: string; p_full_name: string; p_admin: boolean; p_permissions: string[] }; Returns: undefined }
+      save_member_profile: { Args: { p_store_id: string; p_member_id: string; p_full_name: string; p_phone: string }; Returns: undefined }
       save_role: { Args: { p_store_id: string; p_role_id: string; p_code: string; p_name: string; p_description: string; p_permissions: string[] }; Returns: string }
       set_member_active: { Args: { p_store_id: string; p_member_id: string; p_active: boolean }; Returns: undefined }
       set_member_pin: { Args: { p_store_id: string; p_member_id: string; p_pin: string }; Returns: undefined }

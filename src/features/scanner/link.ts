@@ -47,13 +47,15 @@ export async function realtimeTransport(topic: string): Promise<Transport> {
   ch.on('broadcast', { event: '*' }, (m: { event: string; payload?: Payload }) => {
     for (const cb of handlers.get(m.event) ?? []) cb(m.payload ?? {})
   })
+  // Si no se logra conectar, se cierra el canal (los reintentos no dejan canales abiertos).
+  const fail = (reject: (e: Error) => void, e: Error) => { void supa.removeChannel(ch); reject(e) }
   await new Promise<void>((resolve, reject) => {
-    const t = setTimeout(() => reject(new AppError('No se pudo conectar. Revise el internet e intente de nuevo.')), 12_000)
+    const t = setTimeout(() => fail(reject, new AppError('No se pudo conectar. Revise el internet e intente de nuevo.')), 12_000)
     ch.subscribe((status) => {
       if (status === 'SUBSCRIBED') { clearTimeout(t); resolve() }
       else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
         clearTimeout(t)
-        reject(new AppError('No se pudo conectar con el canal del lector. Revise el internet o vuelva a iniciar sesión.'))
+        fail(reject, new AppError('No se pudo conectar con el canal del lector. Revise el internet o vuelva a iniciar sesión.'))
       }
     })
   })

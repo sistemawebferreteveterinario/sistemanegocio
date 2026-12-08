@@ -12,13 +12,15 @@ export interface ScanFeedback { tone: 'ok' | 'warn' | 'error'; text: string }
  * Pantalla de la cámara: guía para apuntar, resultado de la última lectura y
  * botón «Terminar». En modo continuo sigue leyendo un código tras otro.
  */
-export function CameraScanner({ title, hint, continuous, onCode, onClose }: {
+export function CameraScanner({ title, hint, continuous, onCode, onClose, extra }: {
   title: string
   hint: string
   continuous: boolean
   /** Qué hacer con el código; lo que devuelve se muestra en pantalla. */
   onCode: (code: string) => Promise<ScanFeedback | void> | ScanFeedback | void
   onClose: () => void
+  /** Botón adicional debajo de «Terminar» (p. ej. opciones de conexión). */
+  extra?: { label: string; onClick: () => void; testId?: string }
 }) {
   const kind = cameraKind()
   const [last, setLast] = useState<ScanFeedback | null>(null)
@@ -124,6 +126,11 @@ export function CameraScanner({ title, hint, continuous, onCode, onClose }: {
         <button type="button" onClick={onClose} className="h-12 w-full rounded-xl bg-brand text-base font-bold text-ink">
           {continuous && count > 0 ? `Terminar (${count} leído${count === 1 ? '' : 's'})` : 'Terminar'}
         </button>
+        {extra && (
+          <button type="button" onClick={extra.onClick} data-testid={extra.testId} className="w-full py-1 text-center text-sm font-medium text-white/80 underline">
+            {extra.label}
+          </button>
+        )}
       </div>
     </div>,
     document.body,
