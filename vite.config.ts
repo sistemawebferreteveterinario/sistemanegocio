@@ -29,7 +29,8 @@ function securityHeaders(): Plugin {
       const ws = supabase.replace(/^http/, 'ws')
       const csp = [
         "default-src 'self'",
-        "script-src 'self'",
+        // 'wasm-unsafe-eval': solo permite el lector de códigos incluido (WebAssembly), no eval de JavaScript.
+        "script-src 'self' 'wasm-unsafe-eval'",
         "style-src 'self' 'unsafe-inline'",
         `img-src 'self' data: blob: ${supabase}`,
         "font-src 'self' data:",

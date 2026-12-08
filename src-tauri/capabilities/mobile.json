@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "mobile",
-  "description": "Solo en teléfonos: leer códigos con la cámara (pide permiso de cámara al usarla).",
+  "description": "Solo en teléfonos: abrir los ajustes de la app si se negó el permiso de cámara.",
   "platforms": [
     "android",
     "iOS"
@@ -10,10 +10,6 @@
     "main"
   ],
   "permissions": [
-    "barcode-scanner:allow-scan",
-    "barcode-scanner:allow-cancel",
-    "barcode-scanner:allow-check-permissions",
-    "barcode-scanner:allow-request-permissions",
     "barcode-scanner:allow-open-app-settings"
   ]
 }

@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom'
 import { CheckCircle2, AlertTriangle, ScanLine, X, XCircle } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { toUserMessage } from '@/lib/errors'
-import { CameraDenied, cameraKind, nativeCancel, nativeScan, openCameraSettings, openWebCamera, webDetectorFor } from './camera'
+import { isAndroid } from '@/desktop/platform'
+import { CameraDenied, cameraKind, openCameraSettings, openWebCamera, webDetectorFor } from './camera'
 
 export interface ScanFeedback { tone: 'ok' | 'warn' | 'error'; text: string }
 
@@ -39,43 +40,17 @@ export function CameraScanner({ title, hint, continuous, onCode, onClose }: {
     }
   }
 
-  // Lector nativo (app Android): la cámara se dibuja detrás de la página.
-  useEffect(() => {
-    if (kind !== 'native') return
-    alive.current = true
-    document.documentElement.classList.add('camera-open')
-    void (async () => {
-      try {
-        while (alive.current) {
-          const code = await nativeScan()
-          if (!alive.current) break
-          if (!code) { onCloseRef.current(); break }
-          await handle(code)
-          if (!continuous) { onCloseRef.current(); break }
-          await new Promise((r) => setTimeout(r, 900))
-        }
-      } catch (e) {
-        if (alive.current) setError({ text: toUserMessage(e), settings: e instanceof CameraDenied })
-      }
-    })()
-    return () => {
-      alive.current = false
-      document.documentElement.classList.remove('camera-open')
-      void nativeCancel()
-    }
-  }, [kind, continuous])
-
   // Cámara del navegador.
   useEffect(() => {
-    if (kind !== 'web') return
+    if (!kind) return
     alive.current = true
     let stream: MediaStream | null = null
     let timer: ReturnType<typeof setTimeout> | null = null
     const seen = new Map<string, number>()
     void (async () => {
       try {
-        const detector = await webDetectorFor()
         stream = await openWebCamera()
+        const detector = await webDetectorFor()
         if (!alive.current) { stream.getTracks().forEach((t) => t.stop()); return }
         const v = video.current
         if (!v) return
@@ -100,7 +75,7 @@ export function CameraScanner({ title, hint, continuous, onCode, onClose }: {
         }
         void tick()
       } catch (e) {
-        if (alive.current) setError({ text: toUserMessage(e), settings: false })
+        if (alive.current) setError({ text: toUserMessage(e), settings: e instanceof CameraDenied })
       }
     })()
     return () => {
@@ -113,7 +88,7 @@ export function CameraScanner({ title, hint, continuous, onCode, onClose }: {
   const Icon = last?.tone === 'ok' ? CheckCircle2 : last?.tone === 'warn' ? AlertTriangle : XCircle
   return createPortal(
     <div className="fixed inset-0 z-[60] flex flex-col text-white" style={{ visibility: 'visible' }} role="dialog" aria-modal="true" aria-label={title} data-testid="camera-scanner">
-      {kind === 'web' && <video ref={video} className="absolute inset-0 size-full bg-black object-cover" muted playsInline />}
+      {kind && <video ref={video} className="absolute inset-0 size-full bg-black object-cover" muted playsInline />}
       <div className="relative flex items-center gap-3 bg-ink/85 px-4 py-3">
         <ScanLine className="size-5 text-brand" aria-hidden="true" />
         <div className="min-w-0 flex-1">
@@ -128,7 +103,7 @@ export function CameraScanner({ title, hint, continuous, onCode, onClose }: {
             <XCircle className="mx-auto mb-2 size-8 text-red-600" aria-hidden="true" />
             <p className="text-sm">{error.text}</p>
             <div className="mt-4 flex justify-center gap-2">
-              {error.settings && kind === 'native' && <button type="button" className="rounded-lg bg-brand px-3 py-2 text-sm font-semibold" onClick={() => void openCameraSettings()}>Abrir ajustes</button>}
+              {error.settings && isAndroid() && <button type="button" className="rounded-lg bg-brand px-3 py-2 text-sm font-semibold" onClick={() => void openCameraSettings()}>Abrir ajustes</button>}
               <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm font-semibold" onClick={onClose}>Cerrar</button>
             </div>
           </div>
