@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   AlertTriangle, ArrowDownRight, ArrowUpRight, Banknote, Boxes, CalendarDays, ClipboardList, CreditCard, HandCoins, Package, PackagePlus,
-  ShoppingCart, TrendingUp, Truck, UserPlus, Users, Wallet, type LucideIcon,
+  Ruler, ShoppingCart, TrendingUp, Truck, UserPlus, Users, Wallet, type LucideIcon,
 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { StatCard } from '@/components/ui/StatCard'
@@ -20,9 +20,10 @@ import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format
 import { cn } from '@/lib/cn'
 import { todayIn } from '@/features/customers/shared'
 import { fetchDashboardSummary, fetchLowStock, fetchRecentMovements, fetchRecentPayments, fetchRecentSales } from './dashboard.service'
+import { UnitConverterDialog } from '@/features/tools/UnitConverter'
 import { MOVEMENT_LABELS, PAYMENT_METHOD_LABELS, SALE_TYPE_LABELS } from './labels'
 
-interface QuickAction { label: string; icon: LucideIcon; need: Permission; phase: number; to?: string }
+interface QuickAction { label: string; icon: LucideIcon; need: Permission | null; phase: number; to?: string; converter?: boolean }
 const QUICK_ACTIONS: QuickAction[] = [
   { label: 'Nueva venta', icon: ShoppingCart, need: 'sales.create', phase: 3, to: '/pos' },
   { label: 'Registrar producto', icon: PackagePlus, need: 'products.manage', phase: 2, to: '/productos/nuevo' },
@@ -30,6 +31,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   { label: 'Registrar cliente', icon: UserPlus, need: 'customers.manage', phase: 4, to: '/clientes?nuevo=1' },
   { label: 'Registrar abono', icon: HandCoins, need: 'payments.create', phase: 4, to: '/creditos' },
   { label: 'Consultar inventario', icon: Boxes, need: 'products.view', phase: 2, to: '/inventario' },
+  { label: 'Convertir medidas', icon: Ruler, need: null, phase: 1, converter: true },
 ]
 
 export function DashboardPage() {
@@ -38,6 +40,7 @@ export function DashboardPage() {
   const sym = store.currency_symbol
   const today = todayIn(store.timezone)
   const [day, setDay] = useState(today)
+  const [converter, setConverter] = useState(false)
   const isToday = day === today
   const summary = useQuery({
     queryKey: ['dashboard', store.store_id, day],
@@ -121,10 +124,19 @@ export function DashboardPage() {
 
       <section aria-label="Accesos rápidos" className="mt-8">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">Accesos rápidos</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {QUICK_ACTIONS.filter((a) => can(a.need)).map((a) => {
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+          {QUICK_ACTIONS.filter((a) => a.need === null || can(a.need)).map((a) => {
             const Icon = a.icon
             const ready = a.phase <= CURRENT_PHASE
+            if (a.converter) {
+              return (
+                <button key={a.label} type="button" onClick={() => setConverter(true)} data-testid="quick-converter"
+                  className="flex flex-col items-start gap-3 rounded-xl border border-line bg-white p-4 text-left text-ink shadow-[var(--shadow-card)] transition-colors hover:border-ink">
+                  <span className="rounded-lg bg-brand p-2 text-ink"><Icon className="size-5" aria-hidden="true" /></span>
+                  <span className="text-sm font-medium">{a.label}</span>
+                </button>
+              )
+            }
             if (ready && a.to) {
               return (
                 <Link
@@ -159,6 +171,7 @@ export function DashboardPage() {
         {can('inventory.view') && <RecentMovements storeId={store.store_id} tz={store.timezone} />}
         {can('customers.view') && <RecentPayments storeId={store.store_id} sym={sym} tz={store.timezone} />}
       </section>
+      {converter && <UnitConverterDialog onClose={() => setConverter(false)} />}
     </>
   )
 }

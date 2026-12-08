@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useRef, useState, type FormEvent } from 'r
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { AlertTriangle, Barcode, Coins, CheckCircle2, PackagePlus, ScanLine, XCircle, LockKeyhole, Minus, Plus, Printer, Search, ShoppingCart, Trash2, Unlock, Wallet } from 'lucide-react'
+import { AlertTriangle, Barcode, Coins, CheckCircle2, PackagePlus, ScanLine, XCircle, LockKeyhole, Minus, Plus, Printer, Ruler, Search, ShoppingCart, Trash2, Unlock, Wallet } from 'lucide-react'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Alert } from '@/components/ui/Alert'
@@ -31,6 +31,7 @@ import { directPrintReady, openCashDrawer } from '@/desktop/directPrint'
 import { canPrintDialog, printVerb } from '@/desktop/platform'
 import { OfflinePosBanner } from '@/desktop/OfflinePosBanner'
 import { PaymentDialog, type CheckoutData } from './PaymentDialog'
+import { UnitConverterDialog } from '@/features/tools/UnitConverter'
 import {
   createSale, errorHint, fetchMyCashSession, fetchSalesSettings, findByCode, lookupCode, searchPosProducts, type CodeLookup,
   type CashSummary, type PosCustomer, type PosProduct, type SaleResult,
@@ -72,6 +73,7 @@ export function PosPage() {
   const [paying, setPaying] = useState(false)
   const [done, setDone] = useState<(SaleResult & { expectedTotal: number; printed?: boolean }) | null>(null)
   const [cashDialog, setCashDialog] = useState<'open' | 'close' | null>(null)
+  const [converter, setConverter] = useState(false)
   // La caja que se está cerrando: el resultado se sigue viendo aunque la caja ya no esté abierta.
   const [closing, setClosing] = useState<CashSummary | null>(null)
   const [amountFor, setAmountFor] = useState<{ key: string; seed: string } | null>(null)
@@ -238,6 +240,7 @@ export function PosPage() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'F2' && cart.lines.length > 0 && !paying) { e.preventDefault(); sale.reset(); setPaying(true) }
       if (e.key === 'F4') { e.preventDefault(); searchRef.current?.focus() }
+      if (e.key === 'F7') { e.preventDefault(); setConverter(true) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -259,9 +262,12 @@ export function PosPage() {
             <span><span className="font-medium">{cash.data.register_name}</span> abierta {formatDateTime(cash.data.opened_at, store.timezone)} · efectivo esperado <span className="font-semibold tabular">{formatMoney(cash.data.expected_amount, sym)}</span></span>
           ) : <span className="text-gray-600">Sin caja abierta</span>}
         </div>
-        {can({ anyOf: ['cash.operate', 'cash.manage'] }) && (cash.data
-          ? <Button size="sm" variant="secondary" icon={<LockKeyhole className="size-4" />} onClick={() => { setClosing(cash.data ?? null); setCashDialog('close') }}>Cerrar caja</Button>
-          : <Button size="sm" icon={<Unlock className="size-4" />} onClick={() => setCashDialog('open')} disabled={cash.isLoading}>Abrir caja</Button>)}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" icon={<Ruler className="size-4" />} onClick={() => setConverter(true)} data-testid="open-converter" title="Convertir medidas (F7)">Convertir medidas</Button>
+          {can({ anyOf: ['cash.operate', 'cash.manage'] }) && (cash.data
+            ? <Button size="sm" variant="secondary" icon={<LockKeyhole className="size-4" />} onClick={() => { setClosing(cash.data ?? null); setCashDialog('close') }}>Cerrar caja</Button>
+            : <Button size="sm" icon={<Unlock className="size-4" />} onClick={() => setCashDialog('open')} disabled={cash.isLoading}>Abrir caja</Button>)}
+        </div>
       </div>
 
       <div className="grid flex-1 gap-4 p-4 sm:p-6 lg:grid-cols-[1fr_420px] lg:gap-6">
@@ -453,6 +459,7 @@ export function PosPage() {
           </div>
         </Dialog>
       )}
+      {converter && <UnitConverterDialog onClose={() => { setConverter(false); searchRef.current?.focus() }} />}
       {cashDialog === 'open' && <OpenCashDialog storeId={store.store_id} onClose={() => setCashDialog(null)} />}
       {cashDialog === 'close' && closing && (
         <CloseCashDialog storeId={store.store_id} session={closing} currency={sym} timeZone={store.timezone} onClose={() => setCashDialog(null)} />
