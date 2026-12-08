@@ -48,10 +48,35 @@ export function ScannerProvider({ children }: { children: ReactNode }) {
   const lookupOpen = useRef(false)
   useEffect(() => { lookupOpen.current = lookup !== null }, [lookup])
 
+  // Qué hacer con un código leído (lo usan el lector USB, la cámara y el teléfono conectado).
+  const deliver = useRef<(ev: ScanEvent) => void>(() => {})
+  useEffect(() => { deliver.current = (ev: ScanEvent) => {
+    const handler = handlers.current[handlers.current.length - 1]
+    if (handler && handler.current(ev) !== false) return
+    if (lookupOpen.current) { setLookup(ev.code); return } // nueva lectura reemplaza la ficha abierta
+    if (document.querySelector('dialog[open]')) {
+      beep('warn')
+      toast.info(`Código ${ev.code} leído. Cierre esta ventana para consultar el producto.`)
+      return
+    }
+    setLookup(ev.code)
+  } }, [toast])
+
   const api = useMemo(() => ({
     register: (h: { current: ScanHandler }) => {
       handlers.current.push(h)
       return () => { handlers.current = handlers.current.filter((x) => x !== h) }
+    },
+    handled: () => handlers.current.length > 0,
+    inject: (code: string, field?: Editable | null) => {
+      const c = code.trim()
+      if (!c) return
+      if (field && isBarcodeField(field) && field.isConnected) {
+        setFieldValue(field, c)
+        beep('ok')
+        return
+      }
+      deliver.current({ code: c, field: field && field.isConnected && isEditable(field) ? field : null, before: '' })
     },
   }), [])
 
@@ -83,22 +108,11 @@ export function ScannerProvider({ children }: { children: ReactNode }) {
       }
       const before = snap && snap.el === target ? snap.value : ''
       if (snap) setFieldValue(snap.el, snap.value)
-      const ev: ScanEvent = { code: scan.code, field: isEditable(target) ? target : null, before }
-
-      const handler = handlers.current[handlers.current.length - 1]
-      if (handler && handler.current(ev) !== false) return
-
-      if (lookupOpen.current) { setLookup(scan.code); return } // nueva lectura reemplaza la ficha abierta
-      if (document.querySelector('dialog[open]')) {
-        beep('warn')
-        toast.info(`Código ${scan.code} leído. Cierre esta ventana para consultar el producto.`)
-        return
-      }
-      setLookup(scan.code)
+      deliver.current({ code: scan.code, field: isEditable(target) ? target : null, before })
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [toast])
+  }, [])
 
   return (
     <ScannerContext.Provider value={api}>

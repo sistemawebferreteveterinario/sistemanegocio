@@ -4,6 +4,7 @@ import { useAuth } from '@/features/auth/useAuth'
 import { useIdleLogout } from '@/features/auth/useIdleLogout'
 import { getDevice } from '@/features/auth/device'
 import { ScannerProvider } from '@/features/scanner/ScannerProvider'
+import { PhoneScanProvider } from '@/features/scanner/PhoneScanner'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { useOfflineSync } from '@/desktop/useOfflineSync'
@@ -20,6 +21,7 @@ export function AppLayout() {
 
   return (
     <ScannerProvider>
+    <PhoneScanProvider>
     <div className="min-h-dvh lg:grid lg:grid-cols-[260px_minmax(0,1fr)] print:block">
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-brand focus:p-2">Saltar al contenido</a>
       <aside className="hidden bg-ink lg:block print:hidden">
@@ -43,6 +45,7 @@ export function AppLayout() {
         </main>
       </div>
     </div>
+    </PhoneScanProvider>
     </ScannerProvider>
   )
 }

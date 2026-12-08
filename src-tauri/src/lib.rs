@@ -8,6 +8,7 @@
 //!  * Guardar reportes con el cuadro «Guardar como» de Windows.
 //!  * Tickets y recibos en su propia ventana para imprimir.
 //!  * Impresión directa a la impresora de tickets (ESC/POS), sin el cuadro de Windows.
+//!  * En Android: la cámara como lector de códigos QR y de barras.
 //!
 //! No contiene claves secretas: solo la URL pública del proyecto y la clave
 //! publicable, igual que la versión web.
@@ -53,6 +54,9 @@ pub fn run() {
         // Actualización automática: baja e instala la versión nueva firmada y reinicia.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init());
+    // Solo en teléfonos: la cámara como lector de códigos.
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
     builder
         // «Guardar como…» para exportar reportes (Excel, PDF, CSV).
         .plugin(tauri_plugin_dialog::init())

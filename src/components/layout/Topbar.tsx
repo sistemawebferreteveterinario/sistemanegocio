@@ -5,6 +5,7 @@ import { getDevice, onDeviceChange } from '@/features/auth/device'
 import { useAuth } from '@/features/auth/useAuth'
 import { initials } from '@/lib/format'
 import { ConnectionBadge } from '@/desktop/ConnectionBadge'
+import { ScanTopButton } from '@/features/scanner/PhoneScanner'
 
 export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { context, store, signOut, offlineSession } = useAuth()
@@ -37,6 +38,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
       <p className="min-w-0 flex-1 truncate text-sm font-semibold text-graphite lg:hidden">{store?.store_name}</p>
       <div className="hidden flex-1 lg:block" />
       <ConnectionBadge />
+      <ScanTopButton />
       {hasDevice && (
         <button type="button" onClick={switchUser} data-testid="switch-user"
           className="inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-medium text-graphite hover:bg-mist">

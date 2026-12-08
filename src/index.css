@@ -40,3 +40,8 @@
   40%, 80% { transform: translateX(8px); }
 }
 @utility animate-pin-shake { animation: pin-shake 0.4s ease-in-out; }
+
+/* Cámara del teléfono abierta (app Android): la cámara se ve detrás de la
+   página, así que todo se vuelve transparente salvo la guía de escaneo. */
+html.camera-open, html.camera-open body { background: transparent !important; }
+html.camera-open #root { visibility: hidden; }

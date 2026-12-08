@@ -13,6 +13,19 @@ export type ScanHandler = (e: ScanEvent) => boolean | void
 
 export interface ScannerApi {
   register: (h: { current: ScanHandler }) => () => void
+  /**
+   * Entrega un código que no vino del teclado (cámara del teléfono o teléfono
+   * conectado): hace exactamente lo mismo que una lectura del lector USB.
+   * `field` = campo donde estaba el cursor al abrir la cámara.
+   */
+  inject: (code: string, field?: HTMLInputElement | HTMLTextAreaElement | null) => void
+  /** ¿Hay una pantalla tomando los escaneos (venta, compra)? Allí la cámara lee uno tras otro. */
+  handled: () => boolean
+}
+
+/** API del lector (para los botones de cámara y el teléfono conectado). */
+export function useScanner(): ScannerApi | null {
+  return useContext(ScannerContext)
 }
 
 export const ScannerContext = createContext<ScannerApi | null>(null)
