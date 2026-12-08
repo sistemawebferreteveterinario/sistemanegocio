@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchAndroidManifest, fetchDesktopManifest, formatSize, installerUrl } from './desktopDownload'
+import { fetchAndroidManifest, fetchDesktopManifest, formatSize, installerUrl, shareLinks, shareMessage, whatsappUrl } from './desktopDownload'
 
 const ok = { version: '1.0.0', file: 'SistemaPOS-setup.exe', size: 9_157_321, sha256: 'a'.repeat(64), built_at: '2026-12-07T16:32:59Z' }
 const reply = (body: unknown, type = 'application/json', status = 200) =>
@@ -34,5 +34,27 @@ describe('descarga del programa de escritorio', () => {
     expect(await fetchAndroidManifest()).toBeNull()
     reply(apk)
     expect(await fetchDesktopManifest()).toBeNull()
+  })
+})
+
+describe('compartir la app', () => {
+  it('en la web arma los enlaces con la dirección actual', () => {
+    expect(shareLinks(null, 'https://x.github.io', '/sistemanegocio/')).toEqual({
+      web: 'https://x.github.io/sistemanegocio/',
+      android: 'https://x.github.io/sistemanegocio/descargas/SistemaPOS.apk',
+      windows: 'https://x.github.io/sistemanegocio/descargas/SistemaPOS-setup.exe',
+    })
+  })
+  it('dentro de la app usa la dirección web fijada al compilar', () => {
+    expect(shareLinks('https://x.github.io/sistemanegocio/', 'tauri://localhost', '/')?.android).toBe('https://x.github.io/sistemanegocio/descargas/SistemaPOS.apk')
+    expect(shareLinks(null, 'tauri://localhost', '/')).toBeNull()
+  })
+  it('mensaje y enlace de WhatsApp', () => {
+    const l = shareLinks(null, 'https://x.github.io', '/')!
+    const msg = shareMessage('Agroveterinaria', l)
+    expect(msg).toContain('Agroveterinaria')
+    expect(msg).toContain(l.android)
+    expect(msg).toContain(l.windows)
+    expect(whatsappUrl(msg)).toMatch(/^https:\/\/wa\.me\/\?text=Instale%20el%20sistema/)
   })
 })

@@ -14,6 +14,7 @@ import { toUserMessage } from '@/lib/errors'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { parseDecimal } from '@/lib/numbers'
 import { APP_VERSION, isAndroid, isDesktop } from '@/desktop/platform'
+import { ShareAppSection } from './ShareAppSection'
 import { fetchAndroidManifest, fetchDesktopManifest, formatSize, installerUrl, WEB_URL, type DesktopManifest } from './desktopDownload'
 import {
   fetchSettings, LOGO_MAX_BYTES, removeLogo, saveSettings, saveStore, TIMEZONES, uploadLogo,
@@ -34,6 +35,7 @@ export function SettingsPage() {
         <LogoSection info={info} logoUrl={logoUrl} />
         <TicketSection key={`t-${settings.ticket_footer}-${settings.ticket_paper_width}`} info={info} settings={settings} logoUrl={logoUrl} />
         <SalesSection key={`s-${settings.max_discount_percent}-${settings.invoice_prefix}`} settings={settings} currency={info.currency_symbol} />
+        <ShareAppSection />
         <DesktopSection timeZone={info.timezone} />
         <AndroidSection timeZone={info.timezone} />
       </div>

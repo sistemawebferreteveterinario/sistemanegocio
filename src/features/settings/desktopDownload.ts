@@ -35,3 +35,33 @@ export const WEB_URL: string | null = (() => {
 })()
 
 export const formatSize = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`
+
+/** Archivos fijos que publica «Desplegar en GitHub Pages» (siempre la última versión). */
+export const APK_FILE = 'SistemaPOS.apk'
+export const EXE_FILE = 'SistemaPOS-setup.exe'
+
+/**
+ * Enlaces públicos para instalar la app en otro equipo (para compartir con un trabajador).
+ * Dentro de la app (Windows/Android) se usa la dirección web fijada al compilar.
+ */
+export function shareLinks(webUrl: string | null, origin: string, basePath: string) {
+  const root = webUrl ?? (/^https?:\/\//.test(origin) ? new URL(basePath || '/', origin).href : null)
+  if (!root) return null
+  const dir = `${root.endsWith('/') ? root : `${root}/`}descargas/`
+  return { web: root, android: `${dir}${APK_FILE}`, windows: `${dir}${EXE_FILE}` }
+}
+
+/** Mensaje listo para enviar por WhatsApp al trabajador. */
+export function shareMessage(storeName: string, l: { web: string; android: string; windows: string }) {
+  return [
+    `Instale el sistema de ${storeName}:`,
+    '',
+    `Teléfono Android: ${l.android}`,
+    `Computadora Windows: ${l.windows}`,
+    '',
+    'Abra el enlace, descargue e instale. Si el teléfono pregunta, permita instalar apps de esta fuente.',
+    'Después avíseme: yo entro una vez en ese equipo para autorizarlo y usted entra tocando su nombre y escribiendo su código.',
+  ].join('\n')
+}
+
+export const whatsappUrl = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`
