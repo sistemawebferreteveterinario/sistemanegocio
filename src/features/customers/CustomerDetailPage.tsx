@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, Ban, CheckCircle2, CreditCard, FileText, HandCoins, Pencil, PencilLine, Printer, ReceiptText, Wallet } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Ban, ChevronDown, ChevronRight, Package, CheckCircle2, CreditCard, FileText, HandCoins, Pencil, PencilLine, Printer, ReceiptText, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -15,17 +15,18 @@ import { TextField } from '@/components/ui/Field'
 import { Table, TableWrap, Td, Th, Tr } from '@/components/ui/Table'
 import { useAuth, useStore } from '@/features/auth/useAuth'
 import { toUserMessage } from '@/lib/errors'
-import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
+import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
+import { offlineStoreId } from '@/desktop/offlineContext'
 import { cn } from '@/lib/cn'
 import {
-  customerKeys, fetchCustomer, fetchOpenReceivables, fetchPayments, fetchStatement,
+  customerKeys, fetchCustomer, fetchCustomerItems, fetchOpenReceivables, fetchSaleLines, fetchPayments, fetchStatement,
   METHOD_LABEL, MOVEMENT_LABEL, paymentLabel, type PaymentResult,
 } from './customers.service'
 import { CorrectPaymentDialog, CustomerFormDialog, RegisterPaymentDialog, VoidPaymentDialog, type CorrectTarget } from './CustomerDialogs'
 import { openReceipt, openStatement, monthStart, todayIn } from './shared'
 import { printVerb } from '@/desktop/platform'
 
-type Tab = 'pendientes' | 'abonos' | 'estado'
+type Tab = 'pendientes' | 'productos' | 'abonos' | 'estado'
 
 export function CustomerDetailPage() {
   const { id = '' } = useParams()
@@ -68,7 +69,7 @@ export function CustomerDetailPage() {
       </div>
 
       <div role="tablist" aria-label="Información del cliente" className="mb-4 flex max-w-full overflow-x-auto"><div className="inline-flex rounded-lg border border-line bg-white p-1">
-        {([['pendientes', 'Facturas pendientes', ReceiptText], ['abonos', 'Abonos', HandCoins], ['estado', 'Estado de cuenta', FileText]] as const).map(([key, label, Icon]) => (
+        {([['pendientes', 'Facturas pendientes', ReceiptText], ['productos', 'Productos que llevó', Package], ['abonos', 'Abonos', HandCoins], ['estado', 'Estado de cuenta', FileText]] as const).map(([key, label, Icon]) => (
           <button key={key} role="tab" aria-selected={tab === key} type="button" onClick={() => setTab(key)}
             className={cn('flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium', tab === key ? 'bg-ink text-white' : 'text-gray-600 hover:bg-mist')}>
             <Icon className="size-4" aria-hidden="true" /> {label}
@@ -76,6 +77,7 @@ export function CustomerDetailPage() {
         ))}
       </div></div>
       {tab === 'pendientes' && <OpenInvoices customerId={c.id} />}
+      {tab === 'productos' && <ProductsTab customerId={c.id} />}
       {tab === 'abonos' && <PaymentsTab customerId={c.id} />}
       {tab === 'estado' && <StatementTab customerId={c.id} />}
 
@@ -108,6 +110,8 @@ function OpenInvoices({ customerId }: { customerId: string }) {
   const sym = store.currency_symbol
   const recs = useQuery({ queryKey: ['customer-detail', customerId, 'open'], queryFn: () => fetchOpenReceivables(customerId) })
   const today = todayIn(store.timezone)
+  const [open, setOpen] = useState<Set<string>>(() => new Set())
+  const online = !offlineStoreId()
   if (recs.isLoading) return <Spinner />
   if (recs.error) return <Alert tone="error">{toUserMessage(recs.error)}</Alert>
   if (!recs.data?.length) return <Card><EmptyState icon={CheckCircle2} title="Sin facturas pendientes" description="El cliente no tiene deudas abiertas." /></Card>
@@ -115,25 +119,135 @@ function OpenInvoices({ customerId }: { customerId: string }) {
     <Card>
       <TableWrap>
         <Table>
-          <thead><tr><Th>Factura</Th><Th>Fecha</Th><Th>Vence</Th><Th className="text-right">Monto</Th><Th className="text-right">Abonado</Th><Th className="text-right">Saldo</Th></tr></thead>
+          <thead><tr><Th>Factura</Th><Th>Fecha</Th><Th>Vence</Th><Th className="text-right">Monto</Th><Th className="text-right">Abonado</Th><Th className="text-right">Saldo</Th><Th /></tr></thead>
           <tbody>
             {recs.data.map((r) => {
               const overdue = !!r.due_date && r.due_date < today
+              const sid = r.sale_id
+              const isOpen = !!sid && open.has(sid)
               return (
-                <Tr key={r.id}>
+                <Fragment key={r.id}>
+                <Tr>
                   <Td className="whitespace-nowrap"><Link to={`/ventas/${r.sale_id}`} className="font-medium hover:underline">{r.invoice_code}</Link></Td>
                   <Td className="whitespace-nowrap text-gray-600">{formatDate(r.created_at, store.timezone)}</Td>
                   <Td className="whitespace-nowrap">{r.due_date ? <span className={overdue ? 'font-medium text-red-600' : ''}>{formatDate(`${r.due_date}T12:00:00Z`, store.timezone)}{overdue ? ' · vencida' : ''}</span> : '—'}</Td>
                   <Td className="whitespace-nowrap text-right tabular">{formatMoney(r.original_amount, sym)}</Td>
                   <Td className="whitespace-nowrap text-right tabular">{r.paid_amount > 0 ? formatMoney(r.paid_amount, sym) : '—'}</Td>
                   <Td className="whitespace-nowrap text-right font-semibold tabular">{formatMoney(r.balance, sym)}</Td>
+                  <Td className="whitespace-nowrap text-right">
+                    {online && sid && (
+                      <Button size="sm" variant="ghost" icon={isOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />} data-testid="invoice-items-toggle"
+                        onClick={() => setOpen((cur) => { const n = new Set(cur); if (n.has(sid)) n.delete(sid); else n.add(sid); return n })}>
+                        {isOpen ? 'Ocultar' : 'Ver productos'}
+                      </Button>
+                    )}
+                  </Td>
                 </Tr>
+                {isOpen && sid && <Tr><Td colSpan={7} className="bg-mist/60 p-0"><SaleLines saleId={sid} /></Td></Tr>}
+                </Fragment>
               )
             })}
           </tbody>
         </Table>
       </TableWrap>
     </Card>
+  )
+}
+
+/** Productos de una factura, debajo de su fila. */
+function SaleLines({ saleId }: { saleId: string }) {
+  const store = useStore()
+  const sym = store.currency_symbol
+  const q = useQuery({ queryKey: ['sale-lines', saleId], queryFn: () => fetchSaleLines(saleId) })
+  if (q.isLoading) return <div className="p-3"><Spinner /></div>
+  if (q.error) return <div className="p-3"><Alert tone="error">{toUserMessage(q.error)}</Alert></div>
+  return (
+    <ul className="divide-y divide-line px-4 py-1 text-sm" data-testid="invoice-items">
+      {(q.data ?? []).map((l) => (
+        <li key={l.line_no} className="flex items-baseline justify-between gap-3 py-1.5">
+          <span className="min-w-0"><span className="font-medium">{formatQty(l.quantity)} {l.unit_name}</span> · {l.product_name} <span className="text-xs text-gray-500">a {formatMoney(l.unit_price, sym)}</span></span>
+          <span className="shrink-0 tabular">{formatMoney(l.line_total, sym)}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Lo que se ha llevado el cliente: resumen por producto y detalle por factura. */
+function ProductsTab({ customerId }: { customerId: string }) {
+  const store = useStore()
+  const { can } = useAuth()
+  const sym = store.currency_symbol
+  const [onlyCredit, setOnlyCredit] = useState(true)
+  const [view, setView] = useState<'resumen' | 'facturas'>('resumen')
+  const offline = !!offlineStoreId()
+  const q = useQuery({ queryKey: ['customer-items', customerId, onlyCredit], queryFn: () => fetchCustomerItems(customerId, onlyCredit), enabled: !offline })
+  if (offline) return <Alert tone="info">Para ver los productos que llevó el cliente se necesita internet.</Alert>
+  const byInvoice = new Map<string, typeof q.data extends undefined ? never : NonNullable<typeof q.data>['lines']>()
+  for (const l of q.data?.lines ?? []) byInvoice.set(l.sale_id, [...(byInvoice.get(l.sale_id) ?? []), l])
+  const grand = (q.data?.summary ?? []).reduce((a, x) => a + x.total, 0)
+  return (
+    <div className="space-y-4" data-testid="customer-products">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-lg border border-line bg-white p-1" role="radiogroup" aria-label="Qué facturas">
+          {([[true, 'Al crédito'], [false, 'Todas sus compras']] as const).map(([v, label]) => (
+            <button key={label} type="button" role="radio" aria-checked={onlyCredit === v} onClick={() => setOnlyCredit(v)}
+              className={cn('rounded-md px-3 py-1.5 text-sm font-medium', onlyCredit === v ? 'bg-ink text-white' : 'text-gray-600 hover:bg-mist')}>{label}</button>
+          ))}
+        </div>
+        <div className="inline-flex rounded-lg border border-line bg-white p-1" role="radiogroup" aria-label="Cómo verlo">
+          {([['resumen', 'Resumen por producto'], ['facturas', 'Por factura']] as const).map(([v, label]) => (
+            <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => setView(v)} data-testid={`items-view-${v}`}
+              className={cn('rounded-md px-3 py-1.5 text-sm font-medium', view === v ? 'bg-ink text-white' : 'text-gray-600 hover:bg-mist')}>{label}</button>
+          ))}
+        </div>
+      </div>
+      {!can('sales.view_all') && <Alert tone="info">Solo aparecen las ventas que usted hizo.</Alert>}
+      {q.isLoading ? <Spinner /> : q.error ? <Alert tone="error">{toUserMessage(q.error)}</Alert> : !q.data?.sales.length ? (
+        <Card><EmptyState icon={Package} title={onlyCredit ? 'No ha llevado nada al crédito' : 'Todavía no tiene compras'} description="Aquí aparecerán los productos de sus facturas." /></Card>
+      ) : view === 'resumen' ? (
+        <Card>
+          <TableWrap>
+            <Table>
+              <thead><tr><Th>Producto</Th><Th className="text-right">Cantidad</Th><Th className="text-right">Facturas</Th><Th>Última vez</Th><Th className="text-right">Total</Th></tr></thead>
+              <tbody>
+                {q.data.summary.map((x) => (
+                  <Tr key={x.key}>
+                    <Td><Link to={`/productos/${x.product_id}`} className="font-medium hover:underline">{x.product_name}</Link></Td>
+                    <Td className="whitespace-nowrap text-right tabular">{formatQty(x.quantity)} {x.unit_name}</Td>
+                    <Td className="text-right tabular">{x.invoices}</Td>
+                    <Td className="whitespace-nowrap text-gray-600">{formatDate(x.last_at, store.timezone)}</Td>
+                    <Td className="whitespace-nowrap text-right font-semibold tabular">{formatMoney(x.total, sym)}</Td>
+                  </Tr>
+                ))}
+                <Tr><Td colSpan={4} className="font-semibold">Total ({q.data.sales.length} factura{q.data.sales.length === 1 ? '' : 's'})</Td><Td className="text-right font-bold tabular">{formatMoney(grand, sym)}</Td></Tr>
+              </tbody>
+            </Table>
+          </TableWrap>
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {q.data.sales.map((s) => (
+            <Card key={s.id}>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2">
+                <p className="text-sm"><Link to={`/ventas/${s.id}`} className="font-semibold hover:underline">{s.invoice_code}</Link> <span className="text-gray-500">· {formatDate(s.created_at, store.timezone)}</span>
+                  {s.credit_amount > 0 && <Badge tone="warning" className="ml-2">Crédito {formatMoney(s.credit_amount, sym)}</Badge>}</p>
+                <p className="text-sm font-semibold tabular">{formatMoney(s.total, sym)}</p>
+              </div>
+              <ul className="divide-y divide-line px-4 py-1 text-sm">
+                {(byInvoice.get(s.id) ?? []).map((l, i) => (
+                  <li key={i} className="flex items-baseline justify-between gap-3 py-1.5">
+                    <span className="min-w-0"><span className="font-medium">{formatQty(l.quantity)} {l.unit_name}</span> · {l.product_name} <span className="text-xs text-gray-500">a {formatMoney(l.unit_price, sym)}</span></span>
+                    <span className="shrink-0 tabular">{formatMoney(l.line_total, sym)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ))}
+        </div>
+      )}
+      {(q.data?.sales.length ?? 0) >= 300 && <p className="text-xs text-gray-500">Se muestran las 300 facturas más recientes.</p>}
+    </div>
   )
 }
 

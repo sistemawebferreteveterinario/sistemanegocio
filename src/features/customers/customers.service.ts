@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { summarizeItems, type ItemLine } from './customerItems'
 import { getSupabase } from '@/lib/supabase'
 import { AppError, unwrap } from '@/lib/errors'
 import type { Json } from '@/types/database'
@@ -119,6 +120,31 @@ async function invoiceCodes(saleIds: string[]) {
   if (saleIds.length === 0) return new Map<string, string>()
   const rows = unwrap(await getSupabase().from('sales').select('id, invoice_code').in('id', saleIds))
   return new Map(rows.map((r) => [r.id, r.invoice_code]))
+}
+
+/**
+ * Facturas del cliente (sin anuladas) con sus productos. onlyCredit: solo las que tuvieron crédito.
+ * Quien no ve todas las ventas solo recibe las suyas (lo decide la base de datos).
+ */
+export async function fetchCustomerItems(customerId: string, onlyCredit: boolean) {
+  const supa = getSupabase()
+  let q = supa.from('sales').select('id, invoice_code, created_at, credit_amount, total')
+    .eq('customer_id', customerId).neq('status', 'voided').order('created_at', { ascending: false }).limit(300)
+  if (onlyCredit) q = q.gt('credit_amount', 0)
+  const sales = unwrap(await q).map((s) => ({ ...s, credit_amount: Number(s.credit_amount), total: Number(s.total) }))
+  const lines: ItemLine[] = []
+  for (let i = 0; i < sales.length; i += 100) {
+    const ids = sales.slice(i, i + 100).map((s) => s.id)
+    const rows = unwrap(await supa.from('sale_items').select('sale_id, line_no, product_id, product_name, unit_name, quantity, unit_price, line_total').in('sale_id', ids).order('line_no'))
+    for (const r of rows) lines.push({ sale_id: r.sale_id, product_id: r.product_id, product_name: r.product_name, unit_name: r.unit_name, quantity: Number(r.quantity), unit_price: Number(r.unit_price), line_total: Number(r.line_total) })
+  }
+  return { sales, lines, summary: summarizeItems(sales, lines) }
+}
+
+/** Productos de una factura (para verlos sin salir de la lista). */
+export async function fetchSaleLines(saleId: string) {
+  const rows = unwrap(await getSupabase().from('sale_items').select('line_no, product_name, unit_name, quantity, unit_price, line_total').eq('sale_id', saleId).order('line_no'))
+  return rows.map((r) => ({ ...r, quantity: Number(r.quantity), unit_price: Number(r.unit_price), line_total: Number(r.line_total) }))
 }
 
 export async function fetchOpenReceivables(customerId: string) {
