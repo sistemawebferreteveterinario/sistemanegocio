@@ -44,6 +44,7 @@ Orden (carpeta `supabase/migrations/`):
 28. `20261207203827_dashboard_cash_credit.sql` (Panel: contado y crédito por separado; lo cobrado suma contado + abonos)
 29. `20261207233210_report_day_paid.sql` (Reporte «Por día»: Contado incluye lo pagado al vender en ventas mixtas; se agregan Abonos y Cobrado por día)
 30. `20261208003602_day_payments.sql` (Panel por día con contado, abonos, cobrado y crédito por separado; lista de abonos en Reportes; abonos del periodo en Ventas)
+31. `20261208023917_correct_payment.sql` (Corregir abono: anula el original y registra el corregido con la misma fecha y facturas, en un solo paso)
 
 Opción A — Supabase CLI:
 ```bash

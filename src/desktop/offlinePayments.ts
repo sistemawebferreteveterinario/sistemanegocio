@@ -128,6 +128,7 @@ export async function offlinePayments(storeId: string, f: PaymentFilters) {
       id: `local-${o.id}`, payment_number: 0, code: o.invoice as string | undefined, offline_code: o.invoice as string | null, customer_id: o.data.customer_id, amount: o.data.amount, method: o.data.method,
       reference: (o.data.reference || null) as string | null, notes: (o.data.notes || null) as string | null, balance_before: o.receipt.balance_before, balance_after: o.receipt.balance_after,
       status: 'applied' as string, created_by: o.data.seller_id, created_at: o.createdAt, voided_by: null as string | null, voided_at: null as string | null, void_reason: null as string | null,
+      bank_account_id: o.data.bank_account_id as string | null, replaces_payment_id: null as string | null,
       customer_name: o.receipt.customer_name, local: true,
     }))
   return { total: rows.length, rows: rows.slice(f.page * f.pageSize, f.page * f.pageSize + f.pageSize) }

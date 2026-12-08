@@ -7,7 +7,7 @@ import { formatDateTime, formatMoney } from '@/lib/format'
 import { fetchTicketStore } from '@/features/sales/sales.service'
 import { Line, PrintFrame, Sep, StoreHeader } from '@/features/sales/PrintFrame'
 import { fetchLocalReceipt, LOCAL_PREFIX } from '@/desktop/localTicket'
-import { fetchPayment, METHOD_LABEL, paymentLabel } from './customers.service'
+import { fetchPayment, METHOD_LABEL, paymentLabel, receiptCode } from './customers.service'
 
 /** Recibo de abono imprimible (papel según la configuración del ticket). */
 export function ReceiptPage() {
@@ -38,6 +38,7 @@ export function ReceiptPage() {
       <p>Recibió: {p.cashier}</p>
       <p>Cliente: {p.customer?.full_name ?? '—'}</p>
       {p.customer?.id_number && <p>Cédula: {p.customer.id_number}</p>}
+      {'replaces_number' in p && p.replaces_number != null && <p>Corrige el recibo {receiptCode(p.replaces_number)}</p>}
       {p.status === 'voided' && <p className="my-1 border border-black text-center font-bold">*** ABONO ANULADO ***</p>}
       <Sep />
       <Line label="Saldo anterior" value={formatMoney(p.balance_before, sym)} />

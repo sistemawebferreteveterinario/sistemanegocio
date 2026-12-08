@@ -144,7 +144,7 @@ export async function fetchOpenReceivables(customerId: string) {
 }
 export type OpenReceivable = Awaited<ReturnType<typeof fetchOpenReceivables>>[number]
 
-const PAYMENT_COLUMNS = 'id, payment_number, offline_code, customer_id, amount, method, reference, notes, balance_before, balance_after, status, created_by, created_at, voided_by, voided_at, void_reason'
+const PAYMENT_COLUMNS = 'id, payment_number, offline_code, customer_id, amount, method, reference, notes, balance_before, balance_after, status, created_by, created_at, voided_by, voided_at, void_reason, bank_account_id, replaces_payment_id'
 
 export interface PaymentFilters { customerId?: string; status: 'all' | 'applied' | 'voided'; from: string; to: string; page: number; pageSize: number }
 
@@ -182,12 +182,17 @@ export async function fetchPayment(id: string) {
     ? unwrap(await supa.from('receivables').select('id, sale_id').in('id', allocations.map((a) => a.receivable_id)))
     : []
   const codes = await invoiceCodes(recs.map((r) => r.sale_id))
+  // Abono que corrige a otro: número del recibo original.
+  const prev = p.replaces_payment_id
+    ? unwrap(await supa.from('customer_payments').select('payment_number').eq('id', p.replaces_payment_id).maybeSingle())
+    : null
   const saleOf = new Map(recs.map((r) => [r.id, r.sale_id]))
   const u = unwrap(user)
   return {
     ...p,
     customer: unwrap(customer),
     cashier: u ? u.full_name || u.email || '' : '',
+    replaces_number: prev ? prev.payment_number : null,
     allocations: allocations.map((a) => ({ ...a, invoice_code: codes.get(saleOf.get(a.receivable_id) ?? '') ?? '—' })),
   }
 }
@@ -320,6 +325,24 @@ export async function voidPayment(storeId: string, paymentId: string, reason: st
   if (offlineSelling(storeId) || paymentId.startsWith('local-')) throw needsInternet('anular abonos')
   const { error } = await getSupabase().rpc('void_customer_payment', { p_store_id: storeId, p_payment_id: paymentId, p_reason: reason })
   if (error) throw error
+}
+
+const correctResultSchema = z.object({ payment_id: z.string(), payment_number: z.coerce.number(), existing: z.boolean() })
+
+/** Corrige un abono: anula el original y registra el corregido (misma fecha y facturas) en una sola operación. */
+export async function correctPayment(storeId: string, p: {
+  paymentId: string; clientOpId: string; amount: number; method: 'cash' | 'card' | 'transfer'; reason: string; bankAccountId: string | null; reference: string
+}) {
+  if (offlineSelling(storeId) || p.paymentId.startsWith('local-')) throw needsInternet('corregir abonos')
+  const { data, error } = await getSupabase().rpc('correct_customer_payment', {
+    p_store_id: storeId, p_payment_id: p.paymentId, p_client_op_id: p.clientOpId, p_amount: p.amount, p_method: p.method,
+    p_reason: p.reason, p_bank_account_id: (p.method === 'cash' ? null : p.bankAccountId) as string,
+    p_reference: (p.method === 'cash' ? null : p.reference.trim() || null) as string,
+  })
+  if (error) throw error
+  const parsed = correctResultSchema.safeParse(data)
+  if (!parsed.success) throw new AppError('Respuesta de corrección con formato inesperado.')
+  return parsed.data
 }
 
 export const receiptCode = (n: number) => `R-${String(n).padStart(6, '0')}`

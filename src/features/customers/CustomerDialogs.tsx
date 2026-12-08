@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { Ban, HandCoins, Save } from 'lucide-react'
+import { Ban, HandCoins, PencilLine, Save } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
 import { Alert } from '@/components/ui/Alert'
@@ -17,7 +17,7 @@ import { BankAccountSelect } from '@/features/banks/BankAccountSelect'
 import { offlineSelling } from '@/desktop/offlineContext'
 import { allocateFifo, validateManual } from './allocation'
 import {
-  customerKeys, fetchOpenReceivables, registerPayment, saveCustomer, voidPayment,
+  correctPayment, customerKeys, fetchCustomer, fetchOpenReceivables, METHOD_LABEL, receiptCode, registerPayment, saveCustomer, voidPayment,
   type Customer, type PaymentResult,
 } from './customers.service'
 
@@ -249,6 +249,95 @@ export function VoidPaymentDialog({ storeId, paymentId, label, isCash, onClose }
         {(error || mutation.error) && <Alert tone="error">{error ?? toUserMessage(mutation.error)}</Alert>}
         {isCash && <Alert tone="warning">La devolución del efectivo se registrará en su caja abierta.</Alert>}
         <TextAreaField label="Motivo" required value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus />
+      </div>
+    </Dialog>
+  )
+}
+
+// ---------------------------------------------------------------------
+// Corregir abono (anula el original y registra el corregido en un paso)
+// ---------------------------------------------------------------------
+export interface CorrectTarget {
+  id: string; label: string; amount: number; method: string; reference: string | null; bank_account_id: string | null; customer_id: string
+}
+
+export function CorrectPaymentDialog({ storeId, payment, currency, onClose, onDone }: {
+  storeId: string; payment: CorrectTarget; currency: string; onClose: () => void; onDone?: (newId: string) => void
+}) {
+  const qc = useQueryClient()
+  // Lo máximo es lo que debe hoy más este abono (que vuelve a la deuda al corregirlo).
+  const cust = useQuery({ queryKey: customerKeys.one(payment.customer_id), queryFn: () => fetchCustomer(payment.customer_id) })
+  const maxAmount = Math.round(((cust.data?.balance ?? 0) + payment.amount) * 100) / 100
+  const toast = useToast()
+  const [opId] = useState(newOpId)
+  const [amount, setAmount] = useState(payment.amount.toFixed(2))
+  const [method, setMethod] = useState<'cash' | 'card' | 'transfer'>(payment.method as 'cash' | 'card' | 'transfer')
+  const [reference, setReference] = useState(payment.reference ?? '')
+  const [bankAccount, setBankAccount] = useState(payment.bank_account_id ?? '')
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const amt = parseDecimal(amount)
+  const amountOk = amt !== null && !Number.isNaN(amt) && amt > 0 && isValidAmount(amt, 2)
+  const diff = amountOk ? Math.round(((amt as number) - payment.amount) * 100) / 100 : 0
+
+  const save = useSafeMutation({
+    mutationFn: () => correctPayment(storeId, {
+      paymentId: payment.id, clientOpId: opId, amount: amt as number, method, reason: reason.trim(), bankAccountId: bankAccount || null, reference,
+    }),
+    onSuccess: (r) => {
+      toast.success(`Abono corregido. Nuevo recibo ${receiptCode(r.payment_number)}.`)
+      invalidateCustomer(qc, storeId, payment.customer_id)
+      void qc.invalidateQueries({ queryKey: ['payment'] })
+      void qc.invalidateQueries({ queryKey: cashKey(storeId) })
+      if (onDone) onDone(r.payment_id)
+      else onClose()
+    },
+  })
+
+  const submit = () => {
+    if (!amountOk) return setError('Indique un monto válido.')
+    if (cust.data && (amt as number) > maxAmount) return setError(`El abono no puede superar lo que debe el cliente (${formatMoney(maxAmount, currency)}).`)
+    if (method !== 'cash' && !bankAccount) return setError('Elija la cuenta bancaria donde entra el pago.')
+    if (diff === 0 && method === payment.method && (method === 'cash' || (bankAccount === (payment.bank_account_id ?? '') && reference.trim() === (payment.reference ?? '')))) {
+      return setError('No cambió nada.')
+    }
+    if (reason.trim().length < 3) return setError('Indique el motivo de la corrección.')
+    setError(null)
+    save.mutate()
+  }
+
+  const wasCash = payment.method === 'cash'
+  const isCash = method === 'cash'
+  return (
+    <Dialog open onClose={onClose} busy={save.isPending} size="lg" title={`Corregir abono ${payment.label}`}
+      description={`Ahora: ${formatMoney(payment.amount, currency)} en ${METHOD_LABEL[payment.method]?.toLowerCase() ?? payment.method}.`}
+      footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit} loading={save.isPending} icon={<PencilLine className="size-4" />}>Guardar corrección</Button></>}>
+      <div className="space-y-4">
+        {(error || save.error) && <Alert tone="error">{error ?? toUserMessage(save.error)}</Alert>}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <TextField label="Monto correcto" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus
+            hint={cust.data ? `Máximo ${formatMoney(maxAmount, currency)}` : undefined} />
+          <SelectField label="Forma de pago" value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+            <option value="cash">Efectivo</option><option value="card">Tarjeta</option><option value="transfer">Transferencia</option>
+          </SelectField>
+          <TextField label="Referencia" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} disabled={isCash} />
+        </div>
+        {!isCash && <BankAccountSelect storeId={storeId} method={method} value={bankAccount} onChange={setBankAccount} />}
+        <ul className="divide-y divide-line rounded-lg border border-line text-sm" data-testid="correct-summary">
+          <li className="px-3 py-2"><b>{payment.label}</b> queda anulado y su monto vuelve a la deuda del cliente.</li>
+          <li className="px-3 py-2">Se registra el abono correcto de <b>{amountOk ? formatMoney(amt, currency) : '—'}</b> con recibo nuevo, en las mismas facturas y con la misma fecha.</li>
+          {amountOk && diff !== 0 && (
+            <li className="px-3 py-2">La deuda del cliente {diff > 0 ? 'baja' : 'sube'} <b>{formatMoney(Math.abs(diff), currency)}</b>.</li>
+          )}
+          {(wasCash || isCash) && (
+            <li className="px-3 py-2">
+              Caja abierta: {wasCash && isCash
+                ? (diff === 0 ? 'sin cambio.' : diff > 0 ? `entran ${formatMoney(diff, currency)} más.` : `salen ${formatMoney(-diff, currency)} para devolver.`)
+                : wasCash ? `salen ${formatMoney(payment.amount, currency)} (ya no es efectivo).` : `entran ${amountOk ? formatMoney(amt, currency) : '—'} en efectivo.`}
+            </li>
+          )}
+        </ul>
+        <TextAreaField label="Motivo" required value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Ej.: me equivoqué en el monto" />
       </div>
     </Dialog>
   )

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, Ban, CheckCircle2, CreditCard, FileText, HandCoins, Pencil, Printer, ReceiptText, Wallet } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Ban, CheckCircle2, CreditCard, FileText, HandCoins, Pencil, PencilLine, Printer, ReceiptText, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -21,7 +21,7 @@ import {
   customerKeys, fetchCustomer, fetchOpenReceivables, fetchPayments, fetchStatement,
   METHOD_LABEL, MOVEMENT_LABEL, paymentLabel, type PaymentResult,
 } from './customers.service'
-import { CustomerFormDialog, RegisterPaymentDialog, VoidPaymentDialog } from './CustomerDialogs'
+import { CorrectPaymentDialog, CustomerFormDialog, RegisterPaymentDialog, VoidPaymentDialog, type CorrectTarget } from './CustomerDialogs'
 import { openReceipt, openStatement, monthStart, todayIn } from './shared'
 import { printVerb } from '@/desktop/platform'
 
@@ -143,6 +143,7 @@ export function PaymentsTab({ customerId }: { customerId?: string }) {
   const sym = store.currency_symbol
   const [page, setPage] = useState(0)
   const [voiding, setVoiding] = useState<{ id: string; label: string; cash: boolean } | null>(null)
+  const [correcting, setCorrecting] = useState<CorrectTarget | null>(null)
   const filters = { customerId, status: 'all' as const, from: '', to: '', page, pageSize: 25 }
   const pays = useQuery({
     queryKey: ['payments', store.store_id, filters],
@@ -170,9 +171,14 @@ export function PaymentsTab({ customerId }: { customerId?: string }) {
                   <Td>{METHOD_LABEL[p.method] ?? p.method}{p.reference ? <span className="block text-xs text-gray-500">{p.reference}</span> : null}</Td>
                   <Td className={cn('whitespace-nowrap text-right font-medium tabular', p.status === 'voided' && 'text-gray-400 line-through')}>{formatMoney(p.amount, sym)}</Td>
                   <Td className="whitespace-nowrap text-right tabular">{formatMoney(p.balance_after, sym)}</Td>
-                  <Td>{p.status === 'voided' ? <Badge tone="danger">Anulado</Badge> : p.local ? <Badge tone="warning">Sin internet</Badge> : <Badge tone="success">Aplicado</Badge>}</Td>
+                  <Td>{p.status === 'voided' ? (p.void_reason?.startsWith('Corregido:') ? <Badge tone="neutral">Corregido</Badge> : <Badge tone="danger">Anulado</Badge>)
+                    : p.replaces_payment_id ? <Badge tone="success">Aplicado · corrección</Badge> : p.local ? <Badge tone="warning">Sin internet</Badge> : <Badge tone="success">Aplicado</Badge>}</Td>
                   <Td className="whitespace-nowrap text-right">
                     <Button size="sm" variant="ghost" aria-label={`${printVerb()} recibo ${label}`} icon={<Printer className="size-4" />} onClick={() => openReceipt(p.id)} />
+                    {p.status === 'applied' && !p.local && can('payments.void') && can('payments.create') && (
+                      <Button size="sm" variant="ghost" aria-label={`Corregir ${label}`} icon={<PencilLine className="size-4" />}
+                        onClick={() => setCorrecting({ id: p.id, label, amount: Number(p.amount), method: p.method, reference: p.reference, bank_account_id: p.bank_account_id, customer_id: p.customer_id })} />
+                    )}
                     {p.status === 'applied' && !p.local && can('payments.void') && (
                       <Button size="sm" variant="ghost" aria-label={`Anular ${label}`} icon={<Ban className="size-4 text-red-600" />} onClick={() => setVoiding({ id: p.id, label, cash: p.method === 'cash' })} />
                     )}
@@ -191,6 +197,7 @@ export function PaymentsTab({ customerId }: { customerId?: string }) {
         </div>
       )}
       {voiding && <VoidPaymentDialog storeId={store.store_id} paymentId={voiding.id} label={voiding.label} isCash={voiding.cash} onClose={() => setVoiding(null)} />}
+      {correcting && <CorrectPaymentDialog storeId={store.store_id} payment={correcting} currency={sym} onClose={() => setCorrecting(null)} />}
     </Card>
   )
 }

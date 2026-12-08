@@ -14,7 +14,11 @@ import { Table, TableWrap, Td, Th, Tr } from '@/components/ui/Table'
 import { useAuth, useStore } from '@/features/auth/useAuth'
 import { toUserMessage } from '@/lib/errors'
 import { formatMoney, formatQty } from '@/lib/format'
-import { fetchProducts, flattenCategories, type ProductFilters } from './catalog.service'
+import { fetchAllProducts, fetchProducts, flattenCategories, type ProductFilters } from './catalog.service'
+import { ExportButtons } from '@/features/reports/export/ExportButtons'
+import { useDocContext } from '@/features/reports/export/useDocContext'
+import { catalogDoc } from '@/features/reports/export/catalogDocs'
+import { todayIn } from '@/features/customers/shared'
 import { catalogKeys, useCategories, useProductThumbs } from './hooks'
 import { ProductThumb } from './ProductThumb'
 import { CatalogTabs } from './CatalogTabs'
@@ -48,6 +52,14 @@ export function ProductsPage() {
   const thumbs = useProductThumbs(products.data?.rows.map((r) => r.image_path) ?? [])
   const total = products.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const ctx = useDocContext(null, todayIn(store.timezone))
+  const exportDoc = async () => {
+    const all = await fetchAllProducts(store.store_id, { search: deferredSearch, categoryId, status, lowOnly }, categoryIds)
+    const cat = categoryId ? flattenCategories(categories.data ?? []).find((c) => c.id === categoryId)?.label : null
+    const f = [deferredSearch.trim() && `búsqueda «${deferredSearch.trim()}»`, cat && `categoría ${cat}`,
+      status === 'inactive' ? 'solo inactivos' : status === 'all' ? 'activos e inactivos' : null, lowOnly && 'solo bajo mínimo'].filter(Boolean).join(', ')
+    return catalogDoc(all, ctx, { costVisible: showCost, filters: f || undefined })
+  }
   const resetPage = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setPage(0) }
 
   return (
@@ -90,6 +102,7 @@ export function ProductsPage() {
             Solo bajo mínimo
           </label>
         </div>
+        <div className="mt-3 flex justify-end" data-testid="products-export"><ExportButtons build={exportDoc} /></div>
       </Card>
 
       <Card>

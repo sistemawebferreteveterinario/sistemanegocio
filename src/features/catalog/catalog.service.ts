@@ -142,6 +142,18 @@ export async function fetchProducts(storeId: string, f: ProductFilters, category
 }
 export type ProductListRow = Awaited<ReturnType<typeof fetchProducts>>['rows'][number]
 
+/** Todos los productos con los filtros dados (para exportar), en tandas de 1000. */
+export async function fetchAllProducts(storeId: string, f: Omit<ProductFilters, 'page' | 'pageSize'>, categoryIds: string[] | null) {
+  const size = 1000
+  const all: ProductListRow[] = []
+  for (let page = 0; page < 100; page++) {
+    const { rows, total } = await fetchProducts(storeId, { ...f, page, pageSize: size }, categoryIds)
+    all.push(...rows)
+    if (rows.length < size || all.length >= total) break
+  }
+  return all
+}
+
 export async function fetchProduct(storeId: string, id: string) {
   const res = await getSupabase().from('v_product_list').select('*').eq('store_id', storeId).eq('id', id).maybeSingle()
   if (res.error) throw res.error

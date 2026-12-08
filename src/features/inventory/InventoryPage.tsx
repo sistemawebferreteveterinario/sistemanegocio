@@ -16,7 +16,11 @@ import { toUserMessage } from '@/lib/errors'
 import { cn } from '@/lib/cn'
 import { formatMoney, formatQty } from '@/lib/format'
 import { MOVEMENT_LABELS } from '@/features/dashboard/labels'
-import { fetchKardex, fetchProduct, fetchProducts } from '@/features/catalog/catalog.service'
+import { fetchAllProducts, fetchKardex, fetchProduct, fetchProducts } from '@/features/catalog/catalog.service'
+import { ExportButtons } from '@/features/reports/export/ExportButtons'
+import { useDocContext } from '@/features/reports/export/useDocContext'
+import { stockDoc } from '@/features/reports/export/catalogDocs'
+import { todayIn } from '@/features/customers/shared'
 import { catalogKeys } from '@/features/catalog/hooks'
 import { AdjustStockDialog, type AdjustTarget } from './AdjustStockDialog'
 import { KardexTable } from './KardexTable'
@@ -70,6 +74,12 @@ function StockView() {
   const rows = stock.data?.rows ?? []
   const total = stock.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const ctx = useDocContext(null, todayIn(store.timezone))
+  const exportDoc = async () => {
+    const all = await fetchAllProducts(store.store_id, { search: q, categoryId: '', status: 'active', lowOnly, trackOnly: true }, null)
+    const f = [q.trim() && `búsqueda «${q.trim()}»`, lowOnly && 'solo bajo mínimo'].filter(Boolean).join(', ')
+    return stockDoc(all, ctx, { costVisible: showCost, filters: f || undefined })
+  }
 
   return (
     <>
@@ -86,6 +96,7 @@ function StockView() {
             Solo bajo mínimo
           </label>
         </div>
+        <div className="mt-3 flex justify-end" data-testid="inventory-export"><ExportButtons build={exportDoc} /></div>
       </Card>
       <Card>
         {stock.isLoading ? <div className="p-6"><Spinner /></div> : stock.error ? (

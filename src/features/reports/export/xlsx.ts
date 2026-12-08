@@ -114,7 +114,7 @@ export function buildSheets(doc: ReportDoc): Sheet<Blob>[] {
         fontWeight: 'bold', backgroundColor: MIST, topBorderStyle: 'medium', topBorderColor: INK,
       })))
     }
-    sheets.push({ data: rows, sheet: sheetName(t.title, used), columns: t.columns.map((c) => ({ width: colWidth(c) })), stickyRowsCount: headerIndex, showGridLines: false })
+    sheets.push({ data: rows, sheet: sheetName(t.title, used), columns: t.columns.map((c) => ({ width: colWidth(c) })), stickyRowsCount: headerIndex, showGridLines: false, ...(doc.landscape ? { orientation: 'landscape' as const } : {}) })
   }
   return sheets
 }

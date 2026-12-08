@@ -4,6 +4,7 @@ import { formatValue, monthLabel, safeFileName } from './doc'
 import { buildSheets, sheetName, toCell } from './xlsx'
 import { buildPdf } from './pdf'
 import type { SalesReport } from '../reports.service'
+import { catalogDoc, stockDoc, type CatalogRow } from './catalogDocs'
 
 const ctx: DocContext = { store: 'Agroveterinaria El Campo', currency: 'C$', timeZone: 'America/Managua', generatedBy: 'Ana', period: '1 ene 2026 al 31 dic 2026', stamp: '2026-01-01_a_2026-12-31' }
 
@@ -103,5 +104,32 @@ describe('textos', () => {
     expect(formatValue(null, 'money', 'C$', 'America/Managua')).toBe('—')
     expect(formatValue(19, 'pct', 'C$', 'America/Managua')).toBe('19.0%')
     expect(safeFileName('cuentas_por_cobrar_2026-12-06 (año)')).toBe('cuentas_por_cobrar_2026-12-06_ano')
+  })
+})
+
+describe('Excel/PDF de Productos e Inventario', () => {
+  const row = (o: Partial<CatalogRow>): CatalogRow => ({ sku: 'P1', barcode: null, name: 'Pollo', category_name: 'Carnes', parent_category_name: null,
+    base_unit_symbol: 'lb', base_price: 50, quantity: 10, min_stock: 2, avg_cost: 30, track_inventory: true, is_low: false, active: true, ...o })
+  const rows = [row({}), row({ sku: 'P2', name: 'Clavos', quantity: 1, is_low: true, category_name: null }), row({ sku: 'P3', name: 'Vacuna', quantity: -2, is_low: true }),
+    row({ sku: 'S1', name: 'Servicio', track_inventory: false, quantity: 0, active: false })]
+  it('inventario: estados, valores y totales; sin costo si no tiene permiso', () => {
+    const d = stockDoc(rows.filter((r) => r.track_inventory), ctx, { costVisible: true, filters: 'solo bajo mínimo' })
+    expect(d.tables[0]!.rows.map((r) => r[6])).toEqual(['Bien', 'Reponer', 'Agotado'])
+    // Existencia negativa vale 0
+    expect(d.tables[0]!.totals).toEqual(['', 'Total', '', null, '', null, '', 550, null, 330])
+    expect(d.tables[1]!.rows).toHaveLength(2)
+    expect(d.tables[0]!.note).toContain('solo bajo mínimo')
+    const nc = stockDoc(rows, ctx, { costVisible: false })
+    expect(nc.tables[0]!.columns.map((c) => c.header)).not.toContain('Costo prom.')
+    expect(nc.metrics.some((m) => m.label === 'Valor a costo')).toBe(false)
+  })
+  it('catálogo: todas las filas, «No controla» y estado', () => {
+    const d = catalogDoc(rows, ctx, { costVisible: false })
+    expect(d.tables[0]!.rows).toHaveLength(4)
+    expect(d.tables[0]!.rows[3]).toEqual(['S1', 'Servicio', 'Carnes', 'lb', 50, 'No controla', 'Inactivo', ''])
+    expect(d.tables[0]!.rows[1]![2]).toBe('Sin categoría')
+    expect(d.metrics.map((m) => m.value)).toEqual([4, 3, 2])
+    expect(buildPdf(catalogDoc(rows, ctx, { costVisible: true })).output().startsWith('%PDF')).toBe(true)
+    expect(buildSheets(d).map((s) => s.sheet)).toEqual(['Resumen', 'Productos'])
   })
 })
