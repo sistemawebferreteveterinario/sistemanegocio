@@ -378,6 +378,12 @@ export interface AdjustInput {
   clientOpId: string
 }
 
+/** Corregir a mano el costo por unidad base («Lo compró a»); queda en la auditoría. */
+export async function setProductCost(storeId: string, productId: string, cost: number, reason: string): Promise<void> {
+  const { error } = await getSupabase().rpc('set_product_cost', { p_store_id: storeId, p_product_id: productId, p_cost: cost, p_reason: reason.trim() || undefined })
+  if (error) throw error
+}
+
 export async function adjustInventory(storeId: string, a: AdjustInput): Promise<number | null> {
   const { data, error } = await getSupabase().rpc('adjust_inventory', {
     p_store_id: storeId,

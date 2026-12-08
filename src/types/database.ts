@@ -2254,6 +2254,7 @@ export type Database = {
       save_role: { Args: { p_store_id: string; p_role_id: string; p_code: string; p_name: string; p_description: string; p_permissions: string[] }; Returns: string }
       set_member_active: { Args: { p_store_id: string; p_member_id: string; p_active: boolean }; Returns: undefined }
       set_member_pin: { Args: { p_store_id: string; p_member_id: string; p_pin: string }; Returns: undefined }
+      set_product_cost: { Args: { p_store_id: string; p_product_id: string; p_cost: number; p_reason?: string }; Returns: number }
       svc_add_store_member: { Args: { p_store: string; p_user: string; p_role: string; p_actor: string; p_full_name?: string }; Returns: string }
       svc_create_pin_member: { Args: { p_store: string; p_user: string; p_actor: string; p_full_name: string; p_pin: string; p_admin: boolean; p_permissions: string[] }; Returns: string }
       svc_device_profiles: { Args: { p_token_hash: string }; Returns: Json }

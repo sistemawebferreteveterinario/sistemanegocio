@@ -22,6 +22,7 @@ import { formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { isValidAmount, parseDecimal } from '@/lib/numbers'
 import { formatBytes } from '@/lib/imageCompress'
 import { AdjustStockDialog } from '@/features/inventory/AdjustStockDialog'
+import { ChangeCostDialog } from './ChangeCostDialog'
 import { KardexTable } from '@/features/inventory/KardexTable'
 import {
   fetchKardex, fetchPresentations, fetchPriceHistory, fetchProduct, flattenCategories, productImageUrl, removeProductImage,
@@ -54,6 +55,7 @@ export function ProductDetailPage() {
   const [editing, setEditing] = useState(false)
   const [adjusting, setAdjusting] = useState<false | 'quick' | 'full'>(false)
   const [confirmToggle, setConfirmToggle] = useState(false)
+  const [changingCost, setChangingCost] = useState(false)
   const canManage = can('products.manage')
 
   const toggle = useSafeMutation({
@@ -123,6 +125,9 @@ export function ProductDetailPage() {
                   costo promedio por {p.base_unit_symbol}
                   {p.track_inventory && ` · valor ${formatMoney(Math.max(qty, 0) * Number(p.avg_cost), sym)}`}
                 </p>
+                {canManage && can('products.view_cost') && (
+                  <Button size="sm" variant="secondary" className="mt-3 w-full" icon={<Pencil className="size-4" />} onClick={() => setChangingCost(true)} data-testid="change-cost">Cambiar costo</Button>
+                )}
               </Card>
             )}
             <Card className="p-4" data-testid="card-price">
@@ -243,6 +248,10 @@ export function ProductDetailPage() {
         />
       )}
       {editing && <ProductEditDialog product={p} storeId={store.store_id} onClose={() => setEditing(false)} />}
+      {changingCost && p.avg_cost !== null && (
+        <ChangeCostDialog storeId={store.store_id} productId={id} name={p.name ?? ''} currentCost={Number(p.avg_cost)} basePrice={Number(p.base_price)}
+          baseSymbol={p.base_unit_symbol ?? ''} presentations={activePres} currency={sym} onClose={() => setChangingCost(false)} />
+      )}
       {adjusting && (
         <AdjustStockDialog storeId={store.store_id} quick={adjusting === 'quick'} product={{ id, name: p.name ?? '', quantity: qty, base_unit_symbol: p.base_unit_symbol ?? '' }} onClose={() => setAdjusting(false)} />
       )}
