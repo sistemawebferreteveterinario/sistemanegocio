@@ -76,9 +76,43 @@ describe('logo', () => {
     expect(logoSize(2000, 400, 576)).toEqual({ w: 345, h: 69 })
     expect(logoSize(100, 50, 576)).toEqual({ w: 100, h: 50 })
   })
+  it('forma compatible (predeterminada): ESC * de 24 puntos, columna por columna, sin GS v 0', () => {
+    // 8 de ancho, 30 de alto: la primera columna toda negra, el resto blanco.
+    const r = { width: 8, height: 30, data: new Uint8Array(30).fill(0x80) }
+    const b = new EscPos(PAPERS['80']).image(r).bytes()
+    expect(has(b, [0x1b, 0x33, 24])).toBe(true) // renglones pegados
+    // Franja 1 (24 puntos): columna 0 = 3 bytes llenos, columnas 1..7 vacías.
+    expect(has(b, [0x1b, 0x2a, 33, 8, 0, 0xff, 0xff, 0xff, 0, 0, 0])).toBe(true)
+    // Franja 2 (6 puntos restantes): solo los 6 bits de arriba del primer byte.
+    expect(has(b, [0x1b, 0x2a, 33, 8, 0, 0xfc, 0, 0])).toBe(true)
+    expect(has(b, [0x1b, 0x32])).toBe(true) // vuelve al renglón normal
+    expect(has(b, [0x1d, 0x76, 0x30])).toBe(false)
+  })
+  it('forma compatible: al leer los comandos como la impresora sale la misma imagen', () => {
+    const w = 40, h = 53, bpr = w / 8
+    const data = new Uint8Array(bpr * h).map((_, i) => (i * 37 + 11) & 0xff)
+    const b = new EscPos(PAPERS['80']).image({ width: w, height: h, data }).bytes()
+    const got = new Uint8Array(bpr * h)
+    let band = 0
+    for (let i = 0; i < b.length - 4; i++) {
+      if (b[i] !== 0x1b || b[i + 1] !== 0x2a || b[i + 2] !== 33) continue
+      const n = b[i + 3]! + b[i + 4]! * 256
+      expect(n).toBe(w)
+      for (let x = 0; x < n; x++) for (let k = 0; k < 3; k++) {
+        const byte = b[i + 5 + x * 3 + k]!
+        for (let bit = 0; bit < 8; bit++) {
+          const y = band * 24 + k * 8 + bit
+          if (y < h && byte & (0x80 >> bit)) got[y * bpr + (x >> 3)]! |= 0x80 >> (x & 7)
+        }
+      }
+      i += 4 + n * 3; band++
+    }
+    expect(band).toBe(Math.ceil(h / 24))
+    expect(Array.from(got)).toEqual(Array.from(data))
+  })
   it('la imagen va en franjas GS v 0 con el ancho en bytes', () => {
     const r = { width: 16, height: 200, data: new Uint8Array(2 * 200) }
-    const b = new EscPos(PAPERS['80']).image(r).bytes()
+    const b = new EscPos(PAPERS['80']).image(r, 'raster').bytes()
     expect(has(b, [0x1d, 0x76, 0x30, 0, 2, 0, 128, 0])).toBe(true)
     expect(has(b, [0x1d, 0x76, 0x30, 0, 2, 0, 72, 0])).toBe(true)
   })
@@ -122,7 +156,9 @@ describe('ticket de venta', () => {
     const b = buildSaleTicket(sale({ status: 'voided' }), store, { paper: PAPERS['80'], accents: true, openDrawer: true, logo: { width: 8, height: 1, data: Uint8Array.of(0xff) } })
     expect(latin(b)).toContain('*** VENTA ANULADA ***')
     expect(has(b, [0x1b, 0x70, 0, 25, 250])).toBe(true)
-    expect(has(b, [0x1d, 0x76, 0x30, 0, 1, 0, 1, 0, 0xff])).toBe(true)
+    expect(has(b, [0x1b, 0x2a, 33, 8, 0, 0x80, 0, 0])).toBe(true)
+    const fast = buildSaleTicket(sale(), store, { paper: PAPERS['80'], accents: true, logoMode: 'raster', logo: { width: 8, height: 1, data: Uint8Array.of(0xff) } })
+    expect(has(fast, [0x1d, 0x76, 0x30, 0, 1, 0, 1, 0, 0xff])).toBe(true)
   })
   it('hoja de prueba con regla del ancho exacto', () => {
     const t = latin(buildTestPage({ paper: PAPERS['58'], accents: false, storeName: 'Mi tienda', printer: 'XP-58' }))

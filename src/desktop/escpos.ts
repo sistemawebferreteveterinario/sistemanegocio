@@ -69,6 +69,9 @@ export function wrap(text: string, cols: number): string[] {
   return lines
 }
 
+/** Forma de mandar el logo a la impresora. */
+export type LogoMode = 'columns' | 'raster'
+
 export interface Raster { width: number; height: number; data: Uint8Array }
 
 /**
@@ -141,16 +144,37 @@ export class EscPos {
   cut() { return this.feed(4).raw(GS, 0x56, 0x42, 0) }
   /** Pulso para abrir la gaveta de dinero conectada a la impresora (pin 2). */
   drawer() { return this.raw(ESC, 0x70, 0, 25, 250) }
-  /** Imagen en puntos (GS v 0), en franjas para no llenar la memoria de la impresora. */
-  image(r: Raster) {
+  /**
+   * Imagen en puntos.
+   *  - 'columns' (ESC *, 24 puntos): la entienden casi todas las térmicas, incluidas
+   *    las que imprimen letras raras con GS v 0. Es la forma predeterminada.
+   *  - 'raster' (GS v 0): más rápida, en franjas para no llenar la memoria.
+   */
+  image(r: Raster, mode: LogoMode = 'columns') {
     const bpr = r.width / 8
-    for (let y = 0; y < r.height; y += 128) {
-      const h = Math.min(128, r.height - y)
-      this.raw(GS, 0x76, 0x30, 0, bpr & 0xff, bpr >> 8, h & 0xff, h >> 8)
-      const chunk = r.data.subarray(y * bpr, (y + h) * bpr)
-      for (const b of chunk) this.out.push(b)
+    if (mode === 'raster') {
+      for (let y = 0; y < r.height; y += 128) {
+        const h = Math.min(128, r.height - y)
+        this.raw(GS, 0x76, 0x30, 0, bpr & 0xff, bpr >> 8, h & 0xff, h >> 8)
+        const chunk = r.data.subarray(y * bpr, (y + h) * bpr)
+        for (const b of chunk) this.out.push(b)
+      }
+      return this
     }
-    return this
+    const dot = (x: number, y: number) => (y < r.height && (r.data[y * bpr + (x >> 3)]! & (0x80 >> (x & 7))) !== 0)
+    this.raw(ESC, 0x33, 24) // renglón de 24 puntos: las franjas quedan pegadas
+    for (let y = 0; y < r.height; y += 24) {
+      this.raw(ESC, 0x2a, 33, r.width & 0xff, r.width >> 8)
+      for (let x = 0; x < r.width; x++) {
+        for (let k = 0; k < 3; k++) {
+          let b = 0
+          for (let bit = 0; bit < 8; bit++) if (dot(x, y + k * 8 + bit)) b |= 0x80 >> bit
+          this.out.push(b)
+        }
+      }
+      this.out.push(0x0a)
+    }
+    return this.raw(ESC, 0x32) // renglón normal
   }
   bytes() { return Uint8Array.from(this.out) }
 }

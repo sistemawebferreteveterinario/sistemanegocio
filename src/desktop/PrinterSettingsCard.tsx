@@ -9,7 +9,7 @@ import { useToast } from '@/components/ui/toastContext'
 import { useStore } from '@/features/auth/useAuth'
 import { getAutoPrint, setAutoPrint } from '@/features/pos/autoPrint'
 import { toUserMessage } from '@/lib/errors'
-import { PAPERS, type PaperKey } from './escpos'
+import { PAPERS, type LogoMode, type PaperKey } from './escpos'
 import { forgetLogo, getPrinterSettings, listPrinters, printTestPage, savePrinterSettings, type PrinterSettings } from './directPrint'
 
 const Check = ({ checked, onChange, children, hint, testId }: { checked: boolean; onChange: (v: boolean) => void; children: React.ReactNode; hint?: string; testId?: string }) => (
@@ -78,6 +78,13 @@ export function PrinterSettingsCard() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Check checked={set.logo} onChange={(v) => upd({ logo: v })} hint="El de Configuración → Datos del negocio (si está activado «Imprimir el logo»).">Imprimir el logo</Check>
+          {set.logo && (
+            <SelectField label="Forma de imprimir el logo" value={set.logoMode} onChange={(e) => upd({ logoMode: e.target.value as LogoMode })} data-testid="logo-mode"
+              hint="Si en la prueba el logo sale como letras o símbolos, cambie esta opción y vuelva a probar.">
+              <option value="columns">Compatible (recomendada, sirve en casi todas)</option>
+              <option value="raster">Rápida (impresoras Epson y similares)</option>
+            </SelectField>
+          )}
           <Check checked={set.accents} onChange={(v) => upd({ accents: v })} hint="Si en la prueba salen símbolos raros en lugar de á, é, ñ, desactívelo.">Acentos y ñ</Check>
           <Check checked={set.drawer} onChange={(v) => upd({ drawer: v })} hint="Solo si la gaveta está conectada a la impresora. Se abre al cobrar en efectivo." testId="drawer-check">Abrir la gaveta de dinero</Check>
           <Check checked={auto} onChange={(v) => { setAutoPrint(v); setAuto(v) }} hint="Al cobrar, el ticket sale solo." testId="auto-print-settings">Imprimir el ticket automáticamente</Check>

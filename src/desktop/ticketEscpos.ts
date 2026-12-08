@@ -4,7 +4,7 @@
  */
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { ticketUnit } from '@/features/sales/ticketUnit'
-import { EscPos, type Paper, type Raster } from './escpos'
+import { EscPos, type LogoMode, type Paper, type Raster } from './escpos'
 
 const PAYMENT_LABEL: Record<string, string> = { cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia' }
 const n = (v: number | string | null | undefined) => Number(v ?? 0)
@@ -41,7 +41,7 @@ export interface TicketSaleData {
   due_date: string | null
 }
 
-export interface TicketOptions { paper: Paper; accents: boolean; logo?: Raster | null; openDrawer?: boolean }
+export interface TicketOptions { paper: Paper; accents: boolean; logo?: Raster | null; logoMode?: LogoMode; openDrawer?: boolean }
 
 export function buildSaleTicket(s: TicketSaleData, st: TicketStoreData, o: TicketOptions): Uint8Array {
   const p = new EscPos(o.paper, o.accents)
@@ -50,7 +50,7 @@ export function buildSaleTicket(s: TicketSaleData, st: TicketStoreData, o: Ticke
   if (o.openDrawer) p.drawer()
 
   p.align('center')
-  if (o.logo) p.image(o.logo).feed(1)
+  if (o.logo) p.image(o.logo, o.logoMode).feed(1)
   p.bold().size('height').para(st.name).size('none').bold(false)
   if (st.legal_name) p.para(st.legal_name)
   if (st.tax_id) p.para(`RUC: ${st.tax_id}`)
@@ -107,7 +107,7 @@ export function buildTestPage(o: TicketOptions & { storeName: string; printer: s
   const p = new EscPos(o.paper, o.accents)
   if (o.openDrawer) p.drawer()
   p.align('center')
-  if (o.logo) p.image(o.logo).feed(1)
+  if (o.logo) p.image(o.logo, o.logoMode).feed(1)
   p.bold().size('height').para(o.storeName || 'Sistema POS').size('none').bold(false)
   p.line('PRUEBA DE IMPRESIÓN').sep()
   p.align('left')

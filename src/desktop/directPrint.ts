@@ -8,19 +8,20 @@
 import { invoke } from '@tauri-apps/api/core'
 import { AppError } from '@/lib/errors'
 import { isAndroid, isDesktop } from './platform'
-import { PAPERS, toRaster, type PaperKey, type Raster } from './escpos'
+import { PAPERS, toRaster, type LogoMode, type PaperKey, type Raster } from './escpos'
 import { buildSaleTicket, buildTestPage, type TicketSaleData, type TicketStoreData } from './ticketEscpos'
 
-export interface PrinterSettings { printer: string; paper: PaperKey; accents: boolean; logo: boolean; drawer: boolean }
+export interface PrinterSettings { printer: string; paper: PaperKey; accents: boolean; logo: boolean; logoMode: LogoMode; drawer: boolean }
 const KEY = 'pos.printer'
 const LOGO_KEY = 'pos.printer.logo'
-const DEFAULTS: PrinterSettings = { printer: '', paper: '80', accents: true, logo: true, drawer: false }
+const DEFAULTS: PrinterSettings = { printer: '', paper: '80', accents: true, logo: true, logoMode: 'columns', drawer: false }
 
 export function getPrinterSettings(): PrinterSettings {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<PrinterSettings> | null
     const s = { ...DEFAULTS, ...(raw ?? {}) }
     if (!(s.paper in PAPERS)) s.paper = '80'
+    if (s.logoMode !== 'raster') s.logoMode = 'columns'
     return s
   } catch { return { ...DEFAULTS } }
 }
@@ -122,7 +123,7 @@ export async function printSaleTicket(saleId: string, opts: { openDrawer?: boole
   // Sin internet no se sabe si el negocio quitó el logo: se usa el guardado.
   const showLogo = set.logo && store.ticket_show_logo !== false
   const logo = showLogo ? await logoFor(storeId, store.logo_path ?? null, store.logoUrl ?? null, set.paper) : null
-  const bytes = buildSaleTicket(sale, store, { paper: PAPERS[set.paper], accents: set.accents, logo, openDrawer: opts.openDrawer && set.drawer })
+  const bytes = buildSaleTicket(sale, store, { paper: PAPERS[set.paper], accents: set.accents, logo, logoMode: set.logoMode, openDrawer: opts.openDrawer && set.drawer })
   await send(bytes, `Ticket ${sale.invoice_code}`)
 }
 
@@ -136,6 +137,6 @@ export async function openCashDrawer() {
 /** Hoja de prueba con la configuración que se está eligiendo (aún sin guardar). */
 export async function printTestPage(set: PrinterSettings, store: { id: string; name: string; logo_path: string | null; logoUrl: string | null }) {
   const logo = set.logo ? await logoFor(store.id, store.logo_path, store.logoUrl, set.paper) : null
-  const bytes = buildTestPage({ paper: PAPERS[set.paper], accents: set.accents, logo, openDrawer: set.drawer, storeName: store.name, printer: set.printer })
+  const bytes = buildTestPage({ paper: PAPERS[set.paper], accents: set.accents, logo, logoMode: set.logoMode, openDrawer: set.drawer, storeName: store.name, printer: set.printer })
   await send(bytes, 'Prueba de impresión', set.printer)
 }
