@@ -13,6 +13,7 @@ import { formatDateTime, formatMoney } from '@/lib/format'
 import { isValidAmount, parseDecimal } from '@/lib/numbers'
 import { cn } from '@/lib/cn'
 import { cashKey } from './shared'
+import { fetchMovements } from '@/features/cash/cash.service'
 import { closeCashSession, fetchRegisters, openCashSession, type CashSummary } from './pos.service'
 
 
@@ -68,6 +69,9 @@ export function CloseCashDialog({ storeId, session, currency, timeZone, onClose 
   const [notes, setNotes] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<CashSummary | null>(null)
+  // Detalle de lo sacado y metido (con su motivo), para revisarlo al cerrar.
+  const movs = useQuery({ queryKey: ['cash-movements', session.session_id], queryFn: () => fetchMovements(session.session_id), enabled: !session.offline })
+  const manual = (movs.data ?? []).filter((m) => m.movement_type === 'income' || m.movement_type === 'expense')
   const c = parseDecimal(counted)
   const diff = c !== null && !Number.isNaN(c) ? Math.round((c - session.expected_amount) * 100) / 100 : null
 
@@ -92,8 +96,8 @@ export function CloseCashDialog({ storeId, session, currency, timeZone, onClose 
     ['Fondo inicial', session.opening_amount],
     ['Ventas en efectivo', session.cash_sales],
     ['Abonos en efectivo', session.cash_payments],
-    ['Otros ingresos', session.income],
-    ['Egresos', session.expense],
+    ['Dinero metido', session.income],
+    ['Dinero sacado', session.expense],
     ['Devoluciones / anulaciones', session.refunds],
     ['Efectivo esperado', session.expected_amount, true],
   ]
@@ -113,6 +117,19 @@ export function CloseCashDialog({ storeId, session, currency, timeZone, onClose 
             </div>
           ))}
         </dl>
+        {manual.length > 0 && (
+          <div className="rounded-lg border border-line text-sm" data-testid="close-movements">
+            <p className="border-b border-line bg-mist px-3 py-2 font-semibold">Dinero sacado y metido</p>
+            <ul className="divide-y divide-line">
+              {manual.map((m) => (
+                <li key={m.id} className="flex justify-between gap-3 px-3 py-2">
+                  <span className="min-w-0">{m.movement_type === 'expense' ? 'Sacado' : 'Metido'} · {m.description || '—'} <span className="text-xs text-gray-500">{formatDateTime(m.created_at, timeZone)}</span></span>
+                  <span className={cn('shrink-0 tabular font-medium', m.movement_type === 'expense' ? 'text-red-700' : 'text-emerald-700')}>{m.movement_type === 'expense' ? '−' : '+'}{formatMoney(Math.abs(m.amount), currency)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {session.offline && (
           <Alert tone="warning">
             Sin internet: {session.partial ? 'no se conoce todo lo vendido antes de la última descarga; la diferencia la calcula la nube al recibir el cierre.' : 'cifras calculadas en esta computadora. La nube confirma el cierre al volver la conexión y avisa si algo no cuadra.'}

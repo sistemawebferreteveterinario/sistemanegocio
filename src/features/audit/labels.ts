@@ -32,7 +32,7 @@ const ACTION_LABEL: Record<string, string> = {
   'cash.open': 'Abrió caja',
   'cash.close': 'Cerró caja',
   'cash.income': 'Registró un ingreso de efectivo',
-  'cash.expense': 'Registró un egreso de efectivo',
+  'cash.expense': 'Sacó dinero de la caja',
   'inventory.adjust': 'Ajustó inventario',
   'product.create': 'Creó un producto',
   'bank.deposit': 'Registró un depósito bancario',

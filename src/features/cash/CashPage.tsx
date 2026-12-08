@@ -58,8 +58,8 @@ export function CashPage() {
                 <p className="text-sm text-gray-500">Desde {formatDateTime(s.opened_at, store.timezone)} · {s.sales_count} ventas</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" icon={<ArrowDownCircle className="size-4 text-emerald-600" />} onClick={() => setDialog('income')}>Ingreso</Button>
-                <Button variant="secondary" icon={<ArrowUpCircle className="size-4 text-red-600" />} onClick={() => setDialog('expense')}>Egreso</Button>
+                <Button variant="secondary" icon={<ArrowDownCircle className="size-4 text-emerald-600" />} onClick={() => setDialog('income')} data-testid="cash-in">Meter dinero</Button>
+                <Button variant="secondary" icon={<ArrowUpCircle className="size-4 text-red-600" />} onClick={() => setDialog('expense')} data-testid="cash-out">Sacar dinero</Button>
                 {!offline && can({ anyOf: ['banks.manage', 'cash.manage'] }) && (
                   <Button variant="secondary" icon={<Landmark className="size-4" />} onClick={() => setDialog('deposit')}>Depositar al banco</Button>
                 )}
@@ -68,7 +68,7 @@ export function CashPage() {
               </div>
             </div>
             <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4 lg:grid-cols-7">
-              {([['Fondo inicial', s.opening_amount], ['Ventas efectivo', s.cash_sales], ['Abonos efectivo', s.cash_payments], ['Ingresos', s.income], ['Egresos', s.expense], ['Devoluciones', s.refunds], ['Efectivo esperado', s.expected_amount]] as const).map(([label, v], i) => (
+              {([['Fondo inicial', s.opening_amount], ['Ventas efectivo', s.cash_sales], ['Abonos efectivo', s.cash_payments], ['Dinero metido', s.income], ['Dinero sacado', s.expense], ['Devoluciones', s.refunds], ['Efectivo esperado', s.expected_amount]] as const).map(([label, v], i) => (
                 <div key={label} className={cn('rounded-lg border border-line p-2', i === 6 && 'border-ink bg-ink text-white')}>
                   <dt className={cn('text-xs', i === 6 ? 'text-white/70' : 'text-gray-500')}>{label}</dt>
                   <dd className="font-semibold tabular">{formatMoney(v, sym)}</dd>
@@ -115,7 +115,7 @@ function CashMovementDialog({ storeId, type, available, currency, onClose }: { s
   const m = useSafeMutation({
     mutationFn: () => registerCashMovement(storeId, type, a as number, description.trim(), opId),
     onSuccess: () => {
-      toast.success(type === 'income' ? 'Ingreso registrado.' : 'Egreso registrado.')
+      toast.success(type === 'income' ? 'Entrada de dinero registrada.' : 'Retiro registrado. Se descuenta de la caja y aparece al cerrarla.')
       void qc.invalidateQueries({ queryKey: cashKey(storeId) })
       void qc.invalidateQueries({ queryKey: ['cash-movements'] })
       void qc.invalidateQueries({ queryKey: ['cash-session'] })
@@ -130,13 +130,18 @@ function CashMovementDialog({ storeId, type, available, currency, onClose }: { s
     m.mutate()
   }
   return (
-    <Dialog open onClose={onClose} busy={m.isPending} title={type === 'income' ? 'Registrar ingreso de efectivo' : 'Registrar egreso de efectivo'}
-      description={type === 'income' ? 'Dinero que entra a la gaveta y no es una venta ni un abono (p. ej. sencillo adicional).' : `Dinero que sale de la gaveta (gastos, pagos). Disponible: ${formatMoney(available, currency)}.`}
+    <Dialog open onClose={onClose} busy={m.isPending} title={type === 'income' ? 'Meter dinero a la caja' : 'Sacar dinero de la caja'}
+      description={type === 'income' ? 'Dinero que entra a la gaveta y no es una venta ni un abono (p. ej. sencillo adicional).' : `Dinero que se saca de la gaveta (gastos, pagos, adelantos). Se descuenta de la caja y aparece con su motivo al cerrarla. Disponible: ${formatMoney(available, currency)}.`}
       footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit} loading={m.isPending}>Registrar</Button></>}>
       <div className="space-y-4">
         {(error || m.error) && <Alert tone="error">{error ?? toUserMessage(m.error)}</Alert>}
-        <TextField label="Monto" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" autoFocus />
-        <TextAreaField label="Motivo" required value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} placeholder={type === 'expense' ? 'Ej.: pago de flete, compra de bolsas' : 'Ej.: sencillo adicional'} />
+        <TextField label="Monto" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" autoFocus data-testid="cash-amount" />
+        <div className="flex flex-wrap gap-2" aria-label="Montos rápidos">
+          {[50, 100, 200, 500].map((v) => (
+            <Button key={v} size="sm" variant="secondary" onClick={() => setAmount(String(v))}>{formatMoney(v, currency)}</Button>
+          ))}
+        </div>
+        <TextAreaField label="Motivo" required value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} placeholder={type === 'expense' ? 'Ej.: almuerzo, pago de flete, compra de bolsas' : 'Ej.: sencillo adicional'} data-testid="cash-reason" />
       </div>
     </Dialog>
   )
@@ -177,7 +182,12 @@ function DepositDialog({ storeId, available, currency, onClose }: { storeId: str
       <div className="space-y-4">
         {(error || m.error) && <Alert tone="error">{error ?? toUserMessage(m.error)}</Alert>}
         <BankAccountSelect storeId={storeId} method="transfer" value={account} onChange={setAccount} label="Cuenta donde deposita" anyAccount />
-        <TextField label="Monto" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" autoFocus />
+        <TextField label="Monto" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" autoFocus data-testid="cash-amount" />
+        <div className="flex flex-wrap gap-2" aria-label="Montos rápidos">
+          {[50, 100, 200, 500].map((v) => (
+            <Button key={v} size="sm" variant="secondary" onClick={() => setAmount(String(v))}>{formatMoney(v, currency)}</Button>
+          ))}
+        </div>
         <TextAreaField label="Nota (opcional)" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} placeholder="Ej.: n.º de boleta de depósito" />
       </div>
     </Dialog>

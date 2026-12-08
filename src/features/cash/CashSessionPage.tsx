@@ -60,7 +60,7 @@ export function CashSessionPage() {
         </Card>
         <Card className="h-fit space-y-2 p-4 text-sm">
           <div className="flex justify-between"><span className="text-gray-600">Estado</span>{d.status === 'open' ? <Badge tone="success">Abierta</Badge> : <Badge>Cerrada</Badge>}</div>
-          {([['Fondo inicial', d.opening_amount], ['Ventas en efectivo', d.cash_sales], ['Abonos en efectivo', d.cash_payments], ['Ingresos', d.income], ['Egresos', d.expense], ['Devoluciones', d.refunds]] as const).map(([l, v]) => (
+          {([['Fondo inicial', d.opening_amount], ['Ventas en efectivo', d.cash_sales], ['Abonos en efectivo', d.cash_payments], ['Dinero metido', d.income], ['Dinero sacado', d.expense], ['Devoluciones', d.refunds]] as const).map(([l, v]) => (
             <div key={l} className="flex justify-between"><span className="text-gray-600">{l}</span><span className="tabular">{formatMoney(v, sym)}</span></div>
           ))}
           <div className="flex justify-between border-t border-line pt-2 font-semibold"><span>Efectivo esperado</span><span className="tabular">{formatMoney(d.closing_expected ?? d.expected_amount, sym)}</span></div>

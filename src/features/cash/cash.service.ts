@@ -107,5 +107,5 @@ export async function saveRegister(storeId: string, id: string | null, name: str
 }
 
 export const MOVEMENT_LABEL: Record<string, string> = {
-  sale: 'Venta en efectivo', customer_payment: 'Abono de cliente', income: 'Ingreso', expense: 'Egreso', sale_void: 'Anulación de venta', payment_void: 'Anulación de abono',
+  sale: 'Venta en efectivo', customer_payment: 'Abono de cliente', income: 'Dinero metido', expense: 'Dinero sacado', sale_void: 'Anulación de venta', payment_void: 'Anulación de abono',
 }

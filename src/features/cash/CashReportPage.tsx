@@ -40,7 +40,7 @@ export function CashReportPage() {
       <Line label="Ventas efectivo" value={formatMoney(d.cash_sales, sym)} />
       <Line label="Abonos efectivo" value={formatMoney(d.cash_payments, sym)} />
       <Line label="Ingresos" value={formatMoney(d.income, sym)} />
-      <Line label="Egresos" value={formatMoney(d.expense, sym)} />
+      <Line label="Dinero sacado" value={formatMoney(d.expense, sym)} />
       <Line label="Devoluciones" value={formatMoney(d.refunds, sym)} />
       <Line label="EFECTIVO ESPERADO" value={formatMoney(d.closing_expected ?? d.expected_amount, sym)} bold />
       {closed && <>
@@ -55,9 +55,9 @@ export function CashReportPage() {
       <Line label="  N.º de ventas" value={String(d.sales_count)} />
       {movs.data.some((m) => m.movement_type === 'income' || m.movement_type === 'expense') && <>
         <Sep />
-        <p>Ingresos y egresos:</p>
+        <p>Dinero metido y sacado:</p>
         {movs.data.filter((m) => m.movement_type === 'income' || m.movement_type === 'expense').map((m) => (
-          <Line key={m.id} label={`  ${(m.description ?? MOVEMENT_LABEL[m.movement_type] ?? '').slice(0, 24)}`} value={formatMoney(m.amount, sym)} />
+          <Line key={m.id} label={`  ${m.movement_type === 'expense' ? '- ' : '+ '}${(m.description ?? MOVEMENT_LABEL[m.movement_type] ?? '').slice(0, 22)}`} value={formatMoney(Math.abs(m.amount), sym)} />
         ))}
       </>}
       {d.close_notes && <><Sep /><p className="whitespace-pre-line">{d.close_notes}</p></>}

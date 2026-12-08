@@ -15,8 +15,8 @@ describe('revisión de lo hecho sin internet', () => {
   })
   it('títulos en lenguaje sencillo', () => {
     expect(opTitle(row())).toBe('Abono en efectivo')
-    expect(opTitle(row({ kind: 'cash_movement', movement_type: 'expense' }))).toBe('Egreso de caja')
-    expect(opTitle(row({ kind: 'cash_movement', movement_type: 'income' }))).toBe('Ingreso de caja')
+    expect(opTitle(row({ kind: 'cash_movement', movement_type: 'expense' }))).toBe('Dinero sacado de caja')
+    expect(opTitle(row({ kind: 'cash_movement', movement_type: 'income' }))).toBe('Dinero metido a caja')
     expect(opTitle(row({ kind: 'sale', method: null }))).toBe('Venta')
   })
   it('solo lo rechazado trae «qué hacer»', () => {

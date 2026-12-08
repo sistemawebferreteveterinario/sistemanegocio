@@ -73,7 +73,7 @@ const METHOD: Record<string, string> = { cash: 'efectivo', card: 'tarjeta', tran
 
 /** Título corto de la operación. */
 export function opTitle(r: OfflineOpRow): string {
-  if (r.kind === 'cash_movement') return r.movement_type === 'expense' ? 'Egreso de caja' : 'Ingreso de caja'
+  if (r.kind === 'cash_movement') return r.movement_type === 'expense' ? 'Dinero sacado de caja' : 'Dinero metido a caja'
   const base = KIND_LABEL[r.kind]
   if (r.kind === 'payment' && r.method) return `${base} en ${METHOD[r.method] ?? r.method}`
   return base

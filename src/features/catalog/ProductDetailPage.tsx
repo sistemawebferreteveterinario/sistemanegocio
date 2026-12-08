@@ -52,7 +52,7 @@ export function ProductDetailPage() {
   })
   const [presDialog, setPresDialog] = useState<{ p: PresentationRow | null } | null>(null)
   const [editing, setEditing] = useState(false)
-  const [adjusting, setAdjusting] = useState(false)
+  const [adjusting, setAdjusting] = useState<false | 'quick' | 'full'>(false)
   const [confirmToggle, setConfirmToggle] = useState(false)
   const canManage = can('products.manage')
 
@@ -77,6 +77,7 @@ export function ProductDetailPage() {
   const unitSymbol = (unitId: string) => units.data?.find((u) => u.id === unitId)?.symbol ?? ''
   const qty = Number(p.quantity ?? 0)
   const activePres = (presentations.data ?? []).filter((x) => x.active)
+  const basePres = activePres.find((x) => x.is_base)
 
   return (
     <>
@@ -87,7 +88,7 @@ export function ProductDetailPage() {
           <>
             <Link to="/productos"><Button variant="secondary" icon={<ArrowLeft className="size-4" />}>Catálogo</Button></Link>
             {canManage && <Button variant="secondary" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Editar</Button>}
-            {can('inventory.adjust') && p.track_inventory && <Button icon={<SlidersHorizontal className="size-4" />} onClick={() => setAdjusting(true)}>Ajustar inventario</Button>}
+            {can('inventory.adjust') && p.track_inventory && <Button icon={<SlidersHorizontal className="size-4" />} onClick={() => setAdjusting('full')}>Ajustar inventario</Button>}
           </>
         }
       />
@@ -99,25 +100,44 @@ export function ProductDetailPage() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-6">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className={`grid gap-4 sm:grid-cols-2 ${p.avg_cost !== null ? '2xl:grid-cols-4' : 'lg:grid-cols-3'}`}>
             <Card className="p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Existencia</p>
               <p className={`mt-2 text-2xl font-bold tabular ${p.is_low ? 'text-amber-700' : ''}`}>{p.track_inventory ? `${formatQty(qty)} ${p.base_unit_symbol}` : '—'}</p>
               {p.track_inventory && activePres.length > 1 && (
                 <p className="mt-1 text-xs text-gray-500">{breakdown(qty, activePres.filter((x) => !x.is_base).map((x) => ({ factor: Number(x.factor), symbol: unitSymbol(x.unit_id) || x.name })), p.base_unit_symbol ?? '')}</p>
               )}
+              {can('inventory.adjust') && p.track_inventory && (
+                <Button size="sm" className="mt-3 w-full" icon={<Plus className="size-4" />} onClick={() => setAdjusting('quick')} data-testid="quick-add-stock">Agregar existencia</Button>
+              )}
             </Card>
             <Card className="p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Mínimo</p>
               <p className="mt-2 text-2xl font-bold tabular">{formatQty(p.min_stock)} {p.base_unit_symbol}</p>
             </Card>
-            <Card className="p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{p.avg_cost !== null ? 'Costo promedio' : 'Precio base'}</p>
-              <p className="mt-2 text-2xl font-bold tabular">{formatMoney(p.avg_cost ?? p.base_price, sym)}</p>
+            {p.avg_cost !== null && (
+              <Card className="p-4" data-testid="card-cost">
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Lo compró a</p>
+                <p className="mt-2 text-2xl font-bold tabular">{formatMoney(p.avg_cost, sym)}</p>
+                <p className="mt-1 text-xs text-gray-500">
+                  costo promedio por {p.base_unit_symbol}
+                  {p.track_inventory && ` · valor ${formatMoney(Math.max(qty, 0) * Number(p.avg_cost), sym)}`}
+                </p>
+              </Card>
+            )}
+            <Card className="p-4" data-testid="card-price">
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Lo vende a</p>
+              <p className="mt-2 text-2xl font-bold tabular">{formatMoney(p.base_price, sym)}</p>
               <p className="mt-1 text-xs text-gray-500">
                 por {p.base_unit_symbol}
-                {p.avg_cost !== null && p.track_inventory && ` · valor ${formatMoney(Math.max(qty, 0) * Number(p.avg_cost), sym)}`}
+                {p.avg_cost !== null && Number(p.avg_cost) > 0 && (() => {
+                  const gain = Number(p.base_price) - Number(p.avg_cost)
+                  return <> · <span className={gain < 0 ? 'font-semibold text-red-700' : 'font-semibold text-emerald-700'}>{gain < 0 ? 'pierde' : 'gana'} {formatMoney(Math.abs(gain), sym)} ({Math.round((gain / Number(p.avg_cost)) * 100)}%)</span></>
+                })()}
               </p>
+              {canManage && baseUnit && basePres && (
+                <Button size="sm" variant="secondary" className="mt-3 w-full" icon={<Pencil className="size-4" />} onClick={() => setPresDialog({ p: basePres })} data-testid="change-price">Cambiar precio</Button>
+              )}
             </Card>
           </div>
 
@@ -224,7 +244,7 @@ export function ProductDetailPage() {
       )}
       {editing && <ProductEditDialog product={p} storeId={store.store_id} onClose={() => setEditing(false)} />}
       {adjusting && (
-        <AdjustStockDialog storeId={store.store_id} product={{ id, name: p.name ?? '', quantity: qty, base_unit_symbol: p.base_unit_symbol ?? '' }} onClose={() => setAdjusting(false)} />
+        <AdjustStockDialog storeId={store.store_id} quick={adjusting === 'quick'} product={{ id, name: p.name ?? '', quantity: qty, base_unit_symbol: p.base_unit_symbol ?? '' }} onClose={() => setAdjusting(false)} />
       )}
       <ConfirmDialog
         open={confirmToggle}

@@ -29,12 +29,13 @@ const MODES: Array<{ value: AdjustMode; label: string; icon: typeof ArrowDownToL
   { value: 'set', label: 'Conteo físico', icon: ClipboardCheck, hint: 'Indique lo que contó; se registra solo la diferencia.' },
 ]
 const REASONS: Record<AdjustMode, string[]> = {
-  in: ['Corrección de inventario', 'Devolución a bodega', 'Donación de proveedor'],
+  in: ['Entrada de mercadería', 'Corrección de inventario', 'Devolución a bodega', 'Donación de proveedor'],
   out: ['Producto dañado', 'Producto vencido', 'Merma', 'Consumo interno'],
   set: ['Inventario físico mensual', 'Inventario físico anual'],
 }
 
-export function AdjustStockDialog({ storeId, product, onClose }: { storeId: string; product: AdjustTarget; onClose: () => void }) {
+/** quick: «Agregar existencia» de un toque (solo entrada, motivo ya puesto y botones +1, +5…). */
+export function AdjustStockDialog({ storeId, product, onClose, quick = false }: { storeId: string; product: AdjustTarget; onClose: () => void; quick?: boolean }) {
   const toast = useToast()
   const qc = useQueryClient()
   const { can } = useAuth()
@@ -45,7 +46,7 @@ export function AdjustStockDialog({ storeId, product, onClose }: { storeId: stri
   const [puId, setPuId] = useState('')
   const [qty, setQty] = useState('')
   const [cost, setCost] = useState('')
-  const [reason, setReason] = useState('')
+  const [reason, setReason] = useState(quick ? 'Entrada de mercadería' : '')
   const [error, setError] = useState<string | null>(null)
 
   const list = (presentations.data ?? []).filter((p) => p.active)
@@ -67,7 +68,7 @@ export function AdjustStockDialog({ storeId, product, onClose }: { storeId: stri
       clientOpId: opId,
     }),
     onSuccess: (movementId) => {
-      toast.success(movementId === null ? 'El conteo coincide con la existencia; no se registró movimiento.' : 'Ajuste registrado en el kardex.')
+      toast.success(movementId === null ? 'El conteo coincide con la existencia; no se registró movimiento.' : quick ? `Listo: se agregaron ${formatQty(baseQty ?? 0)} ${product.base_unit_symbol}. Ahora hay ${formatQty(result ?? 0)} ${product.base_unit_symbol}.` : 'Ajuste registrado en el kardex.')
       void qc.invalidateQueries({ queryKey: catalogKeys.products(storeId) })
       void qc.invalidateQueries({ queryKey: catalogKeys.product(storeId, product.id) })
       void qc.invalidateQueries({ queryKey: catalogKeys.kardex(storeId) })
@@ -95,12 +96,12 @@ export function AdjustStockDialog({ storeId, product, onClose }: { storeId: stri
       open
       onClose={onClose}
       busy={save.isPending}
-      title="Ajustar inventario"
+      title={quick ? 'Agregar existencia' : 'Ajustar inventario'}
       description={product.name}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button onClick={submit} loading={save.isPending} disabled={!presentations.data} icon={<Save className="size-4" />}>Registrar ajuste</Button>
+          <Button onClick={submit} loading={save.isPending} disabled={!presentations.data} icon={<Save className="size-4" />} data-testid="adjust-save">{quick ? 'Agregar' : 'Registrar ajuste'}</Button>
         </>
       }
     >
@@ -109,6 +110,7 @@ export function AdjustStockDialog({ storeId, product, onClose }: { storeId: stri
       ) : (
         <div className="space-y-4">
           {(error || save.error || presentations.error) && <Alert tone="error">{error ?? toUserMessage(save.error ?? presentations.error)}</Alert>}
+          {!quick && <>
           <div role="radiogroup" aria-label="Tipo de ajuste" className="grid grid-cols-3 gap-2">
             {MODES.map((m) => (
               <button
@@ -125,6 +127,7 @@ export function AdjustStockDialog({ storeId, product, onClose }: { storeId: stri
             ))}
           </div>
           <p className="text-xs text-gray-500">{MODES.find((m) => m.value === mode)?.hint}</p>
+          </>}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <SelectField label="Presentación" value={selected?.id ?? ''} onChange={(e) => setPuId(e.target.value)}>
@@ -132,8 +135,19 @@ export function AdjustStockDialog({ storeId, product, onClose }: { storeId: stri
                 <option key={p.id} value={p.id}>{p.name}{p.is_base ? '' : ` (${formatQty(p.factor, 6)} ${product.base_unit_symbol})`}</option>
               ))}
             </SelectField>
-            <TextField label={mode === 'set' ? 'Cantidad contada' : 'Cantidad'} required inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} autoFocus />
+            <TextField label={mode === 'set' ? 'Cantidad contada' : 'Cantidad'} required inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} autoFocus data-testid="adjust-qty" />
           </div>
+          {quick && (
+            <div className="flex flex-wrap items-center gap-2" aria-label="Sumar rápido">
+              <span className="text-xs text-gray-500">Sumar:</span>
+              {[1, 5, 10, 12, 24, 50].map((n) => (
+                <button key={n} type="button" data-testid={`quick-add-${n}`}
+                  onClick={() => { const cur = parseDecimal(qty); setQty(String(Math.round(((cur !== null && !Number.isNaN(cur) ? cur : 0) + n) * 1e4) / 1e4)) }}
+                  className="h-10 min-w-12 rounded-lg border border-line bg-white px-3 font-semibold hover:bg-mist">+{n}</button>
+              ))}
+              {qty && <button type="button" onClick={() => setQty('')} className="text-xs text-gray-500 underline">borrar</button>}
+            </div>
+          )}
           {mode === 'in' && canCost && (
             <TextField label={`Costo por ${selected?.name.toLowerCase() ?? 'unidad'} (opcional)`} inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)}
               hint="Si lo indica, se recalcula el costo promedio ponderado." />

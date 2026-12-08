@@ -27,7 +27,7 @@ function describe(o: QueuedOp, currency: string): { title: string; amount: strin
     case 'abono': return { title: `Abono ${o.invoice}`, amount: m(o.receipt.amount), detail: `${o.receipt.seller_name} · ${o.receipt.customer_name}` }
     case 'apertura': return { title: `Apertura de ${o.receipt.register_name}`, amount: `fondo ${m(o.receipt.amount)}`, detail: o.receipt.seller_name }
     case 'cierre': return { title: `Cierre de ${o.receipt.register_name}`, amount: `contado ${m(o.receipt.amount)}`, detail: o.receipt.seller_name }
-    case 'movimiento': return { title: o.data.type === 'income' ? 'Ingreso de efectivo' : 'Egreso de efectivo', amount: m(o.receipt.amount), detail: `${o.receipt.seller_name} · ${o.receipt.description}` }
+    case 'movimiento': return { title: o.data.type === 'income' ? 'Dinero metido a caja' : 'Dinero sacado de caja', amount: m(o.receipt.amount), detail: `${o.receipt.seller_name} · ${o.receipt.description}` }
   }
 }
 
