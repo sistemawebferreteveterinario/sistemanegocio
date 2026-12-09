@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { DataTable } from '@/components/ui/DataTable'
+import { formatPct, ownerCut, ownerCutByDays, useOwnerCutPercent } from '@/features/dashboard/ownerCut'
 import { useAuth, useStore } from '@/features/auth/useAuth'
 import type { PermissionRequirement } from '@/features/auth/permissions'
 import { todayIn } from '@/features/customers/shared'
@@ -94,9 +95,13 @@ function SalesReportView({ range }: { range: DateRange }) {
   const ctx = useDocContext(periodLabel(range, store.timezone), fileStamp(range))
   const q = useQuery({ queryKey: ['report-sales', store.store_id, range.from, range.to], queryFn: () => fetchSalesReport(store.store_id, range.from, range.to) })
   const wq = useQuery({ queryKey: ['report-withdrawals', store.store_id, range.from, range.to], queryFn: () => fetchCashWithdrawals(store.store_id, range.from, range.to) })
+  const { pct } = useOwnerCutPercent(store, q.data?.cost_visible === true)
   if (!q.data) return <Loading q={q} />
   const w = wq.data
   const d = q.data
+  // Parte del dueño: se aparta día por día de la ganancia, antes de lo sacado y los salarios.
+  const cut = pct > 0 ? ownerCutByDays(d.by_day, pct) : 0
+  const pctLabel = formatPct(pct)
   const t = d.totals
   if (t.count === 0 && d.voided.count === 0 && d.collections.count === 0) {
     return <Card><EmptyState icon={BarChart3} title="Sin ventas en este periodo" description="Elija otro periodo para ver resultados." /></Card>
@@ -120,8 +125,9 @@ function SalesReportView({ range }: { range: DateRange }) {
         {w && <Metric label="Sacado de caja" value={formatMoney(w.total, sym)} tone={w.total > 0 ? 'warn' : undefined}
           hint={`De la ganancia ${formatMoney(w.profit_total, sym)} · de lo vendido ${formatMoney(w.sales_total, sym)}`} />}
         {w && w.payroll_total > 0 && <Metric label="Salarios pagados" value={formatMoney(w.payroll_total, sym)} tone="warn" hint={`${w.payroll.length} ${w.payroll.length === 1 ? 'pago' : 'pagos'} a empleados`} />}
-        {d.cost_visible && w && <Metric tone="dark" label="Ganancia final" value={formatMoney((t.profit ?? 0) - w.profit_total - w.payroll_total, sym)}
-          hint={`Ganancia cobrada ${formatMoney(t.profit, sym)} − sacado de la ganancia ${formatMoney(w.profit_total, sym)}${w.payroll_total > 0 ? ` − salarios ${formatMoney(w.payroll_total, sym)}` : ''}`} />}
+        {cut > 0 && <Metric label={`Su parte (${pctLabel})`} value={formatMoney(cut, sym)} hint={`${pctLabel} de la ganancia de cada día del periodo, apartado primero`} />}
+        {d.cost_visible && w && <Metric tone="dark" label="Ganancia final" value={formatMoney((t.profit ?? 0) - cut - w.profit_total - w.payroll_total, sym)}
+          hint={`Ganancia cobrada ${formatMoney(t.profit, sym)}${cut > 0 ? ` − su ${pctLabel} ${formatMoney(cut, sym)}` : ''} − sacado de la ganancia ${formatMoney(w.profit_total, sym)}${w.payroll_total > 0 ? ` − salarios ${formatMoney(w.payroll_total, sym)}` : ''}`} />}
         <Metric label="Descuentos" value={formatMoney(t.discounts, sym)} />
       </div>
       {d.cost_visible && (
@@ -177,6 +183,8 @@ function SalesReportView({ range }: { range: DateRange }) {
             { header: 'Total vendido', cell: (r) => formatMoney(r.total, sym), align: 'right' },
             { header: 'Abonos', cell: (r) => formatMoney(r.collections, sym), align: 'right' },
             { header: 'Cobrado', cell: (r) => <span className="font-semibold">{formatMoney(r.paid + r.collections, sym)}</span>, align: 'right', mobile: 'value' },
+            ...(d.cost_visible ? [{ header: 'Ganancia', cell: (r: (typeof d.by_day)[number]) => formatMoney(r.profit ?? 0, sym), align: 'right' as const }] : []),
+            ...(pct > 0 ? [{ header: `Su ${pctLabel}`, cell: (r: (typeof d.by_day)[number]) => formatMoney(ownerCut(r.profit, pct), sym), align: 'right' as const }] : []),
           ]} />
           )}
         </Card>
