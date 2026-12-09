@@ -64,4 +64,21 @@ select tests.throws(format($q$select public.pay_employee(%L, %L, gen_random_uuid
 select tests.login('fd000000-0000-0000-0000-00000000000c');
 select tests.eq(public.my_employee_charges(:'st')->'employee', 'null'::jsonb, 'sin ficha vinculada: nada');
 select tests.throws(format($q$select public.employee_take_cash(%L, %L, gen_random_uuid(), 10, 'x')$q$, :'st', :'emp'), '42501', 'no anota en la ficha de otro usuario');
+
+-- ---------------------------------------------------------------- Anular producto de empleado
+select tests.login('fd000000-0000-0000-0000-00000000000a');
+select id as und from public.units where store_id = :'st' and code = 'und' \gset
+select public.create_product(:'st', jsonb_build_object('name', 'Refresco', 'base_unit_id', :'und', 'base_price', 20), '[]', 10, 12) as prod \gset
+select id as pu from public.product_units where product_id = :'prod' and is_base \gset
+select (select coalesce(sum(amount), 0) from public.cash_movements where session_id = :'ses') as before \gset
+select public.employee_take_product(:'st', :'emp2', gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_unit_id', :'pu', 'quantity', 2))) as tp \gset
+select public.void_sale(:'st', (:'tp'::jsonb->>'sale_id')::uuid, 'Se equivocó') \gset
+select tests.eq((select coalesce(sum(amount), 0) from public.cash_movements where session_id = :'ses'), :'before'::numeric, 'anular producto de empleado: la caja queda igual');
+select tests.ok((select voided_at is not null from public.employee_charges where id = (:'tp'::jsonb->>'charge_id')::uuid), 'lo anotado al empleado se deshace');
+select tests.eq((select quantity from public.inventory_balances where product_id = :'prod'), 10::numeric, 'vuelve el inventario');
+-- Ya pagado: no se anula
+select public.employee_take_product(:'st', :'emp2', gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_unit_id', :'pu', 'quantity', 1))) as tp2 \gset
+select public.set_employee_attendance(:'st', :'emp2', (now() at time zone 'America/Managua')::date, true) \gset
+select public.pay_employee(:'st', :'emp2', gen_random_uuid(), 300) \gset
+select tests.throws(format($q$select public.void_sale(%L, %L, 'Error de prueba')$q$, :'st', :'tp2'::jsonb->>'sale_id'), 'P0001', 'ya descontado en su pago: no se anula');
 reset role;

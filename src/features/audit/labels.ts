@@ -36,6 +36,7 @@ const ACTION_LABEL: Record<string, string> = {
   'employee.save': 'Guardó un empleado',
   'employee.product': 'Empleado llevó producto',
   'employee.cash': 'Empleado sacó dinero',
+  'employee.product_void': 'Anuló producto de empleado',
   'employee.cash_void': 'Devolvió dinero de un empleado',
   'employee.pay': 'Pagó a un empleado',
   'inventory.adjust': 'Ajustó inventario',
