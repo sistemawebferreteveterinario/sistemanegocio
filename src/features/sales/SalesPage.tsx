@@ -1,7 +1,7 @@
 import { useDeferredValue, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Ban, ChevronLeft, ChevronRight, ClipboardList, HandCoins, Pencil, Printer, Search, ShoppingCart } from 'lucide-react'
+import { Ban, ChevronLeft, ChevronRight, ClipboardList, HandCoins, Pencil, Printer, RotateCcw, Search, ShoppingCart } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -13,7 +13,7 @@ import { DataTable } from '@/components/ui/DataTable'
 import { SelectField, TextField } from '@/components/ui/Field'
 import { useAuth, useStore } from '@/features/auth/useAuth'
 import { openReceipt, todayIn } from '@/features/customers/shared'
-import { fetchPayments } from '@/features/customers/customers.service'
+import { fetchPayments, type PaymentRow } from '@/features/customers/customers.service'
 import { PAYMENT_METHOD_LABELS } from '@/features/dashboard/labels'
 import { Metric, RangeFilter, type DateRange } from '@/features/reports/components'
 import { rangeFor } from '@/features/reports/range'
@@ -25,7 +25,7 @@ import { fetchSales, type SaleFilters } from './sales.service'
 import { withinEditWindow } from './editSale'
 import { openTicket } from '@/features/pos/shared'
 import { useToast } from '@/components/ui/toastContext'
-import { CorrectPaymentDialog, VoidPaymentDialog, type CorrectTarget } from '@/features/customers/CustomerDialogs'
+import { CorrectPaymentDialog, RegisterAgainDialog, VoidPaymentDialog, type CorrectTarget } from '@/features/customers/CustomerDialogs'
 
 /** Botones de la fila: no abren la venta al tocarlos. */
 function RowActions({ children }: { children: React.ReactNode }) {
@@ -164,6 +164,7 @@ function PaymentsList({ range }: { range: DateRange }) {
   const sym = store.currency_symbol
   const [voiding, setVoiding] = useState<{ id: string; label: string; cash: boolean } | null>(null)
   const [correcting, setCorrecting] = useState<CorrectTarget | null>(null)
+  const [again, setAgain] = useState<PaymentRow | null>(null)
   const [page, setPage] = useState(0)
   const q = useQuery({
     queryKey: ['payments', store.store_id, 'sales-view', range.from, range.to, page],
@@ -194,6 +195,10 @@ function PaymentsList({ range }: { range: DateRange }) {
                 return (
                   <RowActions>
                     <Button size="sm" variant="ghost" aria-label={`Imprimir ${label}`} title="Imprimir recibo" icon={<Printer className="size-4" />} onClick={() => openReceipt(p.id, true)} />
+                    {p.status === 'voided' && !p.local && !p.replaced && can('payments.create') && (
+                      <Button size="sm" variant="ghost" aria-label={`Volver a registrar ${label}`} title="Volver a registrar este abono (recibo nuevo)" data-testid="payment-again"
+                        icon={<RotateCcw className="size-4 text-emerald-700" />} onClick={() => setAgain(p)} />
+                    )}
                     {p.status !== 'voided' && !p.local && can('payments.void') && can('payments.create') && (
                       <Button size="sm" variant="ghost" aria-label={`Corregir ${label}`} title="Corregir abono" icon={<Pencil className="size-4" />}
                         onClick={() => setCorrecting({ id: p.id, label, amount: Number(p.amount), method: p.method, reference: p.reference, bank_account_id: p.bank_account_id, customer_id: p.customer_id })} />
@@ -217,6 +222,7 @@ function PaymentsList({ range }: { range: DateRange }) {
       )}
       {voiding && <VoidPaymentDialog storeId={store.store_id} paymentId={voiding.id} label={voiding.label} isCash={voiding.cash} onClose={() => setVoiding(null)} />}
       {correcting && <CorrectPaymentDialog storeId={store.store_id} payment={correcting} currency={sym} onClose={() => setCorrecting(null)} />}
+      {again && <RegisterAgainDialog payment={again} onClose={() => setAgain(null)} />}
     </Card>
   )
 }

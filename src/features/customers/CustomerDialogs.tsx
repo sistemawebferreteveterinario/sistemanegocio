@@ -8,7 +8,7 @@ import { Alert } from '@/components/ui/Alert'
 import { Spinner } from '@/components/ui/Spinner'
 import { SelectField, TextAreaField, TextField } from '@/components/ui/Field'
 import { useToast } from '@/components/ui/toastContext'
-import { useAuth } from '@/features/auth/useAuth'
+import { useAuth, useStore } from '@/features/auth/useAuth'
 import { cashKey } from '@/features/pos/shared'
 import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatMoney } from '@/lib/format'
@@ -16,9 +16,10 @@ import { isValidAmount, newOpId, parseDecimal } from '@/lib/numbers'
 import { BankAccountSelect } from '@/features/banks/BankAccountSelect'
 import { offlineSelling } from '@/desktop/offlineContext'
 import { allocateFifo, validateManual } from './allocation'
+import { openReceipt } from './shared'
 import {
   correctPayment, customerKeys, fetchCustomer, fetchOpenReceivables, METHOD_LABEL, receiptCode, registerPayment, saveCustomer, voidPayment,
-  type Customer, type PaymentResult,
+  type Customer, type PaymentResult, type PaymentRow,
 } from './customers.service'
 
 function invalidateCustomer(qc: ReturnType<typeof useQueryClient>, storeId: string, customerId?: string) {
@@ -116,17 +117,20 @@ export function CustomerFormDialog({ storeId, customer, onClose, onSaved }: { st
 // ---------------------------------------------------------------------
 // Registrar abono
 // ---------------------------------------------------------------------
-export function RegisterPaymentDialog({ storeId, customer, currency, timeZone, onClose, onDone }: {
+export function RegisterPaymentDialog({ storeId, customer, currency, timeZone, onClose, onDone, initial, title = 'Registrar abono' }: {
   storeId: string; customer: Customer; currency: string; timeZone: string; onClose: () => void; onDone: (r: PaymentResult) => void
+  /** Abono anulado que se vuelve a registrar: se llenan sus datos (se pueden cambiar). */
+  initial?: { amount: number; method: string; reference: string | null; bank_account_id: string | null; notes?: string | null }
+  title?: string
 }) {
   const qc = useQueryClient()
   const recs = useQuery({ queryKey: ['customer-detail', customer.id, 'open'], queryFn: () => fetchOpenReceivables(customer.id) })
   const [opId] = useState(newOpId)
-  const [amount, setAmount] = useState('')
-  const [method, setMethod] = useState<'cash' | 'card' | 'transfer'>('cash')
-  const [reference, setReference] = useState('')
-  const [bankAccount, setBankAccount] = useState('')
-  const [notes, setNotes] = useState('')
+  const [amount, setAmount] = useState(initial ? Number(initial.amount).toFixed(2) : '')
+  const [method, setMethod] = useState<'cash' | 'card' | 'transfer'>(initial && ['cash', 'card', 'transfer'].includes(initial.method) ? initial.method as 'cash' | 'card' | 'transfer' : 'cash')
+  const [reference, setReference] = useState(initial?.reference ?? '')
+  const [bankAccount, setBankAccount] = useState(initial?.bank_account_id ?? '')
+  const [notes, setNotes] = useState(initial?.notes ?? '')
   const [manual, setManual] = useState(false)
   // Sin internet el abono se aplica a las facturas que vencen antes (como la nube al recibirlo).
   const offline = offlineSelling(storeId)
@@ -166,7 +170,7 @@ export function RegisterPaymentDialog({ storeId, customer, currency, timeZone, o
   }
 
   return (
-    <Dialog open onClose={onClose} busy={pay.isPending} size="lg" title="Registrar abono" description={`${customer.full_name} · saldo ${formatMoney(due, currency)}`}
+    <Dialog open onClose={onClose} busy={pay.isPending} size="lg" title={title} description={`${customer.full_name} · saldo ${formatMoney(due, currency)}`}
       footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit} loading={pay.isPending} icon={<HandCoins className="size-4" />}>Registrar abono</Button></>}>
       <div className="space-y-4">
         {(error || pay.error) && <Alert tone="error">{error ?? toUserMessage(pay.error)}</Alert>}
@@ -340,5 +344,24 @@ export function CorrectPaymentDialog({ storeId, payment, currency, onClose, onDo
         <TextAreaField label="Motivo" required value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Ej.: me equivoqué en el monto" />
       </div>
     </Dialog>
+  )
+}
+
+/** Abono anulado por error: se registra otra vez (recibo nuevo), con sus mismos datos. */
+export function RegisterAgainDialog({ payment, onClose }: { payment: PaymentRow; onClose: () => void }) {
+  const store = useStore()
+  const toast = useToast()
+  const c = useQuery({ queryKey: customerKeys.one(payment.customer_id), queryFn: () => fetchCustomer(payment.customer_id) })
+  if (!c.data) return c.error ? <Alert tone="error">{toUserMessage(c.error)}</Alert> : null
+  if (c.data.balance <= 0) {
+    toast.error(`${c.data.full_name} ya no debe nada: no hay a qué aplicar el abono.`)
+    onClose()
+    return null
+  }
+  return (
+    <RegisterPaymentDialog storeId={store.store_id} customer={c.data} currency={store.currency_symbol} timeZone={store.timezone} title="Volver a registrar el abono"
+      initial={{ amount: Math.min(Number(payment.amount), c.data.balance), method: payment.method, reference: payment.reference, bank_account_id: payment.bank_account_id, notes: payment.notes }}
+      onClose={onClose}
+      onDone={(r) => { toast.success(`Abono registrado otra vez: recibo R-${String(r.payment_number).padStart(6, '0')}.`); onClose(); openReceipt(r.payment_id, false) }} />
   )
 }

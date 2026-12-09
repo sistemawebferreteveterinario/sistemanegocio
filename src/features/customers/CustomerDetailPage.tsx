@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, Ban, ChevronDown, ChevronRight, Package, CheckCircle2, CreditCard, FileText, HandCoins, Pencil, PencilLine, Printer, ReceiptText, Wallet } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Ban, ChevronDown, ChevronRight, Package, CheckCircle2, CreditCard, FileText, HandCoins, Pencil, PencilLine, Printer, ReceiptText, RotateCcw, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -20,9 +20,9 @@ import { offlineStoreId } from '@/desktop/offlineContext'
 import { cn } from '@/lib/cn'
 import {
   customerKeys, fetchCustomer, fetchCustomerItems, fetchOpenReceivables, fetchSaleLines, fetchPayments, fetchStatement,
-  METHOD_LABEL, MOVEMENT_LABEL, paymentLabel, type PaymentResult,
+  METHOD_LABEL, MOVEMENT_LABEL, paymentLabel, type PaymentResult, type PaymentRow,
 } from './customers.service'
-import { CorrectPaymentDialog, CustomerFormDialog, RegisterPaymentDialog, VoidPaymentDialog, type CorrectTarget } from './CustomerDialogs'
+import { CorrectPaymentDialog, CustomerFormDialog, RegisterAgainDialog, RegisterPaymentDialog, VoidPaymentDialog, type CorrectTarget } from './CustomerDialogs'
 import { openReceipt, openStatement, monthStart, todayIn } from './shared'
 import { printVerb } from '@/desktop/platform'
 
@@ -258,6 +258,7 @@ export function PaymentsTab({ customerId }: { customerId?: string }) {
   const [page, setPage] = useState(0)
   const [voiding, setVoiding] = useState<{ id: string; label: string; cash: boolean } | null>(null)
   const [correcting, setCorrecting] = useState<CorrectTarget | null>(null)
+  const [again, setAgain] = useState<PaymentRow | null>(null)
   const filters = { customerId, status: 'all' as const, from: '', to: '', page, pageSize: 25 }
   const pays = useQuery({
     queryKey: ['payments', store.store_id, filters],
@@ -289,6 +290,9 @@ export function PaymentsTab({ customerId }: { customerId?: string }) {
                     : p.replaces_payment_id ? <Badge tone="success">Aplicado · corrección</Badge> : p.local ? <Badge tone="warning">Sin internet</Badge> : <Badge tone="success">Aplicado</Badge>}</Td>
                   <Td className="whitespace-nowrap text-right">
                     <Button size="sm" variant="ghost" aria-label={`${printVerb()} recibo ${label}`} icon={<Printer className="size-4" />} onClick={() => openReceipt(p.id)} />
+                    {p.status === 'voided' && !p.local && !p.replaced && can('payments.create') && (
+                      <Button size="sm" variant="ghost" aria-label={`Volver a registrar ${label}`} title="Volver a registrar este abono (recibo nuevo)" icon={<RotateCcw className="size-4 text-emerald-700" />} onClick={() => setAgain(p)} />
+                    )}
                     {p.status === 'applied' && !p.local && can('payments.void') && can('payments.create') && (
                       <Button size="sm" variant="ghost" aria-label={`Corregir ${label}`} icon={<PencilLine className="size-4" />}
                         onClick={() => setCorrecting({ id: p.id, label, amount: Number(p.amount), method: p.method, reference: p.reference, bank_account_id: p.bank_account_id, customer_id: p.customer_id })} />
@@ -312,6 +316,7 @@ export function PaymentsTab({ customerId }: { customerId?: string }) {
       )}
       {voiding && <VoidPaymentDialog storeId={store.store_id} paymentId={voiding.id} label={voiding.label} isCash={voiding.cash} onClose={() => setVoiding(null)} />}
       {correcting && <CorrectPaymentDialog storeId={store.store_id} payment={correcting} currency={sym} onClose={() => setCorrecting(null)} />}
+      {again && <RegisterAgainDialog payment={again} onClose={() => setAgain(null)} />}
     </Card>
   )
 }

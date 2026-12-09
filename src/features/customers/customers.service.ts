@@ -210,7 +210,12 @@ export async function fetchPayments(storeId: string, f: PaymentFilters, timeZone
   const res = await q.order('created_at', { ascending: false }).range(f.page * f.pageSize, f.page * f.pageSize + f.pageSize - 1)
   const rows = unwrap(res)
   const names = await customerNames([...new Set(rows.map((r) => r.customer_id))])
-  return { total: res.count ?? 0, rows: rows.map((r) => ({ ...r, customer_name: names.get(r.customer_id) ?? '', code: undefined as string | undefined, local: false })) }
+  // Anulados que ya se corrigieron con otro recibo: no se vuelven a registrar (sería cobrar dos veces).
+  const voidedIds = rows.filter((r) => r.status === 'voided').map((r) => r.id)
+  const replaced = new Set(voidedIds.length
+    ? unwrap(await getSupabase().from('customer_payments').select('replaces_payment_id').in('replaces_payment_id', voidedIds)).map((r) => r.replaces_payment_id)
+    : [])
+  return { total: res.count ?? 0, rows: rows.map((r) => ({ ...r, customer_name: names.get(r.customer_id) ?? '', code: undefined as string | undefined, local: false, replaced: replaced.has(r.id) })) }
 }
 export type PaymentRow = Awaited<ReturnType<typeof fetchPayments>>['rows'][number]
 
