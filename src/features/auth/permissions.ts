@@ -17,6 +17,7 @@ export const PERMISSIONS = [
   'offline.review',
   'customers.view',
   'customers.manage',
+  'customers.view_items',
   'credit.sell',
   'credit.manage',
   'credit.override_limit',

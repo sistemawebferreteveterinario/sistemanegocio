@@ -143,7 +143,7 @@ function OpenInvoices({ customerId }: { customerId: string }) {
                     )}
                   </Td>
                 </Tr>
-                {isOpen && sid && <Tr><Td colSpan={7} className="bg-mist/60 p-0"><SaleLines saleId={sid} /></Td></Tr>}
+                {isOpen && sid && <Tr><Td colSpan={7} className="bg-mist/60 p-0"><SaleLines customerId={customerId} saleId={sid} /></Td></Tr>}
                 </Fragment>
               )
             })}
@@ -155,10 +155,10 @@ function OpenInvoices({ customerId }: { customerId: string }) {
 }
 
 /** Productos de una factura, debajo de su fila. */
-function SaleLines({ saleId }: { saleId: string }) {
+function SaleLines({ customerId, saleId }: { customerId: string; saleId: string }) {
   const store = useStore()
   const sym = store.currency_symbol
-  const q = useQuery({ queryKey: ['sale-lines', saleId], queryFn: () => fetchSaleLines(saleId) })
+  const q = useQuery({ queryKey: ['sale-lines', customerId, saleId], queryFn: () => fetchSaleLines(customerId, saleId) })
   if (q.isLoading) return <div className="p-3"><Spinner /></div>
   if (q.error) return <div className="p-3"><Alert tone="error">{toUserMessage(q.error)}</Alert></div>
   return (
@@ -202,7 +202,7 @@ function ProductsTab({ customerId }: { customerId: string }) {
           ))}
         </div>
       </div>
-      {!can('sales.view_all') && <Alert tone="info">Solo aparecen las ventas que usted hizo.</Alert>}
+      {!can({ anyOf: ['sales.view_all', 'customers.view_items'] }) && <Alert tone="info">Solo aparecen las ventas que usted hizo. El administrador puede darle permiso para ver todas.</Alert>}
       {q.isLoading ? <Spinner /> : q.error ? <Alert tone="error">{toUserMessage(q.error)}</Alert> : !q.data?.sales.length ? (
         <Card><EmptyState icon={Package} title={onlyCredit ? 'No ha llevado nada al crédito' : 'Todavía no tiene compras'} description="Aquí aparecerán los productos de sus facturas." /></Card>
       ) : view === 'resumen' ? (

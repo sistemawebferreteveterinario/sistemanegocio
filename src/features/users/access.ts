@@ -43,6 +43,7 @@ export const AREAS: AccessArea[] = [
   {
     key: 'customers', title: 'Clientes y créditos', enter: { code: 'customers.view', label: 'Ver clientes y estados de cuenta' },
     actions: [
+      { code: 'customers.view_items', label: 'Ver los productos que llevaron (todas sus facturas, al crédito y de contado)' },
       { code: 'customers.manage', label: 'Crear y editar clientes' },
       { code: 'credit.sell', label: 'Vender al crédito' },
       { code: 'payments.create', label: 'Registrar abonos' },
@@ -87,7 +88,7 @@ export const TEMPLATES: Array<{ key: string; label: string; description: string;
   {
     key: 'supervisor', label: 'Supervisor', description: 'Todo lo del cajero, más editar, anular y reportes',
     permissions: ['dashboard.view', 'sales.create', 'sales.discount', 'sales.discount_override', 'sales.view_all', 'sales.edit', 'sales.void',
-      'products.view', 'products.view_cost', 'inventory.view', 'customers.view', 'customers.manage', 'credit.sell', 'payments.create', 'payments.void',
+      'products.view', 'products.view_cost', 'inventory.view', 'customers.view', 'customers.view_items', 'customers.manage', 'credit.sell', 'payments.create', 'payments.void',
       'credit.manage', 'credit.override_limit', 'cash.operate', 'cash.manage', 'reports.view', 'offline.review'],
   },
 ]

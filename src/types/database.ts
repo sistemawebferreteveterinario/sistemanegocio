@@ -2220,6 +2220,7 @@ export type Database = {
       create_product: { Args: { p_store_id: string; p_product: Json; p_presentations?: Json; p_initial_qty?: number; p_initial_cost?: number; p_client_op_id?: string }; Returns: string }
       create_purchase: { Args: { p_store_id: string; p_client_op_id: string; p_items: Json; p_supplier_id?: string; p_document_number?: string; p_purchase_date?: string; p_notes?: string; p_paid_from_cash?: boolean }; Returns: Json }
       create_sale: { Args: { p_store_id: string; p_client_op_id: string; p_items: Json; p_payments?: Json; p_customer_id?: string; p_global_discount?: number; p_cash_received?: number; p_due_date?: string; p_notes?: string; p_credit_override?: boolean; p_customer_label?: string }; Returns: Json }
+      customer_sales_items: { Args: { p_store_id: string; p_customer_id: string; p_sale_ids?: string[]; p_only_credit?: boolean }; Returns: Json }
       dashboard_summary: { Args: { p_store_id: string; p_date?: string }; Returns: Json }
       deposit_cash_to_bank: { Args: { p_store_id: string; p_account_id: string; p_amount: number; p_description: string; p_client_op_id: string }; Returns: number }
       device_snapshot: { Args: { p_store_id: string; p_device_token: string }; Returns: Json }

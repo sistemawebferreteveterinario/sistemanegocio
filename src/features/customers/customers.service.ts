@@ -122,29 +122,54 @@ async function invoiceCodes(saleIds: string[]) {
   return new Map(rows.map((r) => [r.id, r.invoice_code]))
 }
 
+const salesItemsSchema = z.object({
+  sales: z.array(z.object({ id: z.string(), invoice_code: z.string(), created_at: z.string(), credit_amount: z.coerce.number(), total: z.coerce.number(), status: z.string() })),
+  lines: z.array(z.object({
+    sale_id: z.string(), line_no: z.number(), product_id: z.string(), product_name: z.string(), unit_name: z.string(), unit_symbol: z.string().nullable(),
+    quantity: z.coerce.number(), unit_price: z.coerce.number(), line_total: z.coerce.number(),
+  })),
+})
+type SalesItems = z.infer<typeof salesItemsSchema>
+
 /**
- * Facturas del cliente (sin anuladas) con sus productos. onlyCredit: solo las que tuvieron crédito.
- * Quien no ve todas las ventas solo recibe las suyas (lo decide la base de datos).
+ * Facturas del cliente con sus productos, leídas por la base de datos según el permiso:
+ * quien ve todas las ventas o tiene «customers.view_items» recibe todas; quien solo vende, las suyas.
+ * Con saleIds: esas facturas (en grupos de 500); sin ellas: las últimas 300 no anuladas.
  */
-export async function fetchCustomerItems(customerId: string, onlyCredit: boolean) {
+async function customerSalesItems(customerId: string, opts: { saleIds?: string[]; onlyCredit?: boolean } = {}): Promise<SalesItems> {
   const supa = getSupabase()
-  let q = supa.from('sales').select('id, invoice_code, created_at, credit_amount, total')
-    .eq('customer_id', customerId).neq('status', 'voided').order('created_at', { ascending: false }).limit(300)
-  if (onlyCredit) q = q.gt('credit_amount', 0)
-  const sales = unwrap(await q).map((s) => ({ ...s, credit_amount: Number(s.credit_amount), total: Number(s.total) }))
-  const lines: ItemLine[] = []
-  for (let i = 0; i < sales.length; i += 100) {
-    const ids = sales.slice(i, i + 100).map((s) => s.id)
-    const rows = unwrap(await supa.from('sale_items').select('sale_id, line_no, product_id, product_name, unit_name, quantity, unit_price, line_total').in('sale_id', ids).order('line_no'))
-    for (const r of rows) lines.push({ sale_id: r.sale_id, product_id: r.product_id, product_name: r.product_name, unit_name: r.unit_name, quantity: Number(r.quantity), unit_price: Number(r.unit_price), line_total: Number(r.line_total) })
+  const c = unwrap(await supa.from('customers').select('store_id').eq('id', customerId).maybeSingle())
+  if (!c) throw new AppError('Cliente no encontrado o sin permiso para verlo.')
+  const call = async (saleIds?: string[]) => {
+    const { data, error } = await supa.rpc('customer_sales_items', {
+      p_store_id: c.store_id, p_customer_id: customerId, ...(saleIds ? { p_sale_ids: saleIds } : {}), p_only_credit: !!opts.onlyCredit,
+    })
+    if (error) throw error
+    const parsed = salesItemsSchema.safeParse(data)
+    if (!parsed.success) throw new AppError('Respuesta de productos del cliente con formato inesperado.')
+    return parsed.data
   }
+  if (!opts.saleIds) return call()
+  const out: SalesItems = { sales: [], lines: [] }
+  for (let i = 0; i < opts.saleIds.length; i += 500) {
+    const r = await call(opts.saleIds.slice(i, i + 500))
+    out.sales.push(...r.sales); out.lines.push(...r.lines)
+  }
+  return out
+}
+
+/** Facturas del cliente (sin anuladas) con sus productos. onlyCredit: solo las que tuvieron crédito. */
+export async function fetchCustomerItems(customerId: string, onlyCredit: boolean) {
+  const r = await customerSalesItems(customerId, { onlyCredit })
+  const sales = r.sales
+  const lines: ItemLine[] = r.lines.map((l) => ({ sale_id: l.sale_id, product_id: l.product_id, product_name: l.product_name, unit_name: l.unit_name, quantity: l.quantity, unit_price: l.unit_price, line_total: l.line_total }))
   return { sales, lines, summary: summarizeItems(sales, lines) }
 }
 
-/** Productos de una factura (para verlos sin salir de la lista). */
-export async function fetchSaleLines(saleId: string) {
-  const rows = unwrap(await getSupabase().from('sale_items').select('line_no, product_name, unit_name, quantity, unit_price, line_total').eq('sale_id', saleId).order('line_no'))
-  return rows.map((r) => ({ ...r, quantity: Number(r.quantity), unit_price: Number(r.unit_price), line_total: Number(r.line_total) }))
+/** Productos de una factura del cliente (para verlos sin salir de la lista). */
+export async function fetchSaleLines(customerId: string, saleId: string) {
+  const r = await customerSalesItems(customerId, { saleIds: [saleId] })
+  return r.lines
 }
 
 export async function fetchOpenReceivables(customerId: string) {
@@ -159,7 +184,8 @@ export async function fetchOpenReceivables(customerId: string) {
       .order('due_date', { ascending: true, nullsFirst: false })
       .order('created_at'),
   )
-  const codes = await invoiceCodes(rows.map((r) => r.sale_id))
+  const ids = [...new Set(rows.map((r) => r.sale_id))]
+  const codes = new Map(ids.length ? (await customerSalesItems(customerId, { saleIds: ids })).sales.map((x) => [x.id, x.invoice_code]) : [])
   return rows.map((r) => ({
     ...r,
     original_amount: Number(r.original_amount),
@@ -246,22 +272,6 @@ export interface StatementItem {
   line_total: number
 }
 
-/** Productos de cada venta, en el orden en que se facturaron. */
-async function saleItemsBySale(saleIds: string[]) {
-  const out = new Map<string, StatementItem[]>()
-  for (let i = 0; i < saleIds.length; i += 200) {
-    const rows = unwrap(await getSupabase().from('sale_items')
-      .select('sale_id, line_no, product_name, quantity, unit_name, unit_symbol, line_total')
-      .in('sale_id', saleIds.slice(i, i + 200)).order('line_no'))
-    for (const r of rows) {
-      const list = out.get(r.sale_id) ?? []
-      list.push({ product_name: r.product_name, quantity: Number(r.quantity), unit_name: r.unit_name, unit_symbol: r.unit_symbol, line_total: Number(r.line_total) })
-      out.set(r.sale_id, list)
-    }
-  }
-  return out
-}
-
 /** Estado de cuenta: saldo inicial al comienzo del período + movimientos del libro mayor. */
 export async function fetchStatement(customerId: string, from: string, to: string, timeZone: string) {
   if (offlineStoreId()) throw needsInternet('ver el estado de cuenta')
@@ -279,12 +289,13 @@ export async function fetchStatement(customerId: string, from: string, to: strin
   }
   const saleIds = [...new Set(rows.map((r) => r.sale_id).filter((x): x is string => !!x))]
   const payIds = [...new Set(rows.map((r) => r.payment_id).filter((x): x is string => !!x))]
-  const chargeSaleIds = [...new Set(rows.filter((r) => r.movement_type === 'charge' && r.sale_id).map((r) => r.sale_id as string))]
-  const [codes, pays, items] = await Promise.all([
-    invoiceCodes(saleIds),
+  const [detail, pays] = await Promise.all([
+    saleIds.length ? customerSalesItems(customerId, { saleIds }) : Promise.resolve({ sales: [], lines: [] } as SalesItems),
     payIds.length ? supa.from('customer_payments').select('id, payment_number').in('id', payIds) : Promise.resolve({ data: [], error: null }),
-    saleItemsBySale(chargeSaleIds),
   ])
+  const codes = new Map(detail.sales.map((x) => [x.id, x.invoice_code]))
+  const items = new Map<string, StatementItem[]>()
+  for (const l of detail.lines) items.set(l.sale_id, [...(items.get(l.sale_id) ?? []), { product_name: l.product_name, quantity: l.quantity, unit_name: l.unit_name, unit_symbol: l.unit_symbol, line_total: l.line_total }])
   const payNum = new Map(unwrap(pays).map((p) => [p.id, receiptCode(p.payment_number)]))
   const lines: StatementLine[] = rows.map((r) => ({
     ...r,
