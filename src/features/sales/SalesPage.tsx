@@ -175,12 +175,12 @@ function PaymentsList({ range }: { range: DateRange }) {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   return (
     <Card data-testid="sales-payments">
-      <p className="border-b border-line px-4 py-3 text-sm text-gray-600">Pagos que hicieron los clientes a sus créditos. Suman a lo cobrado, pero no son ventas nuevas. Los anulados se ven en gris y no suman: ese dinero volvió a la deuda del cliente.</p>
+      <p className="border-b border-line px-4 py-3 text-sm text-gray-600">Pagos que hicieron los clientes a sus créditos. Suman a lo cobrado, pero no son ventas nuevas. Los anulados se ven en gris y no suman: ese dinero volvió a la deuda del cliente. Con «Volver a registrar» se cobra otra vez con un recibo nuevo, que sí se puede imprimir.</p>
       {q.isLoading ? <Spinner className="m-6" /> : q.error ? <Alert tone="error" className="m-4">{toUserMessage(q.error)}</Alert> : total === 0 ? (
         <EmptyState icon={HandCoins} title="Sin abonos" description="No hubo abonos de clientes en este periodo." />
       ) : (
         <>
-          <DataTable rows={q.data?.rows ?? []} rowKey={(p) => p.id} onRowClick={(p) => openReceipt(p.id, false)}
+          <DataTable rows={q.data?.rows ?? []} rowKey={(p) => p.id} onRowClick={(p) => { if (p.status !== 'voided') openReceipt(p.id, false) }}
             rowClassName={(p) => (p.status === 'voided' ? 'opacity-60' : undefined)}
             columns={[
               { header: 'Recibo', cell: (p) => <span className="font-medium">{p.code ?? p.offline_code ?? `R-${String(p.payment_number).padStart(6, '0')}`}</span> },
@@ -194,7 +194,7 @@ function PaymentsList({ range }: { range: DateRange }) {
                 const label = p.code ?? p.offline_code ?? `R-${String(p.payment_number).padStart(6, '0')}`
                 return (
                   <RowActions>
-                    <Button size="sm" variant="ghost" aria-label={`Imprimir ${label}`} title="Imprimir recibo" icon={<Printer className="size-4" />} onClick={() => openReceipt(p.id, true)} />
+                    {p.status !== 'voided' && <Button size="sm" variant="ghost" aria-label={`Imprimir ${label}`} title="Imprimir recibo" icon={<Printer className="size-4" />} onClick={() => openReceipt(p.id, true)} />}
                     {p.status === 'voided' && !p.local && !p.replaced && can('payments.create') && (
                       <Button size="sm" variant="ghost" aria-label={`Volver a registrar ${label}`} title="Volver a registrar este abono (recibo nuevo)" data-testid="payment-again"
                         icon={<RotateCcw className="size-4 text-emerald-700" />} onClick={() => setAgain(p)} />

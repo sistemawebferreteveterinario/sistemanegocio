@@ -289,7 +289,7 @@ export function PaymentsTab({ customerId }: { customerId?: string }) {
                   <Td>{p.status === 'voided' ? (p.void_reason?.startsWith('Corregido:') ? <Badge tone="neutral">Corregido</Badge> : <Badge tone="danger">Anulado</Badge>)
                     : p.replaces_payment_id ? <Badge tone="success">Aplicado · corrección</Badge> : p.local ? <Badge tone="warning">Sin internet</Badge> : <Badge tone="success">Aplicado</Badge>}</Td>
                   <Td className="whitespace-nowrap text-right">
-                    <Button size="sm" variant="ghost" aria-label={`${printVerb()} recibo ${label}`} icon={<Printer className="size-4" />} onClick={() => openReceipt(p.id)} />
+                    {p.status !== 'voided' && <Button size="sm" variant="ghost" aria-label={`${printVerb()} recibo ${label}`} icon={<Printer className="size-4" />} onClick={() => openReceipt(p.id)} />}
                     {p.status === 'voided' && !p.local && !p.replaced && can('payments.create') && (
                       <Button size="sm" variant="ghost" aria-label={`Volver a registrar ${label}`} title="Volver a registrar este abono (recibo nuevo)" icon={<RotateCcw className="size-4 text-emerald-700" />} onClick={() => setAgain(p)} />
                     )}
