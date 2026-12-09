@@ -104,8 +104,11 @@ export async function localCash(storeId: string): Promise<CashSummary | null> {
   } else {
     // Nunca se vio la caja con internet en esta computadora: se usa la descarga
     // (sabe que está abierta y su fondo, no lo vendido antes de la descarga).
-    const o = s.open_sessions.find((x) => x.opened_by === actor.userId)
-    base = o ? emptySummary({ session_id: o.id, register_id: o.register_id, register_name: s.registers.find((r) => r.id === o.register_id)?.name ?? 'Caja', opened_at: o.opened_at, opening_amount: Number(o.opening_amount ?? 0) }) : null
+    // Si no abrió una, trabaja en la caja compartida (la única abierta), sin poder cerrarla.
+    const own = s.open_sessions.find((x) => x.opened_by === actor.userId)
+    const o = own ?? (s.open_sessions.length === 1 ? s.open_sessions[0] : undefined)
+    base = o ? { ...emptySummary({ session_id: o.id, register_id: o.register_id, register_name: s.registers.find((r) => r.id === o.register_id)?.name ?? 'Caja', opened_at: o.opened_at, opening_amount: Number(o.opening_amount ?? 0) }),
+      ...(own ? {} : { opened_by_me: false, can_close: false, opened_by_name: s.members.find((m) => m.user_id === o.opened_by)?.full_name ?? null }) } : null
     at = s.generated_at
     partial = !!o
   }

@@ -35,6 +35,7 @@ import { UnitConverterDialog } from '@/features/tools/UnitConverter'
 import {
   createSale, errorHint, fetchMyCashSession, fetchSalesSettings, findByCode, lookupCode, searchPosProducts, type CodeLookup,
   type CashSummary, type PosCustomer, type PosProduct, type SaleResult,
+  cashOpenStatusKey, fetchCashOpenStatus, canCloseCash,
 } from './pos.service'
 
 /** Resultado de la última lectura del lector, para mostrarlo grande en pantalla. */
@@ -65,6 +66,10 @@ export function PosPage() {
   const sym = store.currency_symbol
   const settings = useQuery({ queryKey: ['sales-settings', store.store_id], queryFn: () => fetchSalesSettings(store.store_id), staleTime: 5 * 60_000 })
   const cash = useQuery({ queryKey: cashKey(store.store_id), queryFn: () => fetchMyCashSession(store.store_id) })
+  const canOperateCash = can({ anyOf: ['cash.operate', 'cash.manage'] })
+  const openStatus = useQuery({ queryKey: cashOpenStatusKey(store.store_id), queryFn: () => fetchCashOpenStatus(store.store_id),
+    enabled: canOperateCash && cash.isSuccess && cash.data === null })
+  const adminOpens = cash.isSuccess && cash.data === null && openStatus.data?.can_open === false
   const [cart, setCart] = useState<CartState>(() => loadCart(store.store_id))
   const [search, setSearch] = useState('')
   const deferred = useDeferredValue(search)
@@ -259,14 +264,15 @@ export function PosPage() {
               ? <span className="text-amber-800">sin internet: efectivo desde la última descarga <span className="font-semibold tabular">{formatMoney(cash.data.expected_amount, sym)}</span></span>
               : <>efectivo esperado <span className="font-semibold tabular">{formatMoney(cash.data.expected_amount, sym)}</span> <span className="text-amber-800">(calculado sin internet)</span></>}</span>
           ) : cash.data ? (
-            <span><span className="font-medium">{cash.data.register_name}</span> abierta {formatDateTime(cash.data.opened_at, store.timezone)} · efectivo esperado <span className="font-semibold tabular">{formatMoney(cash.data.expected_amount, sym)}</span></span>
+            <span><span className="font-medium">{cash.data.register_name}</span> abierta {formatDateTime(cash.data.opened_at, store.timezone)}{cash.data.opened_by_me === false && <span data-testid="cash-shared"> por {cash.data.opened_by_name ?? 'el administrador'}</span>} · efectivo esperado <span className="font-semibold tabular">{formatMoney(cash.data.expected_amount, sym)}</span></span>
           ) : <span className="text-gray-600">Sin caja abierta</span>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="secondary" icon={<Ruler className="size-4" />} onClick={() => setConverter(true)} data-testid="open-converter" title="Convertir medidas (F7)">Convertir medidas</Button>
-          {can({ anyOf: ['cash.operate', 'cash.manage'] }) && (cash.data
-            ? <Button size="sm" variant="secondary" icon={<LockKeyhole className="size-4" />} onClick={() => { setClosing(cash.data ?? null); setCashDialog('close') }}>Cerrar caja</Button>
-            : <Button size="sm" icon={<Unlock className="size-4" />} onClick={() => setCashDialog('open')} disabled={cash.isLoading}>Abrir caja</Button>)}
+          {canOperateCash && (cash.data
+            ? canCloseCash(cash.data) && <Button size="sm" variant="secondary" icon={<LockKeyhole className="size-4" />} onClick={() => { setClosing(cash.data ?? null); setCashDialog('close') }}>Cerrar caja</Button>
+            : adminOpens ? <span className="text-sm text-gray-600" data-testid="cash-admin-opens">La caja la abre el administrador</span>
+            : <Button size="sm" icon={<Unlock className="size-4" />} onClick={() => setCashDialog('open')} disabled={cash.isLoading || openStatus.isLoading}>Abrir caja</Button>)}
         </div>
       </div>
 
@@ -274,7 +280,9 @@ export function PosPage() {
         {/* Productos */}
         <section aria-label="Productos" className="min-w-0 space-y-4">
           <OfflinePosBanner storeId={store.store_id} />
-          {blockedByCash && <Alert tone="warning" title="Abra su caja para vender">La configuración exige una caja abierta para registrar ventas.</Alert>}
+          {blockedByCash && (adminOpens
+            ? <Alert tone="warning" title="La caja está cerrada">Espere a que el administrador abra la caja para vender (o pídale que lo autorice a abrirla hoy).</Alert>
+            : <Alert tone="warning" title="Abra su caja para vender">La configuración exige una caja abierta para registrar ventas.</Alert>)}
           <form onSubmit={onSearchSubmit} className="relative">
             <label htmlFor="pos-search" className="sr-only">Buscar producto o escanear código</label>
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-gray-400" aria-hidden="true" />

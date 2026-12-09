@@ -54,7 +54,12 @@ select tests.login('fd000000-0000-0000-0000-00000000000b');
 select public.my_employee_charges(:'st') as mine \gset
 select tests.eq(:'mine'::jsonb->'employee'->>'id', :'emp', 'el empleado ve su propia ficha');
 select tests.ok(not (:'mine'::jsonb->'employee' ? 'pay_amount'), 'no ve su salario por aquí');
-select tests.throws(format($q$select public.employee_take_cash(%L, %L, gen_random_uuid(), 10, 'x')$q$, :'st', :'emp'), 'P0001', 'se anota a sí mismo (pide caja abierta)');
+select public.employee_take_cash(:'st', :'emp', gen_random_uuid(), 10, 'Pasaje') as self_mv \gset
+reset role;
+select tests.ok(exists (select 1 from public.employee_charges c join public.cash_movements m on m.id = c.cash_movement_id
+  where c.id = :'self_mv' and m.session_id = :'ses'), 'se anota a sí mismo en la caja abierta del administrador');
+set role authenticated;
+select tests.login('fd000000-0000-0000-0000-00000000000b');
 select tests.throws(format($q$select public.employee_take_cash(%L, %L, gen_random_uuid(), 10, 'x')$q$, :'st', :'emp2'), '42501', 'no anota a otro empleado');
 select tests.throws(format($q$select public.employee_void_cash(%L, gen_random_uuid())$q$, :'st'), '42501', 'no puede borrar');
 select tests.throws(format($q$select public.set_employee_attendance(%L, %L, current_date, true)$q$, :'st', :'emp'), '42501', 'no marca asistencia');

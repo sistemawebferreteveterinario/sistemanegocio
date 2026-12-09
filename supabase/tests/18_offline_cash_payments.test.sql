@@ -41,6 +41,10 @@ insert into ops values
      'receipt_code', 'F1-R000001', 'customer_id', :'cust', 'amount', 50, 'method', 'cash',
      'cash_session_id', 'd1800000-0000-0000-0000-000000000001'));
 
+reset role;
+insert into public.cash_open_permits (store_id, user_id, work_date)
+select :'st', 'a1800000-0000-0000-0000-00000000000b', ((now() - interval '3 hours') at time zone s.timezone)::date from public.stores s where s.id = :'st';
+set role authenticated;
 -- 1) Abrir caja sin internet ------------------------------------------------------
 select tests.login('a1800000-0000-0000-0000-00000000000b');
 select public.sync_offline_op(:'st', :'tok', (select op from ops where k = 'open')) as r1 \gset

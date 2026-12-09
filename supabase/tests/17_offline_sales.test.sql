@@ -32,6 +32,9 @@ select public.create_product(:'st', jsonb_build_object('name', 'Sal mineral Sync
 select id as pu2 from public.product_units where product_id = :'prod2' and is_base \gset
 
 -- La cajera abrió su caja con internet; luego se fue el internet.
+reset role;
+insert into public.cash_open_permits (store_id, user_id, work_date) values (:'st', 'a1700000-0000-0000-0000-00000000000b', private.store_today(:'st'));
+set role authenticated;
 select tests.login('a1700000-0000-0000-0000-00000000000b');
 select public.open_cash_session(:'st', :'reg', 100) as sess \gset
 select tests.ok((public.device_snapshot(:'st', :'tok')->'open_sessions') @> jsonb_build_array(jsonb_build_object('id', :'sess')),
@@ -122,6 +125,11 @@ select tests.eq((public.sync_offline_sale(:'st', :'tok', (select op from ops whe
   || jsonb_build_object('op_id', 'b1700000-0000-0000-0000-000000000007'))->>'status'), 'rejected', 'reenviar no la vuelve a intentar');
 
 -- 8) Caja: sin caja abierta, la venta entra y se marca (el efectivo no se suma a ninguna caja)
+reset role;
+insert into public.cash_registers (store_id, name) values (:'st', 'Caja 2') returning id as reg_c \gset
+update public.store_members set cash_register_id = :'reg_c' where store_id = :'st' and user_id = 'a1700000-0000-0000-0000-00000000000c';
+set role authenticated;
+select tests.login('a1700000-0000-0000-0000-00000000000b');
 select public.sync_offline_sale(:'st', :'tok', (select op from ops where k = 'base')
   || jsonb_build_object('op_id', gen_random_uuid(), 'invoice_code', 'F1-000007', 'seller_id', 'a1700000-0000-0000-0000-00000000000c',
        'items', jsonb_build_array(jsonb_build_object('product_unit_id', :'pu', 'quantity', 1, 'unit_price', 18)),

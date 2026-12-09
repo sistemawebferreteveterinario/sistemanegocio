@@ -44,15 +44,19 @@ select tests.eq((select open_invoices from public.v_customer_list where id = :'c
 select tests.eq((select is_overdue from public.v_customer_list where id = :'cust'), false, 'aún no está en mora');
 
 -- ---------------------------------------------------------------------
--- Abonos del vendedor
+-- Abonos del vendedor (asignado a la Caja 2, que está cerrada)
 -- ---------------------------------------------------------------------
+reset role;
+insert into public.cash_registers (store_id, name) values (:'st', 'Caja 2') returning id as reg2 \gset
+update public.store_members set cash_register_id = :'reg2' where store_id = :'st' and user_id = '40000000-0000-0000-0000-00000000000b';
+set role authenticated;
 select tests.login('40000000-0000-0000-0000-00000000000b');
 update public.customers set credit_limit = 99999 where id = :'cust';
 select tests.eq((select credit_limit from public.customers where id = :'cust'), 2000::numeric(14,2), 'vendedor no modifica el límite de crédito');
 select tests.throws(format($$select public.register_customer_payment(%L, gen_random_uuid(), %L, 100, 'cash')$$, :'st', :'cust'),
   'CASH_SESSION_REQUIRED', 'abono en efectivo exige caja abierta');
 reset role;
-insert into public.cash_registers (store_id, name) values (:'st', 'Caja 2') returning id as reg2 \gset
+insert into public.cash_open_permits (store_id, user_id, work_date) values (:'st', '40000000-0000-0000-0000-00000000000b', private.store_today(:'st'));
 set role authenticated;
 select tests.login('40000000-0000-0000-0000-00000000000b');
 select public.open_cash_session(:'st', :'reg2', 100) as ses \gset

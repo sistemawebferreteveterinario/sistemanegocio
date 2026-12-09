@@ -114,3 +114,41 @@ export async function saveRegister(storeId: string, id: string | null, name: str
 export const MOVEMENT_LABEL: Record<string, string> = {
   sale: 'Venta en efectivo', customer_payment: 'Abono de cliente', income: 'Dinero metido', expense: 'Dinero sacado', sale_void: 'Anulación de venta', payment_void: 'Anulación de abono',
 }
+
+// ---------------------------------------------------------------------
+// Autorizar a un empleado para abrir la caja un día (solo el administrador)
+// ---------------------------------------------------------------------
+const permitsOverviewSchema = z.object({
+  today: z.string(),
+  permits: z.array(z.object({
+    id: z.string(), user_id: z.string(), user_name: z.string().nullable(), work_date: z.string(),
+    opening_amount: z.coerce.number().nullable(), used: z.boolean(),
+  })),
+  members: z.array(z.object({ member_id: z.string(), user_id: z.string(), name: z.string().nullable(), cash_register_id: z.string().nullable() })),
+})
+export type PermitsOverview = z.infer<typeof permitsOverviewSchema>
+export const permitsKey = (storeId: string) => ['cash-open-permits', storeId] as const
+
+export async function fetchPermitsOverview(storeId: string): Promise<PermitsOverview> {
+  const { data, error } = await getSupabase().rpc('cash_open_permits_overview', { p_store_id: storeId })
+  if (error) throw error
+  const parsed = permitsOverviewSchema.safeParse(data)
+  if (!parsed.success) throw new AppError('Respuesta con formato inesperado.')
+  return parsed.data
+}
+
+export async function permitCashOpen(storeId: string, userId: string, date: string, amount: number | null): Promise<void> {
+  const { error } = await getSupabase().rpc('permit_cash_open', { p_store_id: storeId, p_user_id: userId, p_date: date, p_opening_amount: amount ?? undefined })
+  if (error) throw error
+}
+
+export async function revokeCashPermit(storeId: string, permitId: string): Promise<void> {
+  const { error } = await getSupabase().rpc('revoke_cash_open_permit', { p_store_id: storeId, p_permit_id: permitId })
+  if (error) throw error
+}
+
+/** Con varias cajas: en cuál trabaja cada usuario (vacío = en la única abierta). */
+export async function setMemberRegister(storeId: string, memberId: string, registerId: string | null): Promise<void> {
+  const { error } = await getSupabase().rpc('set_member_register', { p_store_id: storeId, p_member_id: memberId, p_register_id: registerId as string })
+  if (error) throw error
+}

@@ -45,6 +45,9 @@ select (public.create_sale(:'st', gen_random_uuid(), jsonb_build_array(jsonb_bui
 select public.void_sale(:'st', :'s_void', 'Cliente se arrepintió') \gset
 
 -- Venta del vendedor (1 lb en efectivo) con su propia caja.
+reset role;
+insert into public.cash_open_permits (store_id, user_id, work_date) values (:'st', '71000000-0000-0000-0000-00000000000b', private.store_today(:'st'));
+set role authenticated;
 select tests.login('71000000-0000-0000-0000-00000000000b');
 select public.open_cash_session(:'st', :'reg2', 0) as ses_b \gset
 select public.create_sale(:'st', gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_unit_id', :'pu', 'quantity', 1)), '[{"method":"cash","amount":18}]') \gset

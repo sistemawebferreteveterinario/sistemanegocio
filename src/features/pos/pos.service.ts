@@ -239,6 +239,11 @@ export const cashSummarySchema = z.object({
   credit_total: num,
   counted_amount: num.optional(),
   difference: num.optional(),
+  /** Caja compartida: la abrió otra persona (el administrador). */
+  opened_by_me: z.boolean().optional(),
+  opened_by_name: z.string().nullable().optional(),
+  /** Solo el administrador (o quien la abrió) la cierra. */
+  can_close: z.boolean().optional(),
   /** Calculada en esta computadora, sin internet. */
   offline: z.boolean().optional(),
   /** Sin internet y sin la cifra completa (solo lo hecho desde la descarga). */
@@ -256,6 +261,24 @@ export async function fetchMyCashSession(storeId: string): Promise<CashSummary |
   rememberCash(storeId, parsed.data)
   return parsed.data
 }
+
+export const cashOpenStatusKey = (storeId: string) => ['cash-open-status', storeId] as const
+const openStatusSchema = z.object({ can_open: z.boolean(), manager: z.boolean(), opening_amount: num.nullable() })
+export type CashOpenStatus = z.infer<typeof openStatusSchema>
+
+/** ¿Puede esta persona abrir caja hoy? (el administrador siempre; un empleado, si lo autorizaron). */
+export async function fetchCashOpenStatus(storeId: string): Promise<CashOpenStatus> {
+  // Sin internet no se sabe: se deja abrir y la nube la marca para revisión si no tenía autorización.
+  if (offlineSelling(storeId)) return { can_open: true, manager: false, opening_amount: null }
+  const { data, error } = await getSupabase().rpc('cash_open_status', { p_store_id: storeId })
+  if (error) throw error
+  const parsed = openStatusSchema.safeParse(data)
+  if (!parsed.success) throw new AppError('Respuesta de caja con formato inesperado.')
+  return parsed.data
+}
+
+/** La caja abierta se puede cerrar desde aquí (los datos viejos sin el campo: sí). */
+export const canCloseCash = (s: CashSummary) => s.can_close !== false
 
 export async function fetchRegisters(storeId: string) {
   if (offlineSelling(storeId)) return offlineRegisters(storeId)

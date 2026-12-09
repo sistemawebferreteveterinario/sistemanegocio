@@ -20,6 +20,7 @@ export function issueText(i: Issue, currency = 'C$'): string {
     case 'OLD_OPERATION': return 'La operación tiene más de 60 días.'
     case 'SELLER_NOT_ALLOWED': return 'Quien vendió ya no tiene permiso para vender.'
     case 'NOT_ALLOWED': return 'La persona no tiene permiso para esta operación; quedó registrada para revisión.'
+    case 'CASH_OPEN_NOT_ALLOWED': return 'La caja se abrió sin internet por alguien sin autorización del administrador para ese día.'
     case 'CASH_ALREADY_OPEN': return 'La persona ya tenía una caja abierta en la nube; se usó esa caja.'
     case 'REGISTER_BUSY': return 'Esa caja ya estaba abierta por otra persona: no se abrió otra vez. Lo cobrado en efectivo no se sumó a ninguna caja.'
     case 'ALREADY_CLOSED': return `La caja ya estaba cerrada; el conteo de ${money(i.counted)} quedó solo como registro.`

@@ -167,35 +167,38 @@ function PaymentsList({ range }: { range: DateRange }) {
   const [page, setPage] = useState(0)
   const q = useQuery({
     queryKey: ['payments', store.store_id, 'sales-view', range.from, range.to, page],
-    queryFn: () => fetchPayments(store.store_id, { status: 'applied', from: range.from, to: range.to, page, pageSize: PAGE_SIZE }, store.timezone),
+    queryFn: () => fetchPayments(store.store_id, { status: 'all', from: range.from, to: range.to, page, pageSize: PAGE_SIZE }, store.timezone),
     placeholderData: keepPreviousData,
   })
   const total = q.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   return (
     <Card data-testid="sales-payments">
-      <p className="border-b border-line px-4 py-3 text-sm text-gray-600">Pagos que hicieron los clientes a sus créditos. Suman a lo cobrado, pero no son ventas nuevas.</p>
+      <p className="border-b border-line px-4 py-3 text-sm text-gray-600">Pagos que hicieron los clientes a sus créditos. Suman a lo cobrado, pero no son ventas nuevas. Los anulados se ven en gris y no suman: ese dinero volvió a la deuda del cliente.</p>
       {q.isLoading ? <Spinner className="m-6" /> : q.error ? <Alert tone="error" className="m-4">{toUserMessage(q.error)}</Alert> : total === 0 ? (
         <EmptyState icon={HandCoins} title="Sin abonos" description="No hubo abonos de clientes en este periodo." />
       ) : (
         <>
           <DataTable rows={q.data?.rows ?? []} rowKey={(p) => p.id} onRowClick={(p) => openReceipt(p.id, false)}
+            rowClassName={(p) => (p.status === 'voided' ? 'opacity-60' : undefined)}
             columns={[
               { header: 'Recibo', cell: (p) => <span className="font-medium">{p.code ?? p.offline_code ?? `R-${String(p.payment_number).padStart(6, '0')}`}</span> },
               { header: 'Fecha', cell: (p) => <span className="whitespace-nowrap text-gray-600">{formatDateTime(p.created_at, store.timezone)}</span> },
               { header: 'Cliente', cell: (p) => p.customer_name, mobile: 'title' },
               { header: 'Forma de pago', cell: (p) => PAYMENT_METHOD_LABELS[p.method] ?? p.method },
-              { header: 'Monto', cell: (p) => <span className="font-medium">{formatMoney(p.amount, sym)}</span>, align: 'right', mobile: 'value' },
+              { header: 'Monto', cell: (p) => (p.status === 'voided'
+                ? <span className="whitespace-nowrap"><Badge tone="danger" data-testid="payment-voided">Anulado</Badge> <span className="text-gray-500 line-through">{formatMoney(p.amount, sym)}</span></span>
+                : <span className="font-medium">{formatMoney(p.amount, sym)}</span>), align: 'right', mobile: 'value' },
               { header: '', align: 'right', cell: (p) => {
                 const label = p.code ?? p.offline_code ?? `R-${String(p.payment_number).padStart(6, '0')}`
                 return (
                   <RowActions>
                     <Button size="sm" variant="ghost" aria-label={`Imprimir ${label}`} title="Imprimir recibo" icon={<Printer className="size-4" />} onClick={() => openReceipt(p.id, true)} />
-                    {!p.local && can('payments.void') && can('payments.create') && (
+                    {p.status !== 'voided' && !p.local && can('payments.void') && can('payments.create') && (
                       <Button size="sm" variant="ghost" aria-label={`Corregir ${label}`} title="Corregir abono" icon={<Pencil className="size-4" />}
                         onClick={() => setCorrecting({ id: p.id, label, amount: Number(p.amount), method: p.method, reference: p.reference, bank_account_id: p.bank_account_id, customer_id: p.customer_id })} />
                     )}
-                    {!p.local && can('payments.void') && (
+                    {p.status !== 'voided' && !p.local && can('payments.void') && (
                       <Button size="sm" variant="ghost" aria-label={`Anular ${label}`} title="Anular abono" icon={<Ban className="size-4 text-red-600" />} onClick={() => setVoiding({ id: p.id, label, cash: p.method === 'cash' })} />
                     )}
                   </RowActions>

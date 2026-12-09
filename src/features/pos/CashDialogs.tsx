@@ -14,15 +14,19 @@ import { isValidAmount, parseDecimal } from '@/lib/numbers'
 import { cn } from '@/lib/cn'
 import { cashKey } from './shared'
 import { fetchMovements } from '@/features/cash/cash.service'
-import { closeCashSession, fetchRegisters, openCashSession, type CashSummary } from './pos.service'
+import { cashOpenStatusKey, closeCashSession, fetchCashOpenStatus, fetchRegisters, openCashSession, type CashSummary } from './pos.service'
 
 
 export function OpenCashDialog({ storeId, onClose }: { storeId: string; onClose: () => void }) {
   const toast = useToast()
   const qc = useQueryClient()
   const registers = useQuery({ queryKey: ['cash-registers', storeId], queryFn: () => fetchRegisters(storeId) })
+  const status = useQuery({ queryKey: cashOpenStatusKey(storeId), queryFn: () => fetchCashOpenStatus(storeId) })
+  // Fondo que dejó puesto el administrador al autorizar (no se cambia).
+  const preset = status.data?.opening_amount ?? null
   const [registerId, setRegisterId] = useState('')
-  const [amount, setAmount] = useState('')
+  const [typed, setTyped] = useState('')
+  const amount = preset !== null ? String(preset) : typed
   const [notes, setNotes] = useState('')
   const [error, setError] = useState<string | null>(null)
   const selected = registerId || registers.data?.[0]?.id || ''
@@ -32,6 +36,7 @@ export function OpenCashDialog({ storeId, onClose }: { storeId: string; onClose:
     onSuccess: () => {
       toast.success('Caja abierta.')
       void qc.invalidateQueries({ queryKey: cashKey(storeId) })
+      void qc.invalidateQueries({ queryKey: cashOpenStatusKey(storeId) })
       void qc.invalidateQueries({ queryKey: ['cash-sessions', storeId] })
       void qc.invalidateQueries({ queryKey: ['cash-session'] })
       onClose()
@@ -49,13 +54,16 @@ export function OpenCashDialog({ storeId, onClose }: { storeId: string; onClose:
   return (
     <Dialog open onClose={onClose} busy={open.isPending} title="Abrir caja" description="Indique el efectivo con el que inicia (fondo de caja)."
       footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit} loading={open.isPending} icon={<Unlock className="size-4" />}>Abrir caja</Button></>}>
-      {registers.isLoading ? <Spinner /> : (
+      {registers.isLoading || status.isLoading ? <Spinner /> : status.data && !status.data.can_open ? (
+        <Alert tone="warning" data-testid="cash-open-denied">La caja la abre el administrador. Pídale que lo autorice para abrirla hoy.</Alert>
+      ) : (
         <div className="space-y-4">
           {(error || open.error || registers.error) && <Alert tone="error">{error ?? toUserMessage(open.error ?? registers.error)}</Alert>}
           <SelectField label="Caja" value={selected} onChange={(e) => setRegisterId(e.target.value)}>
             {registers.data?.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </SelectField>
-          <TextField label="Efectivo inicial" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" autoFocus />
+          <TextField label="Efectivo inicial" inputMode="decimal" value={amount} onChange={(e) => setTyped(e.target.value)} placeholder="0.00" autoFocus
+            readOnly={preset !== null} hint={preset !== null ? 'Fondo indicado por el administrador.' : undefined} data-testid="open-amount" />
           <TextAreaField label="Notas" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />
         </div>
       )}

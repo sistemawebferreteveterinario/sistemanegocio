@@ -107,6 +107,10 @@ select tests.throws(format($$select public.void_purchase(%L, %L, 'Error de digit
 -- ---------------------------------------------------------------------
 -- Permisos del vendedor y consulta de cierres
 -- ---------------------------------------------------------------------
+reset role;
+insert into public.cash_registers (store_id, name) values (:'st', 'Caja 2') returning id as reg2 \gset
+update public.store_members set cash_register_id = :'reg2' where store_id = :'st' and user_id = '70000000-0000-0000-0000-00000000000b';
+set role authenticated;
 select tests.login('70000000-0000-0000-0000-00000000000b');
 select tests.eq((select count(*) from public.purchases where store_id = :'st'), 0::bigint, 'vendedor no ve compras (sin purchases.view)');
 select tests.eq((select count(*) from public.suppliers where store_id = :'st'), 0::bigint, 'vendedor no ve proveedores');
@@ -114,7 +118,7 @@ select tests.throws(format($$select public.create_purchase(%L, gen_random_uuid()
 select tests.throws(format($$select public.get_cash_session(%L)$$, :'ses'), '42501', 'vendedor no ve la caja del administrador');
 select tests.eq((select count(*) from public.cash_sessions where store_id = :'st'), 0::bigint, 'vendedor no lista cajas ajenas');
 reset role;
-insert into public.cash_registers (store_id, name) values (:'st', 'Caja 2') returning id as reg2 \gset
+insert into public.cash_open_permits (store_id, user_id, work_date) values (:'st', '70000000-0000-0000-0000-00000000000b', private.store_today(:'st'));
 set role authenticated;
 select tests.login('70000000-0000-0000-0000-00000000000b');
 select public.open_cash_session(:'st', :'reg2', 50) as ses_v \gset

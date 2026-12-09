@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { ArrowDownCircle, ArrowUpCircle, ChevronLeft, ChevronRight, Landmark, LockKeyhole, Pencil, Plus, Save, Unlock, Wallet } from 'lucide-react'
+import { ArrowDownCircle, ArrowUpCircle, CalendarCheck, ChevronLeft, ChevronRight, Landmark, LockKeyhole, Pencil, Plus, Save, Trash2, Unlock, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -17,7 +17,7 @@ import { useToast } from '@/components/ui/toastContext'
 import { useAuth, useStore } from '@/features/auth/useAuth'
 import { CloseCashDialog, OpenCashDialog } from '@/features/pos/CashDialogs'
 import { cashKey } from '@/features/pos/shared'
-import { fetchMyCashSession, type CashSummary } from '@/features/pos/pos.service'
+import { canCloseCash, cashOpenStatusKey, fetchCashOpenStatus, fetchMyCashSession, type CashSummary } from '@/features/pos/pos.service'
 import { toUserMessage } from '@/lib/errors'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { isValidAmount, newOpId, parseDecimal } from '@/lib/numbers'
@@ -26,7 +26,7 @@ import { depositCashToBank } from '@/features/banks/banks.service'
 import { BankAccountSelect } from '@/features/banks/BankAccountSelect'
 import { offlineSelling } from '@/desktop/offlineContext'
 import { useConnection } from '@/desktop/connection'
-import { fetchAllRegisters, fetchSessions, registerCashMovement, saveRegister, type SessionFilters } from './cash.service'
+import { fetchAllRegisters, fetchPermitsOverview, fetchSessions, permitCashOpen, permitsKey, registerCashMovement, revokeCashPermit, saveRegister, setMemberRegister, type SessionFilters } from './cash.service'
 
 export function CashPage() {
   const store = useStore()
@@ -38,6 +38,8 @@ export function CashPage() {
   const [closing, setClosing] = useState<CashSummary | null>(null)
   const canOperate = can({ anyOf: ['cash.operate', 'cash.manage'] })
   const s = mine.data
+  const openStatus = useQuery({ queryKey: cashOpenStatusKey(store.store_id), queryFn: () => fetchCashOpenStatus(store.store_id),
+    enabled: canOperate && mine.isSuccess && mine.data === null })
   useConnection() // vuelve a dibujar al cambiar la conexión
   const offline = offlineSelling(store.store_id)
 
@@ -48,14 +50,16 @@ export function CashPage() {
         {mine.isLoading ? <Spinner /> : mine.error ? <Alert tone="error">{toUserMessage(mine.error)}</Alert> : !s ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="flex items-center gap-2 text-sm text-gray-600"><Wallet className="size-5" /> No tiene una caja abierta.</p>
-            {canOperate && <Button icon={<Unlock className="size-4" />} onClick={() => setDialog('open')}>Abrir caja</Button>}
+            {canOperate && (openStatus.data?.can_open === false
+              ? <span className="text-sm text-gray-600" data-testid="cash-admin-opens">La caja la abre el administrador.</span>
+              : <Button icon={<Unlock className="size-4" />} onClick={() => setDialog('open')} disabled={openStatus.isLoading}>Abrir caja</Button>)}
           </div>
         ) : (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="flex items-center gap-2 font-semibold"><Wallet className="size-5" /> {s.register_name} <Badge tone="success">Abierta</Badge></p>
-                <p className="text-sm text-gray-500">Desde {formatDateTime(s.opened_at, store.timezone)} · {s.sales_count} ventas</p>
+                <p className="text-sm text-gray-500">Desde {formatDateTime(s.opened_at, store.timezone)}{s.opened_by_me === false && <span data-testid="cash-shared"> · abierta por {s.opened_by_name ?? 'el administrador'}</span>} · {s.sales_count} ventas</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" icon={<ArrowDownCircle className="size-4 text-emerald-600" />} onClick={() => setDialog('income')} data-testid="cash-in">Meter dinero</Button>
@@ -64,7 +68,7 @@ export function CashPage() {
                   <Button variant="secondary" icon={<Landmark className="size-4" />} onClick={() => setDialog('deposit')}>Depositar al banco</Button>
                 )}
                 {!offline && <Link to={`/caja/${s.session_id}`}><Button variant="secondary">Movimientos</Button></Link>}
-                <Button variant="dark" icon={<LockKeyhole className="size-4" />} onClick={() => { setClosing(s); setDialog('close') }}>Cerrar caja</Button>
+                {canCloseCash(s) && <Button variant="dark" icon={<LockKeyhole className="size-4" />} onClick={() => { setClosing(s); setDialog('close') }}>Cerrar caja</Button>}
               </div>
             </div>
             <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4 lg:grid-cols-7">
@@ -90,6 +94,7 @@ export function CashPage() {
       ) : (
         <>
           <SessionsHistory />
+          {can('cash.manage') && <CashPermitsAdmin />}
           {can('cash.manage') && <RegistersAdmin />}
         </>
       )}
@@ -277,6 +282,93 @@ function SessionsHistory() {
               </div>
             </div>
           </>
+        )}
+      </Card>
+    </section>
+  )
+}
+
+/** El administrador autoriza a un empleado a abrir la caja un día (y con qué fondo). */
+function CashPermitsAdmin() {
+  const store = useStore()
+  const { can } = useAuth()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const sym = store.currency_symbol
+  const ov = useQuery({ queryKey: permitsKey(store.store_id), queryFn: () => fetchPermitsOverview(store.store_id) })
+  const regs = useQuery({ queryKey: ['cash-registers-all', store.store_id], queryFn: () => fetchAllRegisters(store.store_id) })
+  const [userId, setUserId] = useState('')
+  const [date, setDate] = useState('')
+  const [amount, setAmount] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const day = date || ov.data?.today || ''
+  const a = amount.trim() === '' ? null : parseDecimal(amount)
+  const refresh = () => void qc.invalidateQueries({ queryKey: permitsKey(store.store_id) })
+  const add = useSafeMutation({
+    mutationFn: () => permitCashOpen(store.store_id, userId, day, a),
+    onSuccess: () => { toast.success('Autorización guardada.'); setAmount(''); refresh() },
+  })
+  const del = useSafeMutation({ mutationFn: (id: string) => revokeCashPermit(store.store_id, id), onSuccess: refresh })
+  const assign = useSafeMutation({
+    mutationFn: (v: { memberId: string; registerId: string | null }) => setMemberRegister(store.store_id, v.memberId, v.registerId),
+    onSuccess: () => { toast.success('Caja asignada.'); refresh() },
+  })
+  const submit = () => {
+    if (!userId) return setError('Elija el empleado.')
+    if (!day) return setError('Elija el día.')
+    if (a !== null && !isValidAmount(a, 2)) return setError('Fondo inicial no válido.')
+    setError(null)
+    add.mutate()
+  }
+  const activeRegs = (regs.data ?? []).filter((r) => r.active)
+  return (
+    <section className="mb-6" data-testid="cash-permits">
+      <h2 className="mb-1 text-lg font-semibold">Quién abre la caja</h2>
+      <p className="mb-3 text-sm text-gray-600">La caja la abre y la cierra el administrador; mientras está abierta, todos venden en ella. Si un día no viene, autorice a un empleado para abrirla ese día.</p>
+      <Card className="p-4">
+        {ov.isLoading ? <Spinner /> : ov.error ? <Alert tone="error">{toUserMessage(ov.error)}</Alert> : (
+          <div className="space-y-4">
+            {(error || add.error || del.error || assign.error) && <Alert tone="error">{error ?? toUserMessage(add.error ?? del.error ?? assign.error)}</Alert>}
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
+              <SelectField label="Empleado" value={userId} onChange={(e) => setUserId(e.target.value)} data-testid="permit-user">
+                <option value="">Elija…</option>
+                {ov.data?.members.map((m) => <option key={m.user_id} value={m.user_id}>{m.name ?? 'Usuario'}</option>)}
+              </SelectField>
+              <TextField label="Día" type="date" value={day} min={ov.data?.today} onChange={(e) => setDate(e.target.value)} data-testid="permit-date" />
+              <TextField label="Fondo inicial (opcional)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Lo pone él" data-testid="permit-amount" />
+              <Button icon={<CalendarCheck className="size-4" />} onClick={submit} loading={add.isPending} data-testid="permit-save">Autorizar</Button>
+            </div>
+            {(ov.data?.permits.length ?? 0) === 0 ? <p className="text-sm text-gray-500">No hay empleados autorizados para hoy ni para los próximos días.</p> : (
+              <ul className="divide-y divide-line rounded-lg border border-line" data-testid="permit-list">
+                {ov.data?.permits.map((p) => (
+                  <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                    <span><span className="font-medium">{p.user_name}</span> · {p.work_date === ov.data?.today ? 'hoy' : p.work_date.split('-').reverse().join('/')}
+                      {' · '}{p.opening_amount === null ? 'fondo a su criterio' : `fondo ${formatMoney(p.opening_amount, sym)}`}
+                      {p.used && <Badge tone="success" className="ml-2">Ya abrió</Badge>}</span>
+                    {!p.used && <Button size="sm" variant="ghost" aria-label={`Quitar autorización de ${p.user_name ?? ''}`} icon={<Trash2 className="size-4 text-red-600" />}
+                      onClick={() => del.mutate(p.id)} loading={del.isPending && del.variables === p.id} />}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {activeRegs.length > 1 && can('users.manage') && (
+              <div data-testid="member-registers">
+                <h3 className="mb-1 text-sm font-semibold">Con varias cajas: en cuál trabaja cada uno</h3>
+                <ul className="divide-y divide-line rounded-lg border border-line">
+                  {ov.data?.members.map((m) => (
+                    <li key={m.member_id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                      <span>{m.name}</span>
+                      <select aria-label={`Caja de ${m.name ?? ''}`} className="h-9 rounded-md border border-line px-2" value={m.cash_register_id ?? ''}
+                        onChange={(e) => assign.mutate({ memberId: m.member_id, registerId: e.target.value || null })}>
+                        <option value="">La que esté abierta</option>
+                        {activeRegs.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                      </select>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
         )}
       </Card>
     </section>

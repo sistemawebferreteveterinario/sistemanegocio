@@ -45,6 +45,10 @@ select tests.login('10000000-0000-0000-0000-00000000000b');
 select tests.throws(format($$select public.create_sale(%L, gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_unit_id', %L, 'quantity', 1)), jsonb_build_array(jsonb_build_object('method','cash','amount',18)))$$, :'st', :'pu_lb'),
   'CASH_SESSION_REQUIRED', 'sin caja abierta no se vende');
 select tests.eq(public.get_my_cash_session(:'st'), null::jsonb, 'sin sesión de caja');
+select tests.throws(format($$select public.open_cash_session(%L, %L, 500)$$, :'st', :'reg'), 'CASH_OPEN_NOT_ALLOWED', 'el vendedor no abre caja sin autorización');
+reset role;
+insert into public.cash_open_permits (store_id, user_id, work_date) values (:'st', '10000000-0000-0000-0000-00000000000b', private.store_today(:'st'));
+set role authenticated;
 select public.open_cash_session(:'st', :'reg', 500) as ses \gset
 select tests.eq((public.get_my_cash_session(:'st')->>'opening_amount')::numeric, 500::numeric, 'caja abierta con C$500');
 select tests.throws(format($$select public.open_cash_session(%L, %L, 0)$$, :'st', :'reg'), 'CASH_ALREADY_OPEN', 'no abre dos cajas a la vez');
@@ -171,8 +175,15 @@ select public.close_cash_session(:'ses', 2650) as cierre \gset
 select tests.eq((:'cierre'::jsonb->>'expected_amount')::numeric, 2759::numeric, 'efectivo esperado al cierre');
 select tests.eq((:'cierre'::jsonb->>'difference')::numeric, -109::numeric, 'faltante calculado');
 select tests.throws(format($$select public.close_cash_session(%L, 0)$$, :'ses'), 'P0001', 'no se cierra dos veces');
+select tests.eq((public.get_my_cash_session(:'st')->>'opened_by_me')::boolean, false, 'cerrada la suya, trabaja en la caja abierta del administrador');
+select tests.eq((public.get_my_cash_session(:'st')->>'can_close')::boolean, false, 'y no puede cerrarla');
+select tests.throws(format($$select public.close_cash_session(%L, 0)$$, public.get_my_cash_session(:'st')->>'session_id'), '42501', 'el vendedor no cierra la caja del administrador');
+reset role;
+update public.store_members set cash_register_id = :'reg' where store_id = :'st' and user_id = '10000000-0000-0000-0000-00000000000b';
+set role authenticated;
+select tests.login('10000000-0000-0000-0000-00000000000b');
 select tests.throws(format($$select public.create_sale(%L, gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_unit_id', %L, 'quantity', 1)), jsonb_build_array(jsonb_build_object('method','cash','amount',18)))$$, :'st', :'pu_lb'),
-  'CASH_SESSION_REQUIRED', 'con la caja cerrada no se vende');
+  'CASH_SESSION_REQUIRED', 'asignado a su caja (cerrada) no se vende');
 
 -- Aislamiento
 select tests.login('20000000-0000-0000-0000-00000000000a');

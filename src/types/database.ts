@@ -286,6 +286,61 @@ export type Database = {
           },
         ]
       }
+      cash_open_permits: {
+        Row: {
+          id: string
+          store_id: string
+          user_id: string
+          work_date: string
+          opening_amount: number | null
+          used_session_id: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          store_id: string
+          user_id: string
+          work_date: string
+          opening_amount?: number | null
+          used_session_id?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          store_id?: string
+          user_id?: string
+          work_date?: string
+          opening_amount?: number | null
+          used_session_id?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_open_permits_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_open_permits_used_session_id_fkey"
+            columns: ["used_session_id"]
+            isOneToOne: false
+            referencedRelation: "cash_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_open_permits_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cash_registers: {
         Row: {
           id: string
@@ -2148,6 +2203,7 @@ export type Database = {
           login_kind: string
           is_owner: boolean
           last_login_at: string | null
+          cash_register_id: string | null
         }
         Insert: {
           id?: string
@@ -2166,6 +2222,7 @@ export type Database = {
           login_kind?: string
           is_owner?: boolean
           last_login_at?: string | null
+          cash_register_id?: string | null
         }
         Update: {
           id?: string
@@ -2184,8 +2241,16 @@ export type Database = {
           login_kind?: string
           is_owner?: boolean
           last_login_at?: string | null
+          cash_register_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "store_members_cash_register_id_fkey"
+            columns: ["cash_register_id"]
+            isOneToOne: false
+            referencedRelation: "cash_registers"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "store_members_store_id_fkey"
             columns: ["store_id"]
@@ -2469,6 +2534,8 @@ export type Database = {
     Functions: {
       adjust_inventory: { Args: { p_store_id: string; p_product_id: string; p_mode: string; p_quantity: number; p_reason: string; p_product_unit_id?: string; p_unit_cost?: number; p_client_op_id?: string }; Returns: number }
       bank_accounts_summary: { Args: { p_store_id: string }; Returns: Json }
+      cash_open_permits_overview: { Args: { p_store_id: string }; Returns: Json }
+      cash_open_status: { Args: { p_store_id: string }; Returns: Json }
       cash_withdrawals: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
       close_cash_session: { Args: { p_session_id: string; p_counted_amount: number; p_notes?: string }; Returns: Json }
       configure_pos_device: { Args: { p_store_id: string; p_device_id: string; p_name: string; p_register_id: string; p_series: string }; Returns: undefined }
@@ -2499,6 +2566,7 @@ export type Database = {
       offline_review_count: { Args: { p_store_id: string }; Returns: number }
       open_cash_session: { Args: { p_store_id: string; p_register_id: string; p_opening_amount: number; p_notes?: string }; Returns: string }
       pay_employee: { Args: { p_store_id: string; p_employee_id: string; p_client_op_id: string; p_gross: number; p_notes?: string }; Returns: Json }
+      permit_cash_open: { Args: { p_store_id: string; p_user_id: string; p_date: string; p_opening_amount?: number }; Returns: string }
       provision_store: { Args: { p_store_name: string; p_admin_user_id: string; p_admin_full_name?: string }; Returns: string }
       register_bank_movement: { Args: { p_store_id: string; p_account_id: string; p_type: string; p_amount: number; p_description: string; p_client_op_id: string }; Returns: number }
       register_cash_movement: { Args: { p_store_id: string; p_type: string; p_amount: number; p_description: string; p_client_op_id?: string; p_from_profit?: boolean }; Returns: number }
@@ -2510,6 +2578,7 @@ export type Database = {
       report_receivables: { Args: { p_store_id: string }; Returns: Json }
       report_sales: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
       review_offline_op: { Args: { p_store_id: string; p_op_id: string; p_note: string }; Returns: Json }
+      revoke_cash_open_permit: { Args: { p_store_id: string; p_permit_id: string }; Returns: undefined }
       revoke_pos_device: { Args: { p_store_id: string; p_device_id: string }; Returns: undefined }
       sales_totals: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
       save_employee: { Args: { p_store_id: string; p_id: string; p_full_name: string; p_phone: string; p_pay_period: string; p_pay_amount: number; p_active?: boolean; p_user_id?: string }; Returns: string }
@@ -2519,6 +2588,7 @@ export type Database = {
       set_employee_attendance: { Args: { p_store_id: string; p_employee_id: string; p_date: string; p_present: boolean }; Returns: boolean }
       set_member_active: { Args: { p_store_id: string; p_member_id: string; p_active: boolean }; Returns: undefined }
       set_member_pin: { Args: { p_store_id: string; p_member_id: string; p_pin: string }; Returns: undefined }
+      set_member_register: { Args: { p_store_id: string; p_member_id: string; p_register_id: string }; Returns: undefined }
       set_product_cost: { Args: { p_store_id: string; p_product_id: string; p_cost: number; p_reason?: string }; Returns: number }
       svc_add_store_member: { Args: { p_store: string; p_user: string; p_role: string; p_actor: string; p_full_name?: string }; Returns: string }
       svc_create_pin_member: { Args: { p_store: string; p_user: string; p_actor: string; p_full_name: string; p_pin: string; p_admin: boolean; p_permissions: string[] }; Returns: string }

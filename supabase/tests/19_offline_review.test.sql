@@ -29,6 +29,10 @@ select tests.login('a1900000-0000-0000-0000-00000000000a');
 select public.configure_pos_device(:'st', :'dev', 'Caja 1', :'reg', 'F1');
 insert into public.customers (store_id, full_name, credit_limit, credit_days) values (:'st', 'Cliente Rev', 1000, 30) returning id as cust \gset
 
+reset role;
+insert into public.cash_open_permits (store_id, user_id, work_date)
+select :'st', 'a1900000-0000-0000-0000-00000000000b', ((now() - interval '3 hours') at time zone s.timezone)::date from public.stores s where s.id = :'st';
+set role authenticated;
 -- Tres operaciones de la cajera: aplicada, para revisar y rechazada.
 select tests.login('a1900000-0000-0000-0000-00000000000b');
 select public.sync_offline_op(:'st', :'tok', jsonb_build_object('kind', 'cash_open', 'op_id', 'c1900000-0000-0000-0000-000000000001',
