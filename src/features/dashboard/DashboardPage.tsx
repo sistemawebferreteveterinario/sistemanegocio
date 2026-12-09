@@ -109,14 +109,14 @@ export function DashboardPage() {
               value={formatMoney(s?.sales_month_cash != null ? s.sales_month_cash + (s.payments_month ?? 0) : s?.sales_month_total, sym)}
               hint={s?.sales_month_cash != null ? `Contado ${formatMoney(s.sales_month_cash, sym)} + abonos ${formatMoney(s.payments_month ?? 0, sym)} · al crédito ${formatMoney(s.sales_month_credit ?? 0, sym)}` : undefined} />
             {fin && wDay.data ? (
-              <StatCard label={`Ganancia final ${dayName}`} icon={Wallet} loading={summary.isLoading} tone={(s.profit_today ?? 0) - wDay.data.total < 0 ? 'warning' : 'default'}
-                value={formatMoney((s.profit_today ?? 0) - wDay.data.total, sym)}
-                hint={`Ganancia ${formatMoney(s.profit_today, sym)} − sacado de caja ${formatMoney(wDay.data.total, sym)}`} />
+              <StatCard label={`Ganancia final ${dayName}`} icon={Wallet} loading={summary.isLoading} tone={(s.profit_today ?? 0) - wDay.data.profit_total < 0 ? 'warning' : 'default'}
+                value={formatMoney((s.profit_today ?? 0) - wDay.data.profit_total, sym)}
+                hint={`Ganancia ${formatMoney(s.profit_today, sym)} − sacado de la ganancia ${formatMoney(wDay.data.profit_total, sym)}`} />
             ) : null}
             <StatCard label={fin && wMonth.data ? 'Ganancia final del mes' : 'Ganancia cobrada (mes)'} icon={Wallet} loading={summary.isLoading}
-              value={formatMoney(fin && wMonth.data && s?.profit_month_estimate != null ? s.profit_month_estimate - wMonth.data.total : s?.profit_month_estimate, sym)}
+              value={formatMoney(fin && wMonth.data && s?.profit_month_estimate != null ? s.profit_month_estimate - wMonth.data.profit_total : s?.profit_month_estimate, sym)}
               hint={fin && wMonth.data && s?.profit_month_estimate != null
-                ? `Ganancia ${formatMoney(s.profit_month_estimate, sym)} − sacado de caja ${formatMoney(wMonth.data.total, sym)} · el crédito suma al abonar`
+                ? `Ganancia ${formatMoney(s.profit_month_estimate, sym)} − sacado de la ganancia ${formatMoney(wMonth.data.profit_total, sym)}`
                 : s?.profit_today != null ? `${isToday ? 'Hoy' : `El día elegido`} ${formatMoney(s.profit_today, sym)} · el crédito suma al abonar` : 'El crédito suma cuando el cliente abona'} />
             <StatCard label="Compras del mes" icon={Truck} loading={summary.isLoading} value={formatMoney(s?.purchases_month_total, sym)} />
           </>

@@ -147,8 +147,11 @@ export const fetchCashReport = (storeId: string, from: string, to: string) =>
 export const withdrawalsSchema = z.object({
   total: num,
   count: num,
+  /** Lo que se eligió restar de la ganancia / lo que salió de lo vendido. */
+  profit_total: num,
+  sales_total: num,
   by_day: z.array(z.object({ day: z.string(), total: num })),
-  list: z.array(z.object({ id: num, at: z.string(), amount: num, description: z.string().nullable(), cashier: z.string().nullable() })),
+  list: z.array(z.object({ id: num, at: z.string(), amount: num, from_profit: z.boolean().default(true), description: z.string().nullable(), cashier: z.string().nullable() })),
 })
 export type Withdrawals = z.infer<typeof withdrawalsSchema>
 

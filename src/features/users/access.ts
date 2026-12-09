@@ -43,7 +43,7 @@ export const AREAS: AccessArea[] = [
   {
     key: 'customers', title: 'Clientes y créditos', enter: { code: 'customers.view', label: 'Ver clientes y estados de cuenta' },
     actions: [
-      { code: 'customers.view_items', label: 'Ver los productos que llevaron (todas sus facturas, al crédito y de contado)' },
+      { code: 'customers.view_items', label: 'Ver los productos que llevaron (todas sus facturas; no ve ganancias ni costos)' },
       { code: 'customers.manage', label: 'Crear y editar clientes' },
       { code: 'credit.sell', label: 'Vender al crédito' },
       { code: 'payments.create', label: 'Registrar abonos' },

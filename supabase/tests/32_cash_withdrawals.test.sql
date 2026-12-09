@@ -39,6 +39,16 @@ select tests.ok((:'w'::jsonb->'list') @> '[{"description":"Almuerzo del dueño"}
 select tests.eq((:'w'::jsonb->'by_day'->0->>'total')::numeric, 200::numeric, 'total por día');
 select tests.eq((public.cash_withdrawals(:'st', (:'today'::date - 3), (:'today'::date - 1))->>'total')::numeric, 0::numeric, 'otro periodo: nada');
 
+-- «De lo vendido»: se saca de caja, pero no se resta de la ganancia
+select public.register_cash_movement(:'st', 'expense', 80, 'Pago de luz con lo vendido', gen_random_uuid(), false) \gset
+select public.cash_withdrawals(:'st', :'today', :'today') as w2 \gset
+select tests.eq((:'w2'::jsonb->>'total')::numeric, 280::numeric, 'total sacado: 150 + 50 + 80');
+select tests.eq((:'w2'::jsonb->>'profit_total')::numeric, 200::numeric, 'de la ganancia: 150 + 50');
+select tests.eq((:'w2'::jsonb->>'sales_total')::numeric, 80::numeric, 'de lo vendido: 80');
+select tests.ok((:'w2'::jsonb->'list') @> '[{"description":"Pago de luz con lo vendido","from_profit":false}]'::jsonb, 'la lista dice de dónde salió');
+select tests.eq((select from_profit from public.cash_movements where store_id = :'st' and description = 'Almuerzo del dueño'), true, 'por omisión: de la ganancia');
+select tests.eq((select from_profit from public.cash_movements where store_id = :'st' and description = 'Sencillo adicional'), true, 'meter dinero no cambia nada');
+
 -- Sin permiso de reportes: no lo ve
 select tests.login('fb000000-0000-0000-0000-00000000000b');
 select tests.throws(format($q$select public.cash_withdrawals(%L, %L, %L)$q$, :'st', :'today', :'today'), '42501', 'cajera sin reportes: no lo ve');

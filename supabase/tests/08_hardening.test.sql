@@ -10,7 +10,7 @@ select tests.eq((select count(*) from pg_proc p join pg_namespace n on n.oid = p
 select tests.ok(not has_function_privilege('authenticated', 'private.active_admin_count(uuid)', 'execute'), 'active_admin_count solo interna');
 select tests.ok(not has_function_privilege('authenticated', 'private.tg_validate_store()', 'execute'), 'función de trigger no ejecutable');
 select tests.ok(has_function_privilege('authenticated', 'private.storage_store_id(text)', 'execute'), 'storage_store_id disponible para políticas de Storage');
-select tests.ok(not has_function_privilege('anon', 'public.register_cash_movement(uuid,text,numeric,text,uuid)', 'execute'), 'anon no registra movimientos de caja');
+select tests.ok(not has_function_privilege('anon', 'public.register_cash_movement(uuid,text,numeric,text,uuid,boolean)', 'execute'), 'anon no registra movimientos de caja');
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('a1000000-0000-0000-0000-00000000000a', 'admin.hard@test.local', '{"full_name":"Admin Hard"}'),

@@ -117,8 +117,10 @@ function SalesReportView({ range }: { range: DateRange }) {
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {d.cost_visible && <Metric label="Ganancia cobrada" value={formatMoney(t.profit, sym)} hint={(t.profit_pending ?? 0) > 0 ? `Falta cobrar ${formatMoney(t.profit_pending, sym)} de ganancia` : 'Contado + abonos recibidos'} />}
-        {w && <Metric label="Sacado de caja" value={formatMoney(w.total, sym)} tone={w.total > 0 ? 'warn' : undefined} hint={`${w.count} ${w.count === 1 ? 'vez' : 'veces'} · gastos y retiros con motivo`} />}
-        {d.cost_visible && w && <Metric tone="dark" label="Ganancia final" value={formatMoney((t.profit ?? 0) - w.total, sym)} hint={`Ganancia cobrada ${formatMoney(t.profit, sym)} − sacado de caja ${formatMoney(w.total, sym)}`} />}
+        {w && <Metric label="Sacado de caja" value={formatMoney(w.total, sym)} tone={w.total > 0 ? 'warn' : undefined}
+          hint={`De la ganancia ${formatMoney(w.profit_total, sym)} · de lo vendido ${formatMoney(w.sales_total, sym)}`} />}
+        {d.cost_visible && w && <Metric tone="dark" label="Ganancia final" value={formatMoney((t.profit ?? 0) - w.profit_total, sym)}
+          hint={`Ganancia cobrada ${formatMoney(t.profit, sym)} − sacado de la ganancia ${formatMoney(w.profit_total, sym)}`} />}
         <Metric label="Descuentos" value={formatMoney(t.discounts, sym)} />
       </div>
       {d.cost_visible && (
@@ -191,17 +193,18 @@ function SalesReportView({ range }: { range: DateRange }) {
       {w && (
         <Card data-testid="withdrawals-list">
           <div className="p-4 pb-0">
-            <SectionTitle aside={<span className="text-xs text-gray-500">«Sacar dinero» en Caja · se resta de la ganancia · no incluye compras ni depósitos al banco</span>}>Dinero sacado de caja</SectionTitle>
+            <SectionTitle aside={<span className="text-xs text-gray-500">«Sacar dinero» en Caja · solo lo «de la ganancia» se resta de la ganancia · no incluye compras ni depósitos al banco</span>}>Dinero sacado de caja</SectionTitle>
           </div>
           {w.list.length === 0
             ? <p className="p-4 text-sm text-gray-500">No se sacó dinero de caja en este periodo.</p>
             : <DataTable rows={w.list} rowKey={(r) => String(r.id)} columns={[
                 { header: 'Fecha', cell: (r) => <span className="whitespace-nowrap">{formatDateTime(r.at, store.timezone)}</span> },
                 { header: 'Motivo', cell: (r) => r.description ?? '—', mobile: 'title' },
+                { header: 'Se descontó de', cell: (r) => r.from_profit ? 'La ganancia' : 'Lo vendido' },
                 { header: 'Lo sacó', cell: (r) => r.cashier ?? '—' },
                 { header: 'Monto', cell: (r) => <span className="font-semibold">{formatMoney(r.amount, sym)}</span>, align: 'right', mobile: 'value' },
               ]}
-              footer={['Total', '', '', formatMoney(w.total, sym)]} />}
+              footer={['Total', '', '', '', formatMoney(w.total, sym)]} />}
         </Card>
       )}
 

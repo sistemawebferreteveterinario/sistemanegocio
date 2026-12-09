@@ -109,11 +109,14 @@ function CashMovementDialog({ storeId, type, available, currency, onClose }: { s
   const toast = useToast()
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('')
+  const [fromProfit, setFromProfit] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [opId] = useState(newOpId)
   const a = parseDecimal(amount)
+  // Sin internet no se puede elegir: queda «de la ganancia».
+  const canChoose = type === 'expense' && !offlineSelling(storeId)
   const m = useSafeMutation({
-    mutationFn: () => registerCashMovement(storeId, type, a as number, description.trim(), opId),
+    mutationFn: () => registerCashMovement(storeId, type, a as number, description.trim(), opId, fromProfit),
     onSuccess: () => {
       toast.success(type === 'income' ? 'Entrada de dinero registrada.' : 'Retiro registrado. Se descuenta de la caja y aparece al cerrarla.')
       void qc.invalidateQueries({ queryKey: cashKey(storeId) })
@@ -141,6 +144,21 @@ function CashMovementDialog({ storeId, type, available, currency, onClose }: { s
             <Button key={v} size="sm" variant="secondary" onClick={() => setAmount(String(v))}>{formatMoney(v, currency)}</Button>
           ))}
         </div>
+        {canChoose && (
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-medium">¿De dónde se descuenta?</legend>
+            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
+              {([[true, 'De la ganancia', 'Se resta de la ganancia del día.', 'withdraw-from-profit'],
+                 [false, 'De lo vendido', 'Sale del dinero de las ventas. La ganancia no cambia.', 'withdraw-from-sales']] as const).map(([v, title, help, tid]) => (
+                <button key={tid} type="button" role="radio" aria-checked={fromProfit === v} onClick={() => setFromProfit(v)} data-testid={tid}
+                  className={cn('rounded-lg border p-3 text-left transition', fromProfit === v ? 'border-ink bg-ink text-white' : 'border-line bg-white hover:bg-mist')}>
+                  <span className="block text-sm font-semibold">{title}</span>
+                  <span className={cn('block text-xs', fromProfit === v ? 'text-white/75' : 'text-gray-500')}>{help}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <TextAreaField label="Motivo" required value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} placeholder={type === 'expense' ? 'Ej.: almuerzo, pago de flete, compra de bolsas' : 'Ej.: sencillo adicional'} data-testid="cash-reason" />
       </div>
     </Dialog>

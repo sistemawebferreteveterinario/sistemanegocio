@@ -47,7 +47,7 @@ export async function fetchSession(id: string): Promise<SessionDetail> {
 
 export async function fetchMovements(sessionId: string) {
   const rows = unwrap(await getSupabase().from('cash_movements')
-    .select('id, movement_type, amount, description, reference_type, reference_id, created_by, created_at')
+    .select('id, movement_type, amount, description, reference_type, reference_id, created_by, created_at, from_profit')
     .eq('session_id', sessionId).order('id'))
   const ids = [...new Set(rows.map((r) => r.created_by).filter((x): x is string => !!x))]
   const users = ids.length ? unwrap(await getSupabase().from('profiles').select('id, full_name, email').in('id', ids)) : []
@@ -86,9 +86,12 @@ export async function fetchSessions(storeId: string, f: SessionFilters, timeZone
   }
 }
 
-export async function registerCashMovement(storeId: string, type: 'income' | 'expense', amount: number, description: string, clientOpId: string) {
+/** fromProfit (solo al sacar): true = se resta de la ganancia; false = sale de lo vendido, la ganancia no cambia. */
+export async function registerCashMovement(storeId: string, type: 'income' | 'expense', amount: number, description: string, clientOpId: string, fromProfit = true) {
   if (offlineSelling(storeId)) return offlineCashMovement(storeId, type, amount, description, clientOpId)
-  const { error } = await getSupabase().rpc('register_cash_movement', { p_store_id: storeId, p_type: type, p_amount: amount, p_description: description, p_client_op_id: clientOpId })
+  const { error } = await getSupabase().rpc('register_cash_movement', {
+    p_store_id: storeId, p_type: type, p_amount: amount, p_description: description, p_client_op_id: clientOpId, p_from_profit: type !== 'expense' || fromProfit,
+  })
   if (error) throw error
 }
 

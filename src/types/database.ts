@@ -246,6 +246,7 @@ export type Database = {
           created_by: string | null
           created_at: string
           client_op_id: string | null
+          from_profit: boolean
         }
         Insert: {
           id?: never
@@ -259,6 +260,7 @@ export type Database = {
           created_by?: string | null
           created_at?: string
           client_op_id?: string | null
+          from_profit?: boolean
         }
         Update: {
           id?: number
@@ -272,6 +274,7 @@ export type Database = {
           created_by?: string | null
           created_at?: string
           client_op_id?: string | null
+          from_profit?: boolean
         }
         Relationships: [
           {
@@ -2240,7 +2243,7 @@ export type Database = {
       open_cash_session: { Args: { p_store_id: string; p_register_id: string; p_opening_amount: number; p_notes?: string }; Returns: string }
       provision_store: { Args: { p_store_name: string; p_admin_user_id: string; p_admin_full_name?: string }; Returns: string }
       register_bank_movement: { Args: { p_store_id: string; p_account_id: string; p_type: string; p_amount: number; p_description: string; p_client_op_id: string }; Returns: number }
-      register_cash_movement: { Args: { p_store_id: string; p_type: string; p_amount: number; p_description: string; p_client_op_id?: string }; Returns: number }
+      register_cash_movement: { Args: { p_store_id: string; p_type: string; p_amount: number; p_description: string; p_client_op_id?: string; p_from_profit?: boolean }; Returns: number }
       register_customer_payment: { Args: { p_store_id: string; p_client_op_id: string; p_customer_id: string; p_amount: number; p_method: string; p_reference?: string; p_notes?: string; p_allocations?: Json; p_bank_account_id?: string }; Returns: Json }
       report_cash: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
       report_inventory: { Args: { p_store_id: string }; Returns: Json }
