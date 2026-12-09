@@ -389,6 +389,26 @@ export async function registerPayment(storeId: string, p: PaymentInput): Promise
   return parsed.data
 }
 
+/** Vuelve a registrar un abono anulado (recibo nuevo, enlazado al anulado; una sola vez). */
+export async function reregisterPayment(storeId: string, voidedId: string, p: PaymentInput): Promise<PaymentResult> {
+  if (offlineSelling(storeId)) throw needsInternet('volver a registrar abonos anulados')
+  const { data, error } = await getSupabase().rpc('reregister_customer_payment', {
+    p_store_id: storeId,
+    p_payment_id: voidedId,
+    p_client_op_id: p.clientOpId,
+    p_amount: p.amount,
+    p_method: p.method,
+    p_reference: p.reference,
+    p_notes: p.notes,
+    p_allocations: p.allocations as unknown as Json,
+    p_bank_account_id: (p.method === 'cash' ? null : p.bankAccountId) as string,
+  })
+  if (error) throw error
+  const parsed = payResultSchema.safeParse(data)
+  if (!parsed.success) throw new AppError('Respuesta de abono con formato inesperado.')
+  return parsed.data
+}
+
 export async function voidPayment(storeId: string, paymentId: string, reason: string): Promise<void> {
   if (offlineSelling(storeId) || paymentId.startsWith('local-')) throw needsInternet('anular abonos')
   const { error } = await getSupabase().rpc('void_customer_payment', { p_store_id: storeId, p_payment_id: paymentId, p_reason: reason })

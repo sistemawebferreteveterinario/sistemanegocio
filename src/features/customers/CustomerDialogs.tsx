@@ -18,7 +18,7 @@ import { offlineSelling } from '@/desktop/offlineContext'
 import { allocateFifo, validateManual } from './allocation'
 import { openReceipt } from './shared'
 import {
-  correctPayment, customerKeys, fetchCustomer, fetchOpenReceivables, METHOD_LABEL, receiptCode, registerPayment, saveCustomer, voidPayment,
+  correctPayment, customerKeys, fetchCustomer, fetchOpenReceivables, METHOD_LABEL, receiptCode, registerPayment, reregisterPayment, saveCustomer, voidPayment,
   type Customer, type PaymentResult, type PaymentRow,
 } from './customers.service'
 
@@ -117,11 +117,13 @@ export function CustomerFormDialog({ storeId, customer, onClose, onSaved }: { st
 // ---------------------------------------------------------------------
 // Registrar abono
 // ---------------------------------------------------------------------
-export function RegisterPaymentDialog({ storeId, customer, currency, timeZone, onClose, onDone, initial, title = 'Registrar abono' }: {
+export function RegisterPaymentDialog({ storeId, customer, currency, timeZone, onClose, onDone, initial, replaces, title = 'Registrar abono' }: {
   storeId: string; customer: Customer; currency: string; timeZone: string; onClose: () => void; onDone: (r: PaymentResult) => void
   /** Abono anulado que se vuelve a registrar: se llenan sus datos (se pueden cambiar). */
   initial?: { amount: number; method: string; reference: string | null; bank_account_id: string | null; notes?: string | null }
   title?: string
+  /** Id del abono anulado que se vuelve a registrar. */
+  replaces?: string
 }) {
   const qc = useQueryClient()
   const recs = useQuery({ queryKey: ['customer-detail', customer.id, 'open'], queryFn: () => fetchOpenReceivables(customer.id) })
@@ -145,10 +147,13 @@ export function RegisterPaymentDialog({ storeId, customer, currency, timeZone, o
   const due = customer.balance
 
   const pay = useSafeMutation({
-    mutationFn: () => registerPayment(storeId, {
-      clientOpId: opId, customerId: customer.id, amount: amt as number, method, reference, notes, bankAccountId: bankAccount || null,
-      allocations: manual ? [...manualMap].map(([receivable_id, a]) => ({ receivable_id, amount: a })) : null,
-    }),
+    mutationFn: () => {
+      const input = {
+        clientOpId: opId, customerId: customer.id, amount: amt as number, method, reference, notes, bankAccountId: bankAccount || null,
+        allocations: manual ? [...manualMap].map(([receivable_id, a]) => ({ receivable_id, amount: a })) : null,
+      }
+      return replaces ? reregisterPayment(storeId, replaces, input) : registerPayment(storeId, input)
+    },
     onSuccess: (r) => {
       invalidateCustomer(qc, storeId, customer.id)
       void qc.invalidateQueries({ queryKey: cashKey(storeId) })
@@ -359,7 +364,7 @@ export function RegisterAgainDialog({ payment, onClose }: { payment: PaymentRow;
     return null
   }
   return (
-    <RegisterPaymentDialog storeId={store.store_id} customer={c.data} currency={store.currency_symbol} timeZone={store.timezone} title="Volver a registrar el abono"
+    <RegisterPaymentDialog storeId={store.store_id} customer={c.data} currency={store.currency_symbol} timeZone={store.timezone} title="Volver a registrar el abono" replaces={payment.id}
       initial={{ amount: Math.min(Number(payment.amount), c.data.balance), method: payment.method, reference: payment.reference, bank_account_id: payment.bank_account_id, notes: payment.notes }}
       onClose={onClose}
       onDone={(r) => { toast.success(`Abono registrado otra vez: recibo R-${String(r.payment_number).padStart(6, '0')}.`); onClose(); openReceipt(r.payment_id, false) }} />

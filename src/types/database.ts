@@ -2580,6 +2580,7 @@ export type Database = {
       report_purchases: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
       report_receivables: { Args: { p_store_id: string }; Returns: Json }
       report_sales: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
+      reregister_customer_payment: { Args: { p_store_id: string; p_payment_id: string; p_client_op_id: string; p_amount: number; p_method: string; p_reference?: string; p_notes?: string; p_allocations?: Json; p_bank_account_id?: string }; Returns: Json }
       review_offline_op: { Args: { p_store_id: string; p_op_id: string; p_note: string }; Returns: Json }
       revoke_cash_open_permit: { Args: { p_store_id: string; p_permit_id: string }; Returns: undefined }
       revoke_pos_device: { Args: { p_store_id: string; p_device_id: string }; Returns: undefined }

@@ -287,7 +287,7 @@ export function PaymentsTab({ customerId }: { customerId?: string }) {
                   <Td className={cn('whitespace-nowrap text-right font-medium tabular', p.status === 'voided' && 'text-gray-400 line-through')}>{formatMoney(p.amount, sym)}</Td>
                   <Td className="whitespace-nowrap text-right tabular">{formatMoney(p.balance_after, sym)}</Td>
                   <Td>{p.status === 'voided' ? (p.void_reason?.startsWith('Corregido:') ? <Badge tone="neutral">Corregido</Badge> : <Badge tone="danger">Anulado</Badge>)
-                    : p.replaces_payment_id ? <Badge tone="success">Aplicado · corrección</Badge> : p.local ? <Badge tone="warning">Sin internet</Badge> : <Badge tone="success">Aplicado</Badge>}</Td>
+                    : p.replaces_payment_id ? <Badge tone="success">Aplicado · reemplaza un anulado</Badge> : p.local ? <Badge tone="warning">Sin internet</Badge> : <Badge tone="success">Aplicado</Badge>}</Td>
                   <Td className="whitespace-nowrap text-right">
                     {p.status !== 'voided' && <Button size="sm" variant="ghost" aria-label={`${printVerb()} recibo ${label}`} icon={<Printer className="size-4" />} onClick={() => openReceipt(p.id)} />}
                     {p.status === 'voided' && !p.local && !p.replaced && can('payments.create') && (
