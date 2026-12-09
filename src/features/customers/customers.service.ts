@@ -273,6 +273,31 @@ export interface StatementItem {
 }
 
 /** Estado de cuenta: saldo inicial al comienzo del período + movimientos del libro mayor. */
+/**
+ * Quita del estado de cuenta lo anulado: el abono y su anulación, la venta y
+ * su anulación (cuando ambos están en el periodo). Siguen guardados en el
+ * sistema; solo no se imprimen. El saldo se recalcula y el final no cambia.
+ */
+export function withoutVoided<T extends { movement_type: string; amount: number | string; balance_after: number | string; sale_id: string | null; payment_id: string | null }>(rows: T[], opening: number): T[] {
+  const voidedPays = new Set(rows.filter((r) => r.movement_type === 'payment_void' && r.payment_id).map((r) => r.payment_id))
+  const voidedSales = new Set(rows.filter((r) => r.movement_type === 'charge_void' && r.sale_id).map((r) => r.sale_id))
+  // Solo pares que se cancelan exacto (así el saldo final no cambia).
+  const nets = (kinds: string[], key: 'sale_id' | 'payment_id', ids: Set<string | null>) => {
+    const m = new Map<string, number>()
+    for (const r of rows) if (kinds.includes(r.movement_type) && r[key] && ids.has(r[key])) m.set(r[key]!, (m.get(r[key]!) ?? 0) + Number(r.amount))
+    return new Set([...m].filter(([, v]) => Math.abs(v) < 0.005).map(([k]) => k))
+  }
+  const paidHere = nets(['payment', 'payment_void'], 'payment_id', voidedPays)
+  const chargedHere = nets(['charge', 'charge_void'], 'sale_id', voidedSales)
+  const drop = (r: T) => ((r.movement_type === 'payment' || r.movement_type === 'payment_void') && r.payment_id !== null && paidHere.has(r.payment_id))
+    || ((r.movement_type === 'charge' || r.movement_type === 'charge_void') && r.sale_id !== null && chargedHere.has(r.sale_id))
+  let bal = opening
+  return rows.filter((r) => !drop(r)).map((r) => {
+    bal = Math.round((bal + Number(r.amount)) * 100) / 100
+    return { ...r, balance_after: bal }
+  })
+}
+
 export async function fetchStatement(customerId: string, from: string, to: string, timeZone: string) {
   if (offlineStoreId()) throw needsInternet('ver el estado de cuenta')
   const supa = getSupabase()
@@ -280,13 +305,14 @@ export async function fetchStatement(customerId: string, from: string, to: strin
   let q = supa.from('customer_account_movements').select(cols).eq('customer_id', customerId)
   if (from) q = q.gte('created_at', dayStartIso(from, timeZone))
   if (to) q = q.lt('created_at', dayStartIso(nextDay(to), timeZone))
-  const rows = unwrap(await q.order('id').limit(2000))
+  const all = unwrap(await q.order('id').limit(2000))
   let opening = 0
   if (from) {
     const prev = unwrap(await supa.from('customer_account_movements').select('balance_after').eq('customer_id', customerId)
       .lt('created_at', dayStartIso(from, timeZone)).order('id', { ascending: false }).limit(1))
     opening = Number(prev[0]?.balance_after ?? 0)
   }
+  const rows = withoutVoided(all, opening)
   const saleIds = [...new Set(rows.map((r) => r.sale_id).filter((x): x is string => !!x))]
   const payIds = [...new Set(rows.map((r) => r.payment_id).filter((x): x is string => !!x))]
   const [detail, pays] = await Promise.all([

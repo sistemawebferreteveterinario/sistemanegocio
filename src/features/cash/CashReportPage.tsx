@@ -41,7 +41,7 @@ export function CashReportPage() {
       <Line label="Abonos efectivo" value={formatMoney(d.cash_payments, sym)} />
       <Line label="Ingresos" value={formatMoney(d.income, sym)} />
       <Line label="Dinero sacado" value={formatMoney(d.expense, sym)} />
-      <Line label="Devoluciones" value={formatMoney(d.refunds, sym)} />
+      {d.refunds !== 0 && <Line label="Anulado otros días" value={formatMoney(d.refunds, sym)} />}
       <Line label="EFECTIVO ESPERADO" value={formatMoney(d.closing_expected ?? d.expected_amount, sym)} bold />
       {closed && <>
         <Line label="Efectivo contado" value={formatMoney(d.counted_amount, sym)} bold />

@@ -22,6 +22,8 @@ export const sessionDetailSchema = z.object({
   income: num,
   expense: num,
   refunds: num,
+  /** Lo anulado en esta caja (ya restado de ventas/abonos). */
+  voided_same: num.optional().default(0),
   expected_amount: num,
   sales_count: num,
   card_total: num,

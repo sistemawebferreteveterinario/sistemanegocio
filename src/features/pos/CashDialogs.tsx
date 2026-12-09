@@ -92,13 +92,14 @@ export function CloseCashDialog({ storeId, session, currency, timeZone, onClose 
     close.mutate()
   }
 
+  // Lo anulado en esta misma caja ya viene restado de ventas y abonos.
   const rows: Array<[string, number, boolean?]> = [
     ['Fondo inicial', session.opening_amount],
     ['Ventas en efectivo', session.cash_sales],
     ['Abonos en efectivo', session.cash_payments],
     ['Dinero metido', session.income],
     ['Dinero sacado', session.expense],
-    ['Devoluciones / anulaciones', session.refunds],
+    ...(session.refunds !== 0 ? [['Anulaciones de ventas/abonos de otros días', session.refunds] as [string, number]] : []),
     ['Efectivo esperado', session.expected_amount, true],
   ]
 
@@ -117,6 +118,9 @@ export function CloseCashDialog({ storeId, session, currency, timeZone, onClose 
             </div>
           ))}
         </dl>
+        {(session.voided_same ?? 0) > 0 && (
+          <p className="text-xs text-gray-500" data-testid="close-voided">Lo anulado ({formatMoney(session.voided_same ?? 0, currency)}) ya no se cuenta en ventas ni abonos.</p>
+        )}
         {manual.length > 0 && (
           <div className="rounded-lg border border-line text-sm" data-testid="close-movements">
             <p className="border-b border-line bg-mist px-3 py-2 font-semibold">Dinero sacado y metido</p>

@@ -54,7 +54,7 @@ const MODES: Array<{ key: PayMode; label: string; hint: string; icon: typeof Ban
   { key: 'cash', label: 'Efectivo', hint: 'Contado', icon: Banknote },
   { key: 'card', label: 'Tarjeta', hint: 'Contado', icon: CreditCard },
   { key: 'transfer', label: 'Transferencia', hint: 'Contado', icon: Landmark },
-  { key: 'mixed', label: 'Varios medios', hint: 'Combinar', icon: Shuffle },
+  { key: 'mixed', label: 'Varios medios', hint: 'Combinar o una parte al crédito', icon: Shuffle },
   { key: 'credit', label: 'Al crédito', hint: 'Cliente paga después', icon: ReceiptText },
 ]
 
@@ -196,6 +196,23 @@ export function PaymentDialog({ storeId, total, currency, customer, onCustomerCh
               {amt(mixedTransfer) > 0 && <BankAccountSelect storeId={storeId} method="transfer" value={transferAccount} onChange={setTransferAccount} label="Cuenta de la transferencia" />}
             </div>
             <Summary currency={currency} paid={s.paid} pending={s.credit} change={hideCashReceived ? 0 : s.change} pendingLabel={canCredit ? 'Falta (queda al crédito)' : 'Falta por cobrar'} />
+            {canCredit && s.credit > 0 && (
+              <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-3" data-testid="mixed-credit">
+                <p className="text-sm">Lo que falta (<b className="tabular">{formatMoney(s.credit, currency)}</b>) queda al crédito: elija el cliente. Si no, complete los montos.</p>
+                <CustomerPicker storeId={storeId} currency={currency} value={customer} onChange={onCustomerChange} />
+                {customer && (
+                  <p className="text-sm">Crédito disponible:{' '}
+                    <span className={exceeds ? 'font-semibold text-red-600' : 'font-semibold'}>{formatMoney(Math.max(available, 0), currency)}</span></p>
+                )}
+                <TextField label="Fecha de vencimiento" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} hint="Vacío = según los días de crédito del cliente." />
+                {exceeds && canOverride && (
+                  <label className="flex items-start gap-2 text-sm">
+                    <input type="checkbox" className="mt-0.5 size-4 accent-ink" checked={override} onChange={(e) => setOverride(e.target.checked)} />
+                    Autorizo superar el límite de crédito (quedará registrado con mi usuario)
+                  </label>
+                )}
+              </div>
+            )}
           </div>
         )}
 

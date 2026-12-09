@@ -23,7 +23,7 @@ import { isValidAmount, newOpId, parseDecimal } from '@/lib/numbers'
 import { cn } from '@/lib/cn'
 import { lastDays, netPay, PERIOD_LABEL, suggestedGross, type PayPeriod } from './employeeMath'
 import {
-  employeesKey, fetchEmployeesOverview, payEmployee, saveEmployee, setAttendance, takeCash, takeProduct, voidCash, type Employee,
+  employeesKey, fetchEmployeesOverview, payEmployee, saveEmployee, setAttendance, takeCash, takeProduct, voidCash, myChargesKey, type Employee, type EmployeesOverview,
 } from './employees.service'
 
 type DialogState =
@@ -66,7 +66,7 @@ export function EmployeesPage() {
           </div>
         </div>
       )}
-      {dialog?.kind === 'edit' && <EmployeeDialog employee={dialog.employee} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'edit' && <EmployeeDialog employee={dialog.employee} users={q.data?.users ?? []} taken={list.filter((x) => x.user_id && x.id !== dialog.employee?.id).map((x) => x.user_id!)} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'product' && <ProductDialog employee={dialog.employee} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'cash' && <CashDialog employee={dialog.employee} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'pay' && <PayDialog employee={dialog.employee} onClose={() => setDialog(null)} />}
@@ -79,6 +79,7 @@ function useRefresh() {
   const store = useStore()
   return () => {
     void qc.invalidateQueries({ queryKey: employeesKey(store.store_id) })
+    void qc.invalidateQueries({ queryKey: myChargesKey(store.store_id) })
     void qc.invalidateQueries({ queryKey: cashKey(store.store_id) })
     void qc.invalidateQueries({ queryKey: ['cash-session'] })
     void qc.invalidateQueries({ queryKey: ['cash-movements'] })
@@ -214,7 +215,7 @@ function Stat({ label, value, hint, dark, warn }: { label: string; value: string
 }
 
 // ---------------------------------------------------------------- Ficha
-function EmployeeDialog({ employee, onClose }: { employee: Employee | null; onClose: () => void }) {
+function EmployeeDialog({ employee, users, taken, onClose }: { employee: Employee | null; users: EmployeesOverview['users']; taken: string[]; onClose: () => void }) {
   const store = useStore()
   const toast = useToast()
   const refresh = useRefresh()
@@ -223,10 +224,11 @@ function EmployeeDialog({ employee, onClose }: { employee: Employee | null; onCl
   const [period, setPeriod] = useState<PayPeriod>(employee?.pay_period ?? 'day')
   const [amount, setAmount] = useState(employee ? String(employee.pay_amount) : '')
   const [active, setActive] = useState(employee?.active ?? true)
+  const [userId, setUserId] = useState(employee?.user_id ?? '')
   const [error, setError] = useState<string | null>(null)
   const a = parseDecimal(amount)
   const m = useSafeMutation({
-    mutationFn: () => saveEmployee(store.store_id, employee?.id ?? null, { full_name: name, phone, pay_period: period, pay_amount: a as number, active }),
+    mutationFn: () => saveEmployee(store.store_id, employee?.id ?? null, { full_name: name, phone, pay_period: period, pay_amount: a as number, active, user_id: userId || null }),
     onSuccess: () => { refresh(); toast.success(employee ? 'Empleado guardado.' : 'Empleado agregado.'); onClose() },
   })
   const submit = () => {
@@ -250,6 +252,11 @@ function EmployeeDialog({ employee, onClose }: { employee: Employee | null; onCl
           <TextField label="Monto" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" data-testid="employee-amount" />
         </div>
         <p className="text-xs text-gray-500">{period === 'day' ? 'Al pagar se cuentan los días que vino × este monto.' : 'Al pagar se sugiere este monto; usted puede cambiarlo si faltó días.'}</p>
+        <SelectField label="Su usuario en el sistema (opcional)" value={userId} onChange={(e) => setUserId(e.target.value)} data-testid="employee-user"
+          hint="Con su usuario y el permiso «Anotar lo que yo llevo», él mismo anota lo que lleva. No puede borrarlo.">
+          <option value="">— Sin usuario —</option>
+          {users.filter((u) => !taken.includes(u.user_id)).map((u) => <option key={u.user_id} value={u.user_id}>{u.name ?? 'Usuario'}</option>)}
+        </SelectField>
         {employee && (
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="size-4 accent-[#171717]" /> Sigue trabajando (activo)</label>
         )}
@@ -261,7 +268,7 @@ function EmployeeDialog({ employee, onClose }: { employee: Employee | null; onCl
 // ---------------------------------------------------------------- Llevó producto
 interface Line { product: PosProduct; unitId: string; qty: string }
 
-function ProductDialog({ employee, onClose }: { employee: Employee; onClose: () => void }) {
+export function ProductDialog({ employee, onClose }: { employee: Pick<Employee, 'id' | 'full_name'>; onClose: () => void }) {
   const store = useStore()
   const toast = useToast()
   const refresh = useRefresh()
@@ -339,7 +346,7 @@ function ProductDialog({ employee, onClose }: { employee: Employee; onClose: () 
 }
 
 // ---------------------------------------------------------------- Sacó dinero
-function CashDialog({ employee, onClose }: { employee: Employee; onClose: () => void }) {
+export function CashDialog({ employee, onClose }: { employee: Pick<Employee, 'id' | 'full_name'>; onClose: () => void }) {
   const store = useStore()
   const toast = useToast()
   const refresh = useRefresh()

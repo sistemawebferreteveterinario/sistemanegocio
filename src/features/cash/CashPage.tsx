@@ -68,7 +68,7 @@ export function CashPage() {
               </div>
             </div>
             <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4 lg:grid-cols-7">
-              {([['Fondo inicial', s.opening_amount], ['Ventas efectivo', s.cash_sales], ['Abonos efectivo', s.cash_payments], ['Dinero metido', s.income], ['Dinero sacado', s.expense], ['Devoluciones', s.refunds], ['Efectivo esperado', s.expected_amount]] as const).map(([label, v], i) => (
+              {([['Fondo inicial', s.opening_amount], ['Ventas efectivo', s.cash_sales], ['Abonos efectivo', s.cash_payments], ['Dinero metido', s.income], ['Dinero sacado', s.expense], ['Anulado de otros días', s.refunds], ['Efectivo esperado', s.expected_amount]] as const).map(([label, v], i) => (
                 <div key={label} className={cn('rounded-lg border border-line p-2', i === 6 && 'border-ink bg-ink text-white')}>
                   <dt className={cn('text-xs', i === 6 ? 'text-white/70' : 'text-gray-500')}>{label}</dt>
                   <dd className="font-semibold tabular">{formatMoney(v, sym)}</dd>

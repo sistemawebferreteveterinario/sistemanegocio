@@ -41,7 +41,7 @@ function readRemembered(storeId: string, userId: string): Remembered | undefined
 }
 
 const emptySummary = (b: { session_id: string; register_id: string; register_name: string; opened_at: string; opening_amount: number }): CashSummary => ({
-  ...b, cash_sales: 0, cash_payments: 0, income: 0, expense: 0, refunds: 0, expected_amount: b.opening_amount,
+  ...b, cash_sales: 0, cash_payments: 0, income: 0, expense: 0, refunds: 0, voided_same: 0, expected_amount: b.opening_amount,
   sales_count: 0, card_total: 0, transfer_total: 0, credit_total: 0,
 })
 

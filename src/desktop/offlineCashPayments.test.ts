@@ -38,7 +38,7 @@ const goOffline = async () => {
 const ana = { userId: 'u-ana', name: 'Ana' }
 const summary = (over: Partial<CashSummary> = {}): CashSummary => ({
   session_id: 'cs1', register_id: 'r1', register_name: 'Caja principal', opened_at: '2026-12-07T08:00:00Z', opening_amount: 100,
-  cash_sales: 50, cash_payments: 0, income: 0, expense: 0, refunds: 0, expected_amount: 150, sales_count: 2, card_total: 0, transfer_total: 0, credit_total: 0, ...over,
+  cash_sales: 50, cash_payments: 0, income: 0, expense: 0, refunds: 0, voided_same: 0, expected_amount: 150, sales_count: 2, card_total: 0, transfer_total: 0, credit_total: 0, ...over,
 })
 const pay = (over: Partial<Parameters<typeof createOfflinePayment>[1]> = {}) => ({
   clientOpId: crypto.randomUUID(), customerId: 'c1', amount: 120, method: 'cash' as const, reference: '', notes: '', allocations: null, bankAccountId: null, ...over,

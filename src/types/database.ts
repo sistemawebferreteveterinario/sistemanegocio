@@ -921,6 +921,7 @@ export type Database = {
           active: boolean
           created_at: string
           created_by: string | null
+          user_id: string | null
         }
         Insert: {
           id?: string
@@ -932,6 +933,7 @@ export type Database = {
           active?: boolean
           created_at?: string
           created_by?: string | null
+          user_id?: string | null
         }
         Update: {
           id?: string
@@ -943,6 +945,7 @@ export type Database = {
           active?: boolean
           created_at?: string
           created_by?: string | null
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -950,6 +953,13 @@ export type Database = {
             columns: ["store_id"]
             isOneToOne: false
             referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employees_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -2485,6 +2495,7 @@ export type Database = {
       keepalive: { Args: Record<PropertyKey, never>; Returns: Json }
       list_offline_ops: { Args: { p_store_id: string; p_state?: string; p_kind?: string; p_limit?: number; p_offset?: number }; Returns: Json }
       list_store_users: { Args: { p_store_id: string }; Returns: Json }
+      my_employee_charges: { Args: { p_store_id: string }; Returns: Json }
       offline_review_count: { Args: { p_store_id: string }; Returns: number }
       open_cash_session: { Args: { p_store_id: string; p_register_id: string; p_opening_amount: number; p_notes?: string }; Returns: string }
       pay_employee: { Args: { p_store_id: string; p_employee_id: string; p_client_op_id: string; p_gross: number; p_notes?: string }; Returns: Json }
@@ -2501,7 +2512,7 @@ export type Database = {
       review_offline_op: { Args: { p_store_id: string; p_op_id: string; p_note: string }; Returns: Json }
       revoke_pos_device: { Args: { p_store_id: string; p_device_id: string }; Returns: undefined }
       sales_totals: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
-      save_employee: { Args: { p_store_id: string; p_id: string; p_full_name: string; p_phone: string; p_pay_period: string; p_pay_amount: number; p_active?: boolean }; Returns: string }
+      save_employee: { Args: { p_store_id: string; p_id: string; p_full_name: string; p_phone: string; p_pay_period: string; p_pay_amount: number; p_active?: boolean; p_user_id?: string }; Returns: string }
       save_member_access: { Args: { p_store_id: string; p_member_id: string; p_full_name: string; p_admin: boolean; p_permissions: string[] }; Returns: undefined }
       save_member_profile: { Args: { p_store_id: string; p_member_id: string; p_full_name: string; p_phone: string }; Returns: undefined }
       save_role: { Args: { p_store_id: string; p_role_id: string; p_code: string; p_name: string; p_description: string; p_permissions: string[] }; Returns: string }

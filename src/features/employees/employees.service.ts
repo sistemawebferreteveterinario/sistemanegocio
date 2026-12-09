@@ -6,6 +6,8 @@ import { needsInternet, offlineStoreId } from '@/desktop/offlineContext'
 const num = z.coerce.number()
 const employeeSchema = z.object({
   id: z.string(),
+  user_id: z.string().nullable().optional().default(null),
+  user_name: z.string().nullable().optional().default(null),
   full_name: z.string(),
   phone: z.string().nullable(),
   pay_period: z.enum(['day', 'week', 'month']),
@@ -22,7 +24,8 @@ const employeeSchema = z.object({
   })),
   payments: z.array(z.object({ id: z.string(), at: z.string(), days: num, gross: num, products: num, cash: num, net: num })),
 })
-const overviewSchema = z.object({ today: z.string(), employees: z.array(employeeSchema) })
+const overviewSchema = z.object({ today: z.string(), employees: z.array(employeeSchema),
+  users: z.array(z.object({ user_id: z.string(), name: z.string().nullable() })).optional().default([]) })
 export type Employee = z.infer<typeof employeeSchema>
 export type EmployeesOverview = z.infer<typeof overviewSchema>
 
@@ -42,9 +45,9 @@ export async function fetchEmployeesOverview(storeId: string): Promise<Employees
   return parsed.data
 }
 
-export interface EmployeeInput { full_name: string; phone: string; pay_period: 'day' | 'week' | 'month'; pay_amount: number; active: boolean }
+export interface EmployeeInput { full_name: string; phone: string; pay_period: 'day' | 'week' | 'month'; pay_amount: number; active: boolean; user_id: string | null }
 export const saveEmployee = (storeId: string, id: string | null, e: EmployeeInput) =>
-  call('save_employee', { p_store_id: storeId, p_id: id, p_full_name: e.full_name.trim(), p_phone: e.phone.trim() || null, p_pay_period: e.pay_period, p_pay_amount: e.pay_amount, p_active: e.active })
+  call('save_employee', { p_store_id: storeId, p_id: id, p_full_name: e.full_name.trim(), p_phone: e.phone.trim() || null, p_pay_period: e.pay_period, p_pay_amount: e.pay_amount, p_active: e.active, p_user_id: e.user_id })
 
 export const setAttendance = (storeId: string, employeeId: string, date: string, present: boolean) =>
   call('set_employee_attendance', { p_store_id: storeId, p_employee_id: employeeId, p_date: date, p_present: present })
@@ -59,3 +62,20 @@ export const voidCash = (storeId: string, chargeId: string) => call('employee_vo
 
 export const payEmployee = (storeId: string, employeeId: string, opId: string, gross: number, notes: string) =>
   call('pay_employee', { p_store_id: storeId, p_employee_id: employeeId, p_client_op_id: opId, p_gross: gross, p_notes: notes.trim() || null })
+
+// ---------------------------------------------------------------- El empleado se anota solo
+const myChargesSchema = z.object({
+  employee: z.object({ id: z.string(), full_name: z.string(), active: z.boolean() }).nullable(),
+  charges: z.array(z.object({
+    id: z.string(), kind: z.enum(['product', 'cash']), amount: num, description: z.string(), at: z.string(),
+    invoice_code: z.string().nullable(), sale_voided: z.boolean(),
+  })),
+})
+export type MyCharges = z.infer<typeof myChargesSchema>
+export const myChargesKey = (storeId: string) => ['my-employee-charges', storeId] as const
+
+export async function fetchMyCharges(storeId: string): Promise<MyCharges> {
+  const parsed = myChargesSchema.safeParse(await call('my_employee_charges', { p_store_id: storeId }))
+  if (!parsed.success) throw new AppError('Respuesta con formato inesperado.')
+  return parsed.data
+}

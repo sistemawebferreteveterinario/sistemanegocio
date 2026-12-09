@@ -1,6 +1,6 @@
 import {
   BarChart3, Boxes, Building2, ClipboardCheck, ClipboardList, Landmark, CreditCard, LayoutDashboard, Package, ScrollText,
-  Settings, ShoppingCart, Truck, Users, UserCog, Wallet, Contact, type LucideIcon,
+  Settings, ShoppingCart, Truck, Users, UserCog, Wallet, Contact, HandCoins, type LucideIcon,
 } from 'lucide-react'
 import type { PermissionRequirement } from '@/features/auth/permissions'
 
@@ -28,6 +28,7 @@ export const NAVIGATION: NavSection[] = [
       { label: 'Ventas', to: '/ventas', icon: ClipboardList, need: { anyOf: ['sales.create', 'sales.view_all'] }, availableInPhase: 3 },
       { label: 'Caja', to: '/caja', icon: Wallet, need: { anyOf: ['cash.operate', 'cash.manage'] }, availableInPhase: 5 },
       { label: 'Bancos', to: '/bancos', icon: Landmark, need: 'banks.view' },
+      { label: 'Lo que llevo', to: '/lo-que-llevo', icon: HandCoins, need: 'employees.self' },
     ],
   },
   {
