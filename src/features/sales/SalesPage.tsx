@@ -29,7 +29,7 @@ import { CorrectPaymentDialog, VoidPaymentDialog, type CorrectTarget } from '@/f
 
 /** Botones de la fila: no abren la venta al tocarlos. */
 function RowActions({ children }: { children: React.ReactNode }) {
-  return <span className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()} data-testid="row-actions">{children}</span>
+  return <span className="-my-1 flex justify-end gap-0.5" onClick={(e) => e.stopPropagation()} data-testid="row-actions">{children}</span>
 }
 
 const PAGE_SIZE = 25
@@ -121,9 +121,8 @@ export function SalesPage() {
               rowClassName={(s) => (s.status === 'voided' ? 'opacity-60' : undefined)}
               columns={[
                 { header: 'Factura', cell: (s) => <span className="font-medium">{s.invoice_code}</span>, mobile: 'title' },
-                { header: 'Fecha', cell: (s) => <span className="whitespace-nowrap text-gray-600">{formatDateTime(s.created_at, store.timezone)}</span> },
+                { header: 'Fecha', cell: (s) => <span className="text-gray-600"><span className="block whitespace-nowrap">{formatDateTime(s.created_at, store.timezone)}</span><span className="block text-xs text-gray-500">{s.seller_name}</span></span> },
                 { header: 'Cliente', cell: (s) => s.customer_name ?? <span className="text-gray-400">Consumidor final</span> },
-                { header: 'Vendedor', cell: (s) => <span className="text-gray-600">{s.seller_name}</span> },
                 { header: 'Pago', cell: (s) => <TypeBadge type={s.sale_type} /> },
                 { header: 'Total', cell: (s) => <span className="font-medium">{formatMoney(s.total, sym)}</span>, align: 'right', mobile: 'value' },
                 { header: 'Saldo crédito', cell: (s) => (Number(s.credit_amount) > 0 ? formatMoney(s.credit_amount, sym) : '—'), align: 'right' },
