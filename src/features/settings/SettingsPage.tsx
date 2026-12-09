@@ -211,6 +211,7 @@ function SalesSection({ settings, currency }: { settings: BusinessSettings; curr
     session_idle_minutes: String(settings.session_idle_minutes),
     allow_negative_stock: settings.allow_negative_stock,
     require_open_cash_for_sales: settings.require_open_cash_for_sales,
+    owner_cut_percent: String(settings.owner_cut_percent),
   })
   const [error, setError] = useState<string | null>(null)
   const m = useSafeMutation({
@@ -223,15 +224,17 @@ function SalesSection({ settings, currency }: { settings: BusinessSettings; curr
     const days = f.default_credit_days.trim() ? Number(f.default_credit_days) : null
     const idle = Number(f.session_idle_minutes)
     const prefix = f.invoice_prefix.trim().toUpperCase()
+    const cut = parseDecimal(f.owner_cut_percent)
     if (disc === null || Number.isNaN(disc) || disc < 0 || disc > 100) return setError('El descuento máximo debe estar entre 0 y 100 %.')
     if (limit === null || Number.isNaN(limit) || limit < 0) return setError('El límite de crédito no es válido.')
     if (days !== null && (!Number.isInteger(days) || days < 1 || days > 365)) return setError('Los días de crédito van de 1 a 365.')
     if (!Number.isInteger(idle) || idle < 5 || idle > 1440) return setError('El cierre por inactividad va de 5 a 1440 minutos.')
     if (!/^[A-Z0-9-]{0,8}$/.test(prefix)) return setError('El prefijo admite hasta 8 letras, números o guiones.')
+    if (cut === null || Number.isNaN(cut) || cut < 0 || cut > 100 || Math.round(cut * 100) !== cut * 100) return setError('La parte del dueño debe estar entre 0 y 100 %.')
     setError(null)
     m.mutate({
       max_discount_percent: disc, default_credit_limit: limit, default_credit_days: days, session_idle_minutes: idle, invoice_prefix: prefix,
-      allow_negative_stock: f.allow_negative_stock, require_open_cash_for_sales: f.require_open_cash_for_sales,
+      allow_negative_stock: f.allow_negative_stock, require_open_cash_for_sales: f.require_open_cash_for_sales, owner_cut_percent: cut,
     })
   }
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }))
@@ -244,6 +247,8 @@ function SalesSection({ settings, currency }: { settings: BusinessSettings; curr
         <TextField label="Prefijo de factura" value={f.invoice_prefix} onChange={set('invoice_prefix')} maxLength={8} hint={`Ej.: ${(f.invoice_prefix.trim().toUpperCase() || '')}${f.invoice_prefix.trim() ? '-' : ''}000123`} />
         <TextField label={`Límite de crédito para clientes nuevos (${currency})`} inputMode="decimal" value={f.default_credit_limit} onChange={set('default_credit_limit')} hint="0 = sin crédito hasta que se autorice." />
         <TextField label="Días de crédito por defecto" inputMode="numeric" value={f.default_credit_days} onChange={set('default_credit_days')} placeholder="30" />
+        <TextField label="Parte del dueño (% de la ganancia)" inputMode="decimal" value={f.owner_cut_percent} onChange={set('owner_cut_percent')} data-testid="owner-cut"
+          hint="Se aparta primero de la ganancia del día, antes de lo sacado y los salarios. Solo lo ve el administrador en el panel. 0 = no usar." />
       </div>
       <div className="space-y-3 rounded-lg border border-line p-3">
         <Toggle checked={f.require_open_cash_for_sales} onChange={(v) => setF((x) => ({ ...x, require_open_cash_for_sales: v }))}

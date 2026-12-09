@@ -9,17 +9,19 @@ export interface BusinessSettings {
   allow_negative_stock: boolean; default_credit_limit: number; default_credit_days: number | null; max_discount_percent: number
   ticket_paper_width: '58mm' | '80mm' | 'letter'; ticket_header: string | null; ticket_footer: string | null; ticket_show_logo: boolean
   invoice_prefix: string; session_idle_minutes: number; require_open_cash_for_sales: boolean
+  /** Parte del dueño: % de la ganancia que se aparta primero (solo lo ve el administrador). */
+  owner_cut_percent: number
 }
 
 export async function fetchSettings(storeId: string): Promise<{ store: StoreInfo; settings: BusinessSettings; logoUrl: string | null }> {
   const supa = getSupabase()
   const [s, b] = await Promise.all([
     supa.from('stores').select('id, name, legal_name, tax_id, address, phone, email, logo_path, currency_code, currency_symbol, timezone').eq('id', storeId).single(),
-    supa.from('business_settings').select('allow_negative_stock, default_credit_limit, default_credit_days, max_discount_percent, ticket_paper_width, ticket_header, ticket_footer, ticket_show_logo, invoice_prefix, session_idle_minutes, require_open_cash_for_sales').eq('store_id', storeId).single(),
+    supa.from('business_settings').select('allow_negative_stock, default_credit_limit, default_credit_days, max_discount_percent, ticket_paper_width, ticket_header, ticket_footer, ticket_show_logo, invoice_prefix, session_idle_minutes, require_open_cash_for_sales, owner_cut_percent').eq('store_id', storeId).single(),
   ])
   const store = unwrap(s) as StoreInfo
   const raw = unwrap(b)
-  const settings = { ...raw, default_credit_limit: Number(raw.default_credit_limit), max_discount_percent: Number(raw.max_discount_percent) } as BusinessSettings
+  const settings = { ...raw, default_credit_limit: Number(raw.default_credit_limit), max_discount_percent: Number(raw.max_discount_percent), owner_cut_percent: Number(raw.owner_cut_percent) } as BusinessSettings
   let logoUrl: string | null = null
   if (store.logo_path) {
     const signed = await supa.storage.from('store-assets').createSignedUrl(store.logo_path, 600)
@@ -72,3 +74,9 @@ export const TIMEZONES = [
   'America/Managua', 'America/Tegucigalpa', 'America/El_Salvador', 'America/Guatemala', 'America/Costa_Rica',
   'America/Panama', 'America/Mexico_City', 'America/Bogota', 'America/Lima', 'America/Santo_Domingo', 'America/New_York',
 ]
+
+/** % de la ganancia que se aparta para el dueño (para el panel). */
+export async function fetchOwnerCutPercent(storeId: string): Promise<number> {
+  const row = unwrap(await getSupabase().from('business_settings').select('owner_cut_percent').eq('store_id', storeId).single())
+  return Number(row.owner_cut_percent)
+}

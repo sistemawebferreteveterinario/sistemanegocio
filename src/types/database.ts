@@ -172,6 +172,7 @@ export type Database = {
           updated_by: string | null
           default_card_account_id: string | null
           default_transfer_account_id: string | null
+          owner_cut_percent: number
         }
         Insert: {
           store_id: string
@@ -190,6 +191,7 @@ export type Database = {
           updated_by?: string | null
           default_card_account_id?: string | null
           default_transfer_account_id?: string | null
+          owner_cut_percent?: number
         }
         Update: {
           store_id?: string
@@ -208,6 +210,7 @@ export type Database = {
           updated_by?: string | null
           default_card_account_id?: string | null
           default_transfer_account_id?: string | null
+          owner_cut_percent?: number
         }
         Relationships: [
           {

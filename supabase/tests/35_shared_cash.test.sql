@@ -103,3 +103,17 @@ select tests.eq(public.get_my_cash_session(:'st')->>'session_id', :'ses2', 'abie
 select tests.login('fe000000-0000-0000-0000-00000000000b');
 select tests.eq(public.get_my_cash_session(:'st')->>'session_id', :'ses_b', 'el que abrió la Caja 1 sigue en la suya');
 reset role;
+
+-- ---------------------------------------------------------------- Parte del dueño (15 %)
+select tests.eq((select owner_cut_percent from public.business_settings where store_id = :'st'), 15.00::numeric(5,2), 'parte del dueño: 15 % por defecto');
+set role authenticated;
+select tests.login('fe000000-0000-0000-0000-00000000000b');
+update public.business_settings set owner_cut_percent = 0 where store_id = :'st';
+reset role;
+select tests.eq((select owner_cut_percent from public.business_settings where store_id = :'st'), 15.00::numeric(5,2), 'un empleado no la cambia');
+set role authenticated;
+select tests.login('fe000000-0000-0000-0000-00000000000a');
+update public.business_settings set owner_cut_percent = 20 where store_id = :'st';
+reset role;
+select tests.eq((select owner_cut_percent from public.business_settings where store_id = :'st'), 20.00::numeric(5,2), 'el administrador sí la cambia');
+select tests.throws(format($q$update public.business_settings set owner_cut_percent = 150 where store_id = %L$q$, :'st'), '23514', 'no pasa de 100 %');
