@@ -1,7 +1,7 @@
 import { useDeferredValue, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, ClipboardList, HandCoins, Search, ShoppingCart } from 'lucide-react'
+import { Ban, ChevronLeft, ChevronRight, ClipboardList, HandCoins, Pencil, Printer, Search, ShoppingCart } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -22,6 +22,15 @@ import { toUserMessage } from '@/lib/errors'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { fetchSales, type SaleFilters } from './sales.service'
+import { withinEditWindow } from './editSale'
+import { openTicket } from '@/features/pos/shared'
+import { useToast } from '@/components/ui/toastContext'
+import { CorrectPaymentDialog, VoidPaymentDialog, type CorrectTarget } from '@/features/customers/CustomerDialogs'
+
+/** Botones de la fila: no abren la venta al tocarlos. */
+function RowActions({ children }: { children: React.ReactNode }) {
+  return <span className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()} data-testid="row-actions">{children}</span>
+}
 
 const PAGE_SIZE = 25
 type View = SaleFilters['type'] | 'payments'
@@ -37,6 +46,7 @@ export function SalesPage() {
   const store = useStore()
   const { can } = useAuth()
   const navigate = useNavigate()
+  const toast = useToast()
   const today = todayIn(store.timezone)
   const [range, setRange] = useState<DateRange>({ key: 'today', ...rangeFor('today', today) })
   const [search, setSearch] = useState('')
@@ -120,6 +130,17 @@ export function SalesPage() {
                 { header: 'Estado', cell: (s) => (s.status === 'voided'
                   ? (s.replaced_by_sale_id ? <Badge tone="neutral">Editada</Badge> : <Badge tone="danger">Anulada</Badge>)
                   : s.replaces_sale_id ? <Badge tone="brand">Corregida</Badge> : <Badge tone="success">Completada</Badge>) },
+                { header: '', align: 'right', cell: (s) => (
+                  <RowActions>
+                    <Button size="sm" variant="ghost" aria-label={`Imprimir ${s.invoice_code}`} title="Reimprimir ticket" icon={<Printer className="size-4" />} onClick={() => openTicket(s.id, s.status !== 'voided', toast)} />
+                    {s.status !== 'voided' && can('sales.edit') && withinEditWindow(s.created_at) && (
+                      <Button size="sm" variant="ghost" aria-label={`Editar ${s.invoice_code}`} title="Editar venta" icon={<Pencil className="size-4" />} onClick={() => navigate(`/ventas/${s.id}/editar`)} />
+                    )}
+                    {s.status !== 'voided' && can('sales.void') && (
+                      <Button size="sm" variant="ghost" aria-label={`Anular ${s.invoice_code}`} title="Anular" icon={<Ban className="size-4 text-red-600" />} onClick={() => navigate(`/ventas/${s.id}?anular=1`)} />
+                    )}
+                  </RowActions>
+                ) },
               ]} />
             <div className="flex items-center justify-between border-t border-line px-4 py-3 text-sm text-gray-600">
               <span>{total} ventas</span>
@@ -140,7 +161,10 @@ export function SalesPage() {
 /** Abonos de clientes del periodo: pagos a créditos, aparte de las ventas. */
 function PaymentsList({ range }: { range: DateRange }) {
   const store = useStore()
+  const { can } = useAuth()
   const sym = store.currency_symbol
+  const [voiding, setVoiding] = useState<{ id: string; label: string; cash: boolean } | null>(null)
+  const [correcting, setCorrecting] = useState<CorrectTarget | null>(null)
   const [page, setPage] = useState(0)
   const q = useQuery({
     queryKey: ['payments', store.store_id, 'sales-view', range.from, range.to, page],
@@ -163,6 +187,21 @@ function PaymentsList({ range }: { range: DateRange }) {
               { header: 'Cliente', cell: (p) => p.customer_name, mobile: 'title' },
               { header: 'Forma de pago', cell: (p) => PAYMENT_METHOD_LABELS[p.method] ?? p.method },
               { header: 'Monto', cell: (p) => <span className="font-medium">{formatMoney(p.amount, sym)}</span>, align: 'right', mobile: 'value' },
+              { header: '', align: 'right', cell: (p) => {
+                const label = p.code ?? p.offline_code ?? `R-${String(p.payment_number).padStart(6, '0')}`
+                return (
+                  <RowActions>
+                    <Button size="sm" variant="ghost" aria-label={`Imprimir ${label}`} title="Imprimir recibo" icon={<Printer className="size-4" />} onClick={() => openReceipt(p.id, true)} />
+                    {!p.local && can('payments.void') && can('payments.create') && (
+                      <Button size="sm" variant="ghost" aria-label={`Corregir ${label}`} title="Corregir abono" icon={<Pencil className="size-4" />}
+                        onClick={() => setCorrecting({ id: p.id, label, amount: Number(p.amount), method: p.method, reference: p.reference, bank_account_id: p.bank_account_id, customer_id: p.customer_id })} />
+                    )}
+                    {!p.local && can('payments.void') && (
+                      <Button size="sm" variant="ghost" aria-label={`Anular ${label}`} title="Anular abono" icon={<Ban className="size-4 text-red-600" />} onClick={() => setVoiding({ id: p.id, label, cash: p.method === 'cash' })} />
+                    )}
+                  </RowActions>
+                )
+              } },
             ]} />
           <div className="flex items-center justify-between border-t border-line px-4 py-3 text-sm text-gray-600">
             <span>{total} {total === 1 ? 'abono' : 'abonos'}</span>
@@ -174,6 +213,8 @@ function PaymentsList({ range }: { range: DateRange }) {
           </div>
         </>
       )}
+      {voiding && <VoidPaymentDialog storeId={store.store_id} paymentId={voiding.id} label={voiding.label} isCash={voiding.cash} onClose={() => setVoiding(null)} />}
+      {correcting && <CorrectPaymentDialog storeId={store.store_id} payment={correcting} currency={sym} onClose={() => setCorrecting(null)} />}
     </Card>
   )
 }

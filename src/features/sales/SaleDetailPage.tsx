@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
 import { ArrowLeft, Ban, Boxes, CreditCard, History, Landmark, Pencil, Printer, RotateCcw, Wallet } from 'lucide-react'
@@ -29,7 +29,8 @@ export function SaleDetailPage() {
   const sale = useQuery({ queryKey: ['sale', id], queryFn: () => fetchSale(id), enabled: !!id })
   const showCost = can('products.view_cost')
   const costs = useQuery({ queryKey: ['sale-costs', id], queryFn: () => fetchSaleCosts(id), enabled: showCost && !!sale.data })
-  const [voiding, setVoiding] = useState(false)
+  const [params] = useSearchParams()
+  const [voiding, setVoiding] = useState(() => params.get('anular') === '1')
   const [resellBusy, setResellBusy] = useState(false)
   const navigate = useNavigate()
   const toast = useToast()
