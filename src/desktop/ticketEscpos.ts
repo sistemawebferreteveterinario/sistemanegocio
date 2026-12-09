@@ -88,7 +88,7 @@ export function buildSaleTicket(s: TicketSaleData, st: TicketStoreData, o: Ticke
   // Estado de cuenta del cliente: siempre que tenga deuda, aunque esta compra sea de contado.
   if (s.customer_id && (n(s.credit_amount) > 0 || n(s.customer_prev_balance) > 0)) {
     if (s.payments.length > 0) p.sep()
-    p.align('center').bold().line('ESTADO DE CUENTA').bold(false).align('left')
+    p.align('center').bold().line('ESTADO DE CUENTA DE CRÉDITO').bold(false).align('left')
     p.pair('Debía antes', m(s.customer_prev_balance))
     p.pair('Esta compra al crédito', m(s.credit_amount))
     p.sep('=').bold().pair('DEBE EN TOTAL', m(s.customer_new_balance ?? n(s.customer_prev_balance) + n(s.credit_amount))).bold(false).sep('=')

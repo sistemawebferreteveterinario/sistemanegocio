@@ -103,7 +103,7 @@ export function TicketPage() {
         {/* Estado de cuenta del cliente: siempre que tenga deuda, aunque esta compra sea de contado. */}
         {s.customer_id && (Number(s.credit_amount) > 0 || Number(s.customer_prev_balance ?? 0) > 0) && <>
           {s.payments.length > 0 && <Sep />}
-          <p className="text-center font-bold">ESTADO DE CUENTA</p>
+          <p className="text-center font-bold">ESTADO DE CUENTA DE CRÉDITO</p>
           <Line label="Debía antes" value={formatMoney(s.customer_prev_balance ?? 0, sym)} />
           <Line label="Esta compra al crédito" value={formatMoney(s.credit_amount, sym)} />
           <div className="my-1 flex justify-between gap-2 border-y border-black py-0.5 text-[1.15em] font-bold">

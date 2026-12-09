@@ -35,7 +35,8 @@ export function StatementPrintPage() {
     <PrintFrame paperWidth={s.ticket_paper_width} ready>
       <StoreHeader st={s} />
       <Sep />
-      <p className="text-center font-bold">ESTADO DE CUENTA</p>
+      <p className="text-center font-bold" data-testid="statement-title">ESTADO DE CUENTA DE CRÉDITO</p>
+      <p className="text-center text-[0.9em]">(Todo lo que aparece aquí lo llevó al crédito)</p>
       <p>Cliente: <b>{c.full_name}</b></p>
       {c.id_number && <p>Cédula: {c.id_number}</p>}
       {c.phone && <p>Tel: {c.phone}</p>}
@@ -45,8 +46,13 @@ export function StatementPrintPage() {
       <Line label="Saldo inicial" value={formatMoney(st.data.opening, sym)} bold />
       {st.data.lines.map((l) => (
         <div key={l.id} className="py-0.5">
-          <p>{formatDate(l.created_at, tz)} {l.document}</p>
-          <Line label={`  ${MOVEMENT_LABEL[l.movement_type] ?? l.movement_type}`} value={`${l.amount > 0 ? '+' : '-'}${formatMoney(Math.abs(l.amount), sym)}`} />
+          {/* Las compras al crédito no repiten «Venta al crédito»: el encabezado ya lo dice. */}
+          {l.movement_type === 'charge'
+            ? <Line label={`${formatDate(l.created_at, tz)} ${l.document}`} value={`+${formatMoney(Math.abs(l.amount), sym)}`} />
+            : <>
+              <p>{formatDate(l.created_at, tz)} {l.document}</p>
+              <Line label={`  ${MOVEMENT_LABEL[l.movement_type] ?? l.movement_type}`} value={`${l.amount > 0 ? '+' : '-'}${formatMoney(Math.abs(l.amount), sym)}`} />
+            </>}
           {l.items.length > 0 && (
             <div className="pl-2" data-testid="statement-items">
               {l.items.map((it, n) => {
@@ -65,7 +71,7 @@ export function StatementPrintPage() {
       ))}
       {st.data.lines.length === 0 && <p className="text-center">Sin movimientos en el período</p>}
       <Sep />
-      <Line label="Cargos" value={formatMoney(st.data.charges, sym)} />
+      <Line label="Compras al crédito" value={formatMoney(st.data.charges, sym)} />
       <Line label="Abonos" value={formatMoney(st.data.credits, sym)} />
       <Line label="SALDO FINAL" value={formatMoney(st.data.closing, sym)} bold />
       {open.data.length > 0 && <>
