@@ -19,6 +19,7 @@ import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { todayIn } from '@/features/customers/shared'
+import { fetchCashWithdrawals } from '@/features/reports/reports.service'
 import { fetchDashboardSummary, fetchLowStock, fetchRecentMovements, fetchRecentPayments, fetchRecentSales } from './dashboard.service'
 import { UnitConverterDialog } from '@/features/tools/UnitConverter'
 import { MOVEMENT_LABELS, PAYMENT_METHOD_LABELS, SALE_TYPE_LABELS } from './labels'
@@ -49,6 +50,11 @@ export function DashboardPage() {
   })
   const firstName = (context?.profile?.full_name ?? '').split(' ')[0]
   const s = summary.data
+  // Dinero sacado de caja: se resta de la ganancia (del día elegido y del mes en curso).
+  const fin = s?.financials_visible === true && s?.profit_today != null
+  const wDay = useQuery({ queryKey: ['withdrawals', store.store_id, day, day], queryFn: () => fetchCashWithdrawals(store.store_id, day, day), enabled: fin })
+  const monthStart = `${today.slice(0, 8)}01`
+  const wMonth = useQuery({ queryKey: ['withdrawals', store.store_id, monthStart, today], queryFn: () => fetchCashWithdrawals(store.store_id, monthStart, today), enabled: fin })
   const own = s?.scope === 'own'
   const dayName = isToday ? 'hoy' : day === addDays(today, -1) ? 'ayer' : `el ${formatDate(day, store.timezone)}`
   const count = (n: number | undefined, one: string, many: string) => (n === undefined ? undefined : `${n} ${n === 1 ? one : many}`)
@@ -102,8 +108,16 @@ export function DashboardPage() {
             <StatCard label="Cobrado del mes" icon={TrendingUp} loading={summary.isLoading}
               value={formatMoney(s?.sales_month_cash != null ? s.sales_month_cash + (s.payments_month ?? 0) : s?.sales_month_total, sym)}
               hint={s?.sales_month_cash != null ? `Contado ${formatMoney(s.sales_month_cash, sym)} + abonos ${formatMoney(s.payments_month ?? 0, sym)} · al crédito ${formatMoney(s.sales_month_credit ?? 0, sym)}` : undefined} />
-            <StatCard label="Ganancia cobrada (mes)" icon={Wallet} loading={summary.isLoading} value={formatMoney(s?.profit_month_estimate, sym)}
-              hint={s?.profit_today != null ? `${isToday ? 'Hoy' : `El día elegido`} ${formatMoney(s.profit_today, sym)} · el crédito suma al abonar` : 'El crédito suma cuando el cliente abona'} />
+            {fin && wDay.data ? (
+              <StatCard label={`Ganancia final ${dayName}`} icon={Wallet} loading={summary.isLoading} tone={(s.profit_today ?? 0) - wDay.data.total < 0 ? 'warning' : 'default'}
+                value={formatMoney((s.profit_today ?? 0) - wDay.data.total, sym)}
+                hint={`Ganancia ${formatMoney(s.profit_today, sym)} − sacado de caja ${formatMoney(wDay.data.total, sym)}`} />
+            ) : null}
+            <StatCard label={fin && wMonth.data ? 'Ganancia final del mes' : 'Ganancia cobrada (mes)'} icon={Wallet} loading={summary.isLoading}
+              value={formatMoney(fin && wMonth.data && s?.profit_month_estimate != null ? s.profit_month_estimate - wMonth.data.total : s?.profit_month_estimate, sym)}
+              hint={fin && wMonth.data && s?.profit_month_estimate != null
+                ? `Ganancia ${formatMoney(s.profit_month_estimate, sym)} − sacado de caja ${formatMoney(wMonth.data.total, sym)} · el crédito suma al abonar`
+                : s?.profit_today != null ? `${isToday ? 'Hoy' : `El día elegido`} ${formatMoney(s.profit_today, sym)} · el crédito suma al abonar` : 'El crédito suma cuando el cliente abona'} />
             <StatCard label="Compras del mes" icon={Truck} loading={summary.isLoading} value={formatMoney(s?.purchases_month_total, sym)} />
           </>
         )}

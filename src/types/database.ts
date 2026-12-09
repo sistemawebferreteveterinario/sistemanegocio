@@ -2214,6 +2214,7 @@ export type Database = {
     Functions: {
       adjust_inventory: { Args: { p_store_id: string; p_product_id: string; p_mode: string; p_quantity: number; p_reason: string; p_product_unit_id?: string; p_unit_cost?: number; p_client_op_id?: string }; Returns: number }
       bank_accounts_summary: { Args: { p_store_id: string }; Returns: Json }
+      cash_withdrawals: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
       close_cash_session: { Args: { p_session_id: string; p_counted_amount: number; p_notes?: string }; Returns: Json }
       configure_pos_device: { Args: { p_store_id: string; p_device_id: string; p_name: string; p_register_id: string; p_series: string }; Returns: undefined }
       correct_customer_payment: { Args: { p_store_id: string; p_payment_id: string; p_client_op_id: string; p_amount: number; p_method: string; p_reason: string; p_bank_account_id?: string; p_reference?: string }; Returns: Json }

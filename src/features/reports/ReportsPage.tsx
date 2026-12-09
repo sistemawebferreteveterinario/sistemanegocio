@@ -23,7 +23,7 @@ import { useDocContext } from './export/useDocContext'
 import { monthLabel } from './export/doc'
 import { cashDoc, inventoryDoc, productsDoc, purchasesDoc, receivablesDoc, salesByMonth, salesDoc } from './export/builders'
 import {
-  fetchCashReport, fetchInventoryReport, fetchProductsReport, fetchPurchasesReport, fetchReceivablesReport, fetchSalesReport,
+  fetchCashReport, fetchCashWithdrawals, fetchInventoryReport, fetchProductsReport, fetchPurchasesReport, fetchReceivablesReport, fetchSalesReport,
 } from './reports.service'
 
 type TabKey = 'ventas' | 'productos' | 'inventario' | 'cartera' | 'compras' | 'caja'
@@ -93,7 +93,9 @@ function SalesReportView({ range }: { range: DateRange }) {
   const sym = store.currency_symbol
   const ctx = useDocContext(periodLabel(range, store.timezone), fileStamp(range))
   const q = useQuery({ queryKey: ['report-sales', store.store_id, range.from, range.to], queryFn: () => fetchSalesReport(store.store_id, range.from, range.to) })
+  const wq = useQuery({ queryKey: ['report-withdrawals', store.store_id, range.from, range.to], queryFn: () => fetchCashWithdrawals(store.store_id, range.from, range.to) })
   if (!q.data) return <Loading q={q} />
+  const w = wq.data
   const d = q.data
   const t = d.totals
   if (t.count === 0 && d.voided.count === 0 && d.collections.count === 0) {
@@ -115,6 +117,8 @@ function SalesReportView({ range }: { range: DateRange }) {
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {d.cost_visible && <Metric label="Ganancia cobrada" value={formatMoney(t.profit, sym)} hint={(t.profit_pending ?? 0) > 0 ? `Falta cobrar ${formatMoney(t.profit_pending, sym)} de ganancia` : 'Contado + abonos recibidos'} />}
+        {w && <Metric label="Sacado de caja" value={formatMoney(w.total, sym)} tone={w.total > 0 ? 'warn' : undefined} hint={`${w.count} ${w.count === 1 ? 'vez' : 'veces'} · gastos y retiros con motivo`} />}
+        {d.cost_visible && w && <Metric tone="dark" label="Ganancia final" value={formatMoney((t.profit ?? 0) - w.total, sym)} hint={`Ganancia cobrada ${formatMoney(t.profit, sym)} − sacado de caja ${formatMoney(w.total, sym)}`} />}
         <Metric label="Descuentos" value={formatMoney(t.discounts, sym)} />
       </div>
       {d.cost_visible && (
@@ -183,6 +187,23 @@ function SalesReportView({ range }: { range: DateRange }) {
           ]} />
         </Card>
       </div>
+
+      {w && (
+        <Card data-testid="withdrawals-list">
+          <div className="p-4 pb-0">
+            <SectionTitle aside={<span className="text-xs text-gray-500">«Sacar dinero» en Caja · se resta de la ganancia · no incluye compras ni depósitos al banco</span>}>Dinero sacado de caja</SectionTitle>
+          </div>
+          {w.list.length === 0
+            ? <p className="p-4 text-sm text-gray-500">No se sacó dinero de caja en este periodo.</p>
+            : <DataTable rows={w.list} rowKey={(r) => String(r.id)} columns={[
+                { header: 'Fecha', cell: (r) => <span className="whitespace-nowrap">{formatDateTime(r.at, store.timezone)}</span> },
+                { header: 'Motivo', cell: (r) => r.description ?? '—', mobile: 'title' },
+                { header: 'Lo sacó', cell: (r) => r.cashier ?? '—' },
+                { header: 'Monto', cell: (r) => <span className="font-semibold">{formatMoney(r.amount, sym)}</span>, align: 'right', mobile: 'value' },
+              ]}
+              footer={['Total', '', '', formatMoney(w.total, sym)]} />}
+        </Card>
+      )}
 
       <Card data-testid="payments-list">
         <div className="p-4 pb-0">

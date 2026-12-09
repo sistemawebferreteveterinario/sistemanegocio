@@ -140,3 +140,18 @@ export const cashReportSchema = z.object({
 export type CashReport = z.infer<typeof cashReportSchema>
 export const fetchCashReport = (storeId: string, from: string, to: string) =>
   rpc('report_cash', { p_store_id: storeId, p_from: from, p_to: to }, cashReportSchema)
+
+// ---------------------------------------------------------------------
+// Dinero sacado de caja (se descuenta de la ganancia)
+// ---------------------------------------------------------------------
+export const withdrawalsSchema = z.object({
+  total: num,
+  count: num,
+  by_day: z.array(z.object({ day: z.string(), total: num })),
+  list: z.array(z.object({ id: num, at: z.string(), amount: num, description: z.string().nullable(), cashier: z.string().nullable() })),
+})
+export type Withdrawals = z.infer<typeof withdrawalsSchema>
+
+/** «Sacar dinero» de la caja en el periodo (sin compras pagadas con caja ni depósitos al banco). */
+export const fetchCashWithdrawals = (storeId: string, from: string, to: string) =>
+  rpc('cash_withdrawals', { p_store_id: storeId, p_from: from, p_to: to }, withdrawalsSchema)
