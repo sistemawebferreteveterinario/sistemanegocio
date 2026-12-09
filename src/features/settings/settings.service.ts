@@ -77,6 +77,8 @@ export const TIMEZONES = [
 
 /** % de la ganancia que se aparta para el dueño (para el panel). */
 export async function fetchOwnerCutPercent(storeId: string): Promise<number> {
-  const row = unwrap(await getSupabase().from('business_settings').select('owner_cut_percent').eq('store_id', storeId).single())
-  return Number(row.owner_cut_percent)
+  const row = unwrap(await getSupabase().from('business_settings').select('owner_cut_percent').eq('store_id', storeId).maybeSingle())
+  // Nunca NaN: un valor no numérico haría que el panel se redibuje sin parar.
+  const v = Number(row?.owner_cut_percent)
+  return Number.isFinite(v) && v >= 0 && v <= 100 ? v : 0
 }
