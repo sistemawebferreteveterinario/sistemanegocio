@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { ArrowLeft, Ban, Boxes, CreditCard, History, Landmark, Pencil, Printer, Wallet } from 'lucide-react'
+import { ArrowLeft, Ban, Boxes, CreditCard, History, Landmark, Pencil, Printer, RotateCcw, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -18,6 +18,7 @@ import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { cashKey, openTicket } from '@/features/pos/shared'
 import { withinEditWindow } from './editSale'
+import { buildResellCart, posCartHasLines, savePosCart } from './resell'
 import { fetchSale, fetchSaleCosts, PAYMENT_LABEL, TYPE_LABEL, voidSale, type SaleDetail } from './sales.service'
 
 export function SaleDetailPage() {
@@ -29,6 +30,7 @@ export function SaleDetailPage() {
   const showCost = can('products.view_cost')
   const costs = useQuery({ queryKey: ['sale-costs', id], queryFn: () => fetchSaleCosts(id), enabled: showCost && !!sale.data })
   const [voiding, setVoiding] = useState(false)
+  const [resellBusy, setResellBusy] = useState(false)
   const navigate = useNavigate()
   const toast = useToast()
 
@@ -39,6 +41,20 @@ export function SaleDetailPage() {
   const voided = s.status === 'voided'
   const edited = voided && !!s.replaced_by_sale_id
   const canEdit = !voided && can('sales.edit') && withinEditWindow(s.created_at)
+  // Factura anulada por error: sus productos vuelven al punto de venta como venta nueva.
+  const employeeSale = (s.notes ?? '').startsWith('Lo llevó el empleado')
+  const canResell = voided && !edited && !employeeSale && can('sales.create') && s.items.length > 0
+  const resell = async () => {
+    if (posCartHasLines(store.store_id) && !window.confirm('En «Vender» hay productos sin cobrar. ¿Cambiarlos por los de esta factura?')) return
+    setResellBusy(true)
+    try {
+      const c = await buildResellCart(store.store_id, s)
+      if (c.lines.length === 0) { toast.error('Ninguno de esos productos está disponible para vender.'); return }
+      savePosCart(store.store_id, c)
+      toast.success(`Productos de ${s.invoice_code} en «Vender», con los precios de hoy. Cóbrela como venta nueva.${c.skipped.length ? ` No se agregaron (ya no están activos): ${c.skipped.join(', ')}.` : ''}`)
+      navigate('/pos')
+    } catch (e) { toast.error(toUserMessage(e)) } finally { setResellBusy(false) }
+  }
 
   return (
     <>
@@ -49,6 +65,7 @@ export function SaleDetailPage() {
         actions={<>
           <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openTicket(s.id, !voided, toast)}>{voided ? 'Ver ticket' : 'Reimprimir ticket'}</Button>
           {canEdit && <Button variant="secondary" icon={<Pencil className="size-4" />} onClick={() => navigate(`/ventas/${s.id}/editar`)} data-testid="edit-sale">Editar venta</Button>}
+          {canResell && <Button icon={<RotateCcw className="size-4" />} onClick={() => void resell()} loading={resellBusy} data-testid="resell-sale">Volver a vender</Button>}
           {!voided && can('sales.void') && <Button variant="danger" icon={<Ban className="size-4" />} onClick={() => setVoiding(true)}>Anular</Button>}
         </>}
       />

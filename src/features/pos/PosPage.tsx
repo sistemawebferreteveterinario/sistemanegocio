@@ -19,7 +19,7 @@ import { cn } from '@/lib/cn'
 import { cartTotals, lineBaseQty, lineNet, presentationOf, round2, validateLines, type CartLine } from './cart'
 import { amountShortcut, isPoundSymbol, poundsAndOunces, solveForAmount } from '@/lib/amountMath'
 import { CloseCashDialog, OpenCashDialog } from './CashDialogs'
-import { cashKey, openTicket } from './shared'
+import { cashKey, openTicket, posCartKey } from './shared'
 import { useScanHandler, type ScanEvent } from '@/features/scanner/scanContext'
 import { useProductThumbs } from '@/features/catalog/hooks'
 import { ProductThumb } from '@/features/catalog/ProductThumb'
@@ -47,7 +47,7 @@ const SCAN_CACHE_MS = 60_000
 
 interface CartState { lines: CartLine[]; customer: PosCustomer | null; walkIn: string; globalDiscount: string; opId: string }
 const emptyCart = (): CartState => ({ lines: [], customer: null, walkIn: '', globalDiscount: '', opId: newOpId() })
-const storageKey = (storeId: string) => `pos-cart:${storeId}`
+const storageKey = posCartKey
 
 function loadCart(storeId: string): CartState {
   try {

@@ -3,6 +3,9 @@ import { directPrintReady, printSaleTicket } from '@/desktop/directPrint'
 import type { ToastApi } from '@/components/ui/toastContext'
 import { toUserMessage } from '@/lib/errors'
 
+/** Carrito del punto de venta guardado en la pestaña. */
+export const posCartKey = (storeId: string) => `pos-cart:${storeId}`
+
 export const cashKey = (storeId: string) => ['my-cash-session', storeId] as const
 
 const ticketWindow = (saleId: string, print: boolean) => openAppWindow(`ticket/${saleId}${print ? '?imprimir=1' : ''}`, 'Ticket de venta')
