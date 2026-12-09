@@ -150,6 +150,9 @@ export const withdrawalsSchema = z.object({
   /** Lo que se eligió restar de la ganancia / lo que salió de lo vendido. */
   profit_total: num,
   sales_total: num,
+  /** Salarios pagados a empleados (completos): también se restan de la ganancia. */
+  payroll_total: num.default(0),
+  payroll: z.array(z.object({ id: z.string(), at: z.string(), employee: z.string(), days: num, gross: num, products: num, cash: num, net: num })).default([]),
   by_day: z.array(z.object({ day: z.string(), total: num })),
   list: z.array(z.object({ id: num, at: z.string(), amount: num, from_profit: z.boolean().default(true), description: z.string().nullable(), cashier: z.string().nullable() })),
 })

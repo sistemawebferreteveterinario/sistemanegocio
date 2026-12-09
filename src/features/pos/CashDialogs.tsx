@@ -123,7 +123,7 @@ export function CloseCashDialog({ storeId, session, currency, timeZone, onClose 
             <ul className="divide-y divide-line">
               {manual.map((m) => (
                 <li key={m.id} className="flex justify-between gap-3 px-3 py-2">
-                  <span className="min-w-0">{m.movement_type === 'expense' ? (m.from_profit === false ? 'Sacado de lo vendido' : 'Sacado de la ganancia') : 'Metido'} · {m.description || '—'} <span className="text-xs text-gray-500">{formatDateTime(m.created_at, timeZone)}</span></span>
+                  <span className="min-w-0">{m.reference_type === 'employee_charge' || m.reference_type === 'employee_payment' ? (m.movement_type === 'expense' ? 'Empleado' : 'Devuelto') : m.reference_type === 'purchase' ? 'Compra' : m.movement_type === 'expense' ? (m.from_profit === false ? 'Sacado de lo vendido' : 'Sacado de la ganancia') : 'Metido'} · {m.description || '—'} <span className="text-xs text-gray-500">{formatDateTime(m.created_at, timeZone)}</span></span>
                   <span className={cn('shrink-0 tabular font-medium', m.movement_type === 'expense' ? 'text-red-700' : 'text-emerald-700')}>{m.movement_type === 'expense' ? '−' : '+'}{formatMoney(Math.abs(m.amount), currency)}</span>
                 </li>
               ))}

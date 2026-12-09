@@ -38,6 +38,7 @@ import { ReportsPage } from '@/features/reports/ReportsPage'
 import { AuditPage } from '@/features/audit/AuditPage'
 import { OfflineReviewPage } from '@/features/offlineReview/OfflineReviewPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { EmployeesPage } from '@/features/employees/EmployeesPage'
 import { OfflineDataPage } from '@/desktop/OfflineDataPage'
 import { HomeRoute } from './HomeRedirect'
 import { NotFoundPage } from './NotFoundPage'
@@ -131,6 +132,7 @@ export const router = createBrowserRouter([
               { path: 'reportes', element: <RequirePermission need="reports.view"><ReportsPage /></RequirePermission> },
               { path: 'auditoria', element: <RequirePermission need="audit.view"><AuditPage /></RequirePermission> },
               { path: 'revision-sin-internet', element: <RequirePermission need={{ anyOf: ['offline.review', 'audit.view'] }}><OfflineReviewPage /></RequirePermission> },
+              { path: 'empleados', element: <RequirePermission need="employees.manage"><EmployeesPage /></RequirePermission> },
               { path: 'configuracion', element: <RequirePermission need="settings.manage"><SettingsPage /></RequirePermission> },
               {
                 path: 'usuarios',

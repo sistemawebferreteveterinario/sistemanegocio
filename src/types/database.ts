@@ -712,6 +712,248 @@ export type Database = {
           },
         ]
       }
+      employee_attendance: {
+        Row: {
+          id: number
+          store_id: string
+          employee_id: string
+          work_date: string
+          payment_id: string | null
+          created_at: string
+          created_by: string | null
+        }
+        Insert: {
+          id?: never
+          store_id: string
+          employee_id: string
+          work_date: string
+          payment_id?: string | null
+          created_at?: string
+          created_by?: string | null
+        }
+        Update: {
+          id?: number
+          store_id?: string
+          employee_id?: string
+          work_date?: string
+          payment_id?: string | null
+          created_at?: string
+          created_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_attendance_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_attendance_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "employee_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_attendance_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      employee_charges: {
+        Row: {
+          id: string
+          store_id: string
+          employee_id: string
+          client_op_id: string
+          kind: string
+          amount: number
+          description: string
+          sale_id: string | null
+          cash_movement_id: number | null
+          payment_id: string | null
+          voided_at: string | null
+          created_at: string
+          created_by: string | null
+        }
+        Insert: {
+          id?: string
+          store_id: string
+          employee_id: string
+          client_op_id: string
+          kind: string
+          amount: number
+          description: string
+          sale_id?: string | null
+          cash_movement_id?: number | null
+          payment_id?: string | null
+          voided_at?: string | null
+          created_at?: string
+          created_by?: string | null
+        }
+        Update: {
+          id?: string
+          store_id?: string
+          employee_id?: string
+          client_op_id?: string
+          kind?: string
+          amount?: number
+          description?: string
+          sale_id?: string | null
+          cash_movement_id?: number | null
+          payment_id?: string | null
+          voided_at?: string | null
+          created_at?: string
+          created_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_charges_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_charges_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "employee_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_charges_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_charges_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      employee_payments: {
+        Row: {
+          id: string
+          store_id: string
+          employee_id: string
+          client_op_id: string
+          days: number
+          pay_period: string
+          pay_amount: number
+          gross: number
+          products_total: number
+          cash_total: number
+          net: number
+          notes: string | null
+          cash_movement_id: number | null
+          created_at: string
+          created_by: string | null
+        }
+        Insert: {
+          id?: string
+          store_id: string
+          employee_id: string
+          client_op_id: string
+          days: number
+          pay_period: string
+          pay_amount: number
+          gross: number
+          products_total?: number
+          cash_total?: number
+          net: number
+          notes?: string | null
+          cash_movement_id?: number | null
+          created_at?: string
+          created_by?: string | null
+        }
+        Update: {
+          id?: string
+          store_id?: string
+          employee_id?: string
+          client_op_id?: string
+          days?: number
+          pay_period?: string
+          pay_amount?: number
+          gross?: number
+          products_total?: number
+          cash_total?: number
+          net?: number
+          notes?: string | null
+          cash_movement_id?: number | null
+          created_at?: string
+          created_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_payments_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_payments_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      employees: {
+        Row: {
+          id: string
+          store_id: string
+          full_name: string
+          phone: string | null
+          pay_period: string
+          pay_amount: number
+          active: boolean
+          created_at: string
+          created_by: string | null
+        }
+        Insert: {
+          id?: string
+          store_id: string
+          full_name: string
+          phone?: string | null
+          pay_period?: string
+          pay_amount: number
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+        }
+        Update: {
+          id?: string
+          store_id?: string
+          full_name?: string
+          phone?: string | null
+          pay_period?: string
+          pay_amount?: number
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employees_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventory_balances: {
         Row: {
           product_id: string
@@ -2229,6 +2471,10 @@ export type Database = {
       deposit_cash_to_bank: { Args: { p_store_id: string; p_account_id: string; p_amount: number; p_description: string; p_client_op_id: string }; Returns: number }
       device_snapshot: { Args: { p_store_id: string; p_device_token: string }; Returns: Json }
       edit_sale: { Args: { p_store_id: string; p_sale_id: string; p_client_op_id: string; p_reason: string; p_items: Json; p_payments?: Json; p_customer_id?: string; p_sale_date?: string; p_due_date?: string; p_notes?: string; p_credit_override?: boolean }; Returns: Json }
+      employee_take_cash: { Args: { p_store_id: string; p_employee_id: string; p_client_op_id: string; p_amount: number; p_description: string }; Returns: string }
+      employee_take_product: { Args: { p_store_id: string; p_employee_id: string; p_client_op_id: string; p_items: Json }; Returns: Json }
+      employee_void_cash: { Args: { p_store_id: string; p_charge_id: string }; Returns: undefined }
+      employees_overview: { Args: { p_store_id: string }; Returns: Json }
       get_audit_log: { Args: { p_store_id: string; p_from: string; p_to: string; p_user_id?: string; p_entity?: string; p_search?: string; p_limit?: number; p_offset?: number }; Returns: Json }
       get_cash_session: { Args: { p_session_id: string }; Returns: Json }
       get_inventory_movements: { Args: { p_store_id: string; p_product_id?: string; p_type?: string; p_from?: string; p_to?: string; p_limit?: number; p_offset?: number }; Returns: Json }
@@ -2241,6 +2487,7 @@ export type Database = {
       list_store_users: { Args: { p_store_id: string }; Returns: Json }
       offline_review_count: { Args: { p_store_id: string }; Returns: number }
       open_cash_session: { Args: { p_store_id: string; p_register_id: string; p_opening_amount: number; p_notes?: string }; Returns: string }
+      pay_employee: { Args: { p_store_id: string; p_employee_id: string; p_client_op_id: string; p_gross: number; p_notes?: string }; Returns: Json }
       provision_store: { Args: { p_store_name: string; p_admin_user_id: string; p_admin_full_name?: string }; Returns: string }
       register_bank_movement: { Args: { p_store_id: string; p_account_id: string; p_type: string; p_amount: number; p_description: string; p_client_op_id: string }; Returns: number }
       register_cash_movement: { Args: { p_store_id: string; p_type: string; p_amount: number; p_description: string; p_client_op_id?: string; p_from_profit?: boolean }; Returns: number }
@@ -2254,9 +2501,11 @@ export type Database = {
       review_offline_op: { Args: { p_store_id: string; p_op_id: string; p_note: string }; Returns: Json }
       revoke_pos_device: { Args: { p_store_id: string; p_device_id: string }; Returns: undefined }
       sales_totals: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
+      save_employee: { Args: { p_store_id: string; p_id: string; p_full_name: string; p_phone: string; p_pay_period: string; p_pay_amount: number; p_active?: boolean }; Returns: string }
       save_member_access: { Args: { p_store_id: string; p_member_id: string; p_full_name: string; p_admin: boolean; p_permissions: string[] }; Returns: undefined }
       save_member_profile: { Args: { p_store_id: string; p_member_id: string; p_full_name: string; p_phone: string }; Returns: undefined }
       save_role: { Args: { p_store_id: string; p_role_id: string; p_code: string; p_name: string; p_description: string; p_permissions: string[] }; Returns: string }
+      set_employee_attendance: { Args: { p_store_id: string; p_employee_id: string; p_date: string; p_present: boolean }; Returns: boolean }
       set_member_active: { Args: { p_store_id: string; p_member_id: string; p_active: boolean }; Returns: undefined }
       set_member_pin: { Args: { p_store_id: string; p_member_id: string; p_pin: string }; Returns: undefined }
       set_product_cost: { Args: { p_store_id: string; p_product_id: string; p_cost: number; p_reason?: string }; Returns: number }

@@ -119,8 +119,9 @@ function SalesReportView({ range }: { range: DateRange }) {
         {d.cost_visible && <Metric label="Ganancia cobrada" value={formatMoney(t.profit, sym)} hint={(t.profit_pending ?? 0) > 0 ? `Falta cobrar ${formatMoney(t.profit_pending, sym)} de ganancia` : 'Contado + abonos recibidos'} />}
         {w && <Metric label="Sacado de caja" value={formatMoney(w.total, sym)} tone={w.total > 0 ? 'warn' : undefined}
           hint={`De la ganancia ${formatMoney(w.profit_total, sym)} · de lo vendido ${formatMoney(w.sales_total, sym)}`} />}
-        {d.cost_visible && w && <Metric tone="dark" label="Ganancia final" value={formatMoney((t.profit ?? 0) - w.profit_total, sym)}
-          hint={`Ganancia cobrada ${formatMoney(t.profit, sym)} − sacado de la ganancia ${formatMoney(w.profit_total, sym)}`} />}
+        {w && w.payroll_total > 0 && <Metric label="Salarios pagados" value={formatMoney(w.payroll_total, sym)} tone="warn" hint={`${w.payroll.length} ${w.payroll.length === 1 ? 'pago' : 'pagos'} a empleados`} />}
+        {d.cost_visible && w && <Metric tone="dark" label="Ganancia final" value={formatMoney((t.profit ?? 0) - w.profit_total - w.payroll_total, sym)}
+          hint={`Ganancia cobrada ${formatMoney(t.profit, sym)} − sacado de la ganancia ${formatMoney(w.profit_total, sym)}${w.payroll_total > 0 ? ` − salarios ${formatMoney(w.payroll_total, sym)}` : ''}`} />}
         <Metric label="Descuentos" value={formatMoney(t.discounts, sym)} />
       </div>
       {d.cost_visible && (
@@ -205,6 +206,24 @@ function SalesReportView({ range }: { range: DateRange }) {
                 { header: 'Monto', cell: (r) => <span className="font-semibold">{formatMoney(r.amount, sym)}</span>, align: 'right', mobile: 'value' },
               ]}
               footer={['Total', '', '', '', formatMoney(w.total, sym)]} />}
+        </Card>
+      )}
+
+      {w && w.payroll.length > 0 && (
+        <Card data-testid="payroll-list">
+          <div className="p-4 pb-0">
+            <SectionTitle aside={<span className="text-xs text-gray-500">El salario completo se resta de la ganancia · se entregó lo que quedó después de descontar</span>}>Salarios pagados</SectionTitle>
+          </div>
+          <DataTable rows={w.payroll} rowKey={(r) => r.id} columns={[
+            { header: 'Fecha', cell: (r) => <span className="whitespace-nowrap">{formatDateTime(r.at, store.timezone)}</span> },
+            { header: 'Empleado', cell: (r) => r.employee, mobile: 'title' },
+            { header: 'Días', cell: (r) => r.days, align: 'right' },
+            { header: 'Salario', cell: (r) => formatMoney(r.gross, sym), align: 'right' },
+            { header: 'Productos', cell: (r) => formatMoney(r.products, sym), align: 'right' },
+            { header: 'Dinero', cell: (r) => formatMoney(r.cash, sym), align: 'right' },
+            { header: 'Entregado', cell: (r) => <span className="font-semibold">{formatMoney(r.net, sym)}</span>, align: 'right', mobile: 'value' },
+          ]}
+          footer={['Total', '', '', formatMoney(w.payroll_total, sym), '', '', '']} />
         </Card>
       )}
 

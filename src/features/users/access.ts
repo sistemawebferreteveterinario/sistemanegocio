@@ -68,6 +68,7 @@ export const AREAS: AccessArea[] = [
     key: 'banks', title: 'Bancos', enter: { code: 'banks.view', label: 'Ver cuentas y movimientos' },
     actions: [{ code: 'banks.manage', label: 'Registrar depósitos, retiros y cuentas' }],
   },
+  { key: 'employees', title: 'Empleados', enter: { code: 'employees.manage', label: 'Asistencia, lo que llevan y sus pagos' }, actions: [] },
   { key: 'reports', title: 'Reportes', enter: { code: 'reports.view', label: 'Ver reportes' }, actions: [] },
   { key: 'audit', title: 'Bitácora', enter: { code: 'audit.view', label: 'Ver quién hizo qué' }, actions: [] },
   { key: 'settings', title: 'Configuración', enter: { code: 'settings.manage', label: 'Cambiar datos del negocio y parámetros' }, actions: [] },
