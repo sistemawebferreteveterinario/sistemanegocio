@@ -250,6 +250,7 @@ export type Database = {
           created_at: string
           client_op_id: string | null
           from_profit: boolean
+          reverses_id: number | null
         }
         Insert: {
           id?: never
@@ -264,6 +265,7 @@ export type Database = {
           created_at?: string
           client_op_id?: string | null
           from_profit?: boolean
+          reverses_id?: number | null
         }
         Update: {
           id?: number
@@ -278,8 +280,16 @@ export type Database = {
           created_at?: string
           client_op_id?: string | null
           from_profit?: boolean
+          reverses_id?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "cash_movements_reverses_id_fkey"
+            columns: ["reverses_id"]
+            isOneToOne: true
+            referencedRelation: "cash_movements"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "cash_movements_store_id_session_id_fkey"
             columns: ["store_id", "session_id"]
@@ -2581,6 +2591,7 @@ export type Database = {
       report_receivables: { Args: { p_store_id: string }; Returns: Json }
       report_sales: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
       reregister_customer_payment: { Args: { p_store_id: string; p_payment_id: string; p_client_op_id: string; p_amount: number; p_method: string; p_reference?: string; p_notes?: string; p_allocations?: Json; p_bank_account_id?: string }; Returns: Json }
+      return_cash_withdrawal: { Args: { p_store_id: string; p_movement_id: number; p_reason: string }; Returns: number }
       review_offline_op: { Args: { p_store_id: string; p_op_id: string; p_note: string }; Returns: Json }
       revoke_cash_open_permit: { Args: { p_store_id: string; p_permit_id: string }; Returns: undefined }
       revoke_pos_device: { Args: { p_store_id: string; p_device_id: string }; Returns: undefined }

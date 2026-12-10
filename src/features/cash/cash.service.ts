@@ -49,12 +49,17 @@ export async function fetchSession(id: string): Promise<SessionDetail> {
 
 export async function fetchMovements(sessionId: string) {
   const rows = unwrap(await getSupabase().from('cash_movements')
-    .select('id, movement_type, amount, description, reference_type, reference_id, created_by, created_at, from_profit')
+    .select('id, movement_type, amount, description, reference_type, reference_id, created_by, created_at, from_profit, reverses_id')
     .eq('session_id', sessionId).order('id'))
+  // Retiros ya devueltos a la caja (la devolución puede estar en otra caja).
+  const outIds = rows.filter((r) => r.movement_type === 'expense').map((r) => r.id)
+  const returned = new Set(outIds.length
+    ? unwrap(await getSupabase().from('cash_movements').select('reverses_id').in('reverses_id', outIds)).map((r) => r.reverses_id)
+    : [])
   const ids = [...new Set(rows.map((r) => r.created_by).filter((x): x is string => !!x))]
   const users = ids.length ? unwrap(await getSupabase().from('profiles').select('id, full_name, email').in('id', ids)) : []
   const name = new Map(users.map((u) => [u.id, u.full_name || u.email || '']))
-  return rows.map((r) => ({ ...r, amount: Number(r.amount), user_name: r.created_by ? name.get(r.created_by) ?? '' : '' }))
+  return rows.map((r) => ({ ...r, amount: Number(r.amount), returned: returned.has(r.id), user_name: r.created_by ? name.get(r.created_by) ?? '' : '' }))
 }
 export type CashMovement = Awaited<ReturnType<typeof fetchMovements>>[number]
 
@@ -96,6 +101,17 @@ export async function registerCashMovement(storeId: string, type: 'income' | 'ex
   })
   if (error) throw error
 }
+
+/** Devuelve a la caja un retiro hecho por error (solo el administrador; una vez). */
+export async function returnWithdrawal(storeId: string, movementId: number, reason: string) {
+  if (offlineSelling(storeId)) throw new AppError('Para devolver dinero a la caja necesita internet.')
+  const { error } = await getSupabase().rpc('return_cash_withdrawal', { p_store_id: storeId, p_movement_id: movementId, p_reason: reason })
+  if (error) throw error
+}
+
+/** Se puede devolver: dinero sacado a mano o adelanto a un empleado (no compras ni pagos). */
+export const isReturnable = (m: { movement_type: string; reference_type: string | null }) =>
+  m.movement_type === 'expense' && (m.reference_type === null || m.reference_type === 'employee_charge')
 
 export async function fetchAllRegisters(storeId: string) {
   return unwrap(await getSupabase().from('cash_registers').select('id, name, active').eq('store_id', storeId).order('name'))

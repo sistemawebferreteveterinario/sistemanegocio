@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, BarChart3, Boxes, Package, ReceiptText, Truck, Wallet, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, BarChart3, Boxes, Package, ReceiptText, Truck, Undo2, Wallet, type LucideIcon } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { ReturnWithdrawalDialog } from '@/features/cash/ReturnWithdrawalDialog'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Alert } from '@/components/ui/Alert'
@@ -91,6 +93,8 @@ const fileStamp = (r: DateRange) => (r.from === r.to ? r.from : `${r.from}_a_${r
 // ---------------------------------------------------------------------
 function SalesReportView({ range }: { range: DateRange }) {
   const store = useStore()
+  const { can } = useAuth()
+  const [returning, setReturning] = useState<{ id: number; amount: number; description: string | null } | null>(null)
   const sym = store.currency_symbol
   const ctx = useDocContext(periodLabel(range, store.timezone), fileStamp(range))
   const q = useQuery({ queryKey: ['report-sales', store.store_id, range.from, range.to], queryFn: () => fetchSalesReport(store.store_id, range.from, range.to) })
@@ -212,8 +216,11 @@ function SalesReportView({ range }: { range: DateRange }) {
                 { header: 'Se descontó de', cell: (r) => r.from_profit ? 'La ganancia' : 'Lo vendido' },
                 { header: 'Lo sacó', cell: (r) => r.cashier ?? '—' },
                 { header: 'Monto', cell: (r) => <span className="font-semibold">{formatMoney(r.amount, sym)}</span>, align: 'right', mobile: 'value' },
+                ...(can('cash.manage') ? [{ header: '', align: 'right' as const, cell: (r: (typeof w.list)[number]) => (
+                  <Button size="sm" variant="ghost" title="Devolver este dinero a la caja" aria-label={`Devolver a la caja ${r.description ?? ''}`} data-testid="return-withdrawal"
+                    icon={<Undo2 className="size-4 text-emerald-700" />} onClick={() => setReturning(r)}>Devolver</Button>) }] : []),
               ]}
-              footer={['Total', '', '', '', formatMoney(w.total, sym)]} />}
+              footer={can('cash.manage') ? ['Total', '', '', '', formatMoney(w.total, sym), ''] : ['Total', '', '', '', formatMoney(w.total, sym)]} />}
         </Card>
       )}
 
@@ -251,6 +258,7 @@ function SalesReportView({ range }: { range: DateRange }) {
             ]}
             footer={['Total', '', '', '', '', formatMoney(d.collections.total, sym)]} />}
       </Card>
+      {returning && <ReturnWithdrawalDialog storeId={store.store_id} currency={sym} movement={returning} onClose={() => setReturning(null)} />}
     </div>
   )
 }
