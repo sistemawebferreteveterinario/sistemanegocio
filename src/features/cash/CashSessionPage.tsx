@@ -43,22 +43,22 @@ export function CashSessionPage() {
           {movs.isLoading ? <Spinner className="m-6" /> : movs.error ? <Alert tone="error" className="m-4">{toUserMessage(movs.error)}</Alert> : (
             <TableWrap>
               <Table>
-                <thead><tr><Th>Hora</Th><Th>Tipo</Th><Th>Detalle</Th><Th>Usuario</Th><Th className="text-right">Monto</Th><Th /></tr></thead>
+                <thead><tr><Th>Hora</Th><Th>Tipo</Th><Th>Detalle</Th><Th className="hidden 2xl:table-cell">Usuario</Th><Th className="text-right">Monto</Th><Th /></tr></thead>
                 <tbody>
-                  <Tr><Td className="text-gray-600">{formatDateTime(d.opened_at, store.timezone)}</Td><Td>Fondo inicial</Td><Td>{d.notes ?? ''}</Td><Td>{d.opened_by_name}</Td><Td className="text-right tabular">{formatMoney(d.opening_amount, sym)}</Td><Td /></Tr>
+                  <Tr><Td className="w-28 text-xs text-gray-600">{formatDateTime(d.opened_at, store.timezone)}</Td><Td>Fondo inicial</Td><Td>{d.notes ?? ''}</Td><Td className="hidden 2xl:table-cell">{d.opened_by_name}</Td><Td className="whitespace-nowrap text-right tabular">{formatMoney(d.opening_amount, sym)}</Td><Td /></Tr>
                   {movs.data?.map((m) => {
                     const href = refLink(m)
                     return (
                       <Tr key={m.id} className={m.returned ? 'opacity-60' : undefined}>
-                        <Td className="whitespace-nowrap text-gray-600">{formatDateTime(m.created_at, store.timezone)}</Td>
+                        <Td className="w-28 text-xs text-gray-600">{formatDateTime(m.created_at, store.timezone)}</Td>
                         <Td className="whitespace-nowrap">{MOVEMENT_LABEL[m.movement_type] ?? m.movement_type} {m.returned && <Badge tone="neutral">Devuelto</Badge>}</Td>
-                        <Td>{href ? <Link to={href} className="hover:underline">{m.description}</Link> : m.description}</Td>
-                        <Td className="text-gray-600">{m.user_name}</Td>
+                        <Td className="min-w-40">{href ? <Link to={href} className="hover:underline">{m.description}</Link> : m.description}</Td>
+                        <Td className="hidden text-gray-600 2xl:table-cell">{m.user_name}</Td>
                         <Td className={cn('whitespace-nowrap text-right font-medium tabular', m.amount < 0 && 'text-red-600', m.returned && 'line-through')}>{formatMoney(m.amount, sym)}</Td>
                         <Td className="whitespace-nowrap text-right">
                           {!m.returned && isReturnable(m) && can('cash.manage') && (
                             <Button size="sm" variant="ghost" title="Devolver este dinero a la caja" aria-label={`Devolver a la caja ${m.description ?? ''}`} data-testid="return-withdrawal"
-                              icon={<Undo2 className="size-4 text-emerald-700" />} onClick={() => setReturning(m)}>Devolver</Button>
+                              icon={<Undo2 className="size-4 text-emerald-700" />} onClick={() => setReturning(m)}><span className="hidden xl:inline">Devolver</span></Button>
                           )}
                         </Td>
                       </Tr>

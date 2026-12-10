@@ -183,7 +183,7 @@ export function ProductsPage() {
                 <thead>
                   <tr>
                     <Th>Producto</Th>
-                    <Th className="hidden lg:table-cell">Categoría</Th>
+                    <Th className={showCost ? "hidden 2xl:table-cell" : "hidden lg:table-cell"}>Categoría</Th>
                     <Th className="text-right">Existencia</Th>
                     <Th className="text-right">Precio</Th>
                     {showCost && <Th className="hidden text-right md:table-cell">Costo prom.</Th>}
@@ -204,7 +204,7 @@ export function ProductsPage() {
                           </div>
                         </div>
                       </Td>
-                      <Td className="hidden text-gray-600 lg:table-cell">
+                      <Td className={showCost ? "hidden text-gray-600 2xl:table-cell" : "hidden text-gray-600 lg:table-cell"}>
                         {p.parent_category_name ? `${p.parent_category_name} › ` : ''}{p.category_name ?? '—'}
                       </Td>
                       <Td className="text-right tabular">
