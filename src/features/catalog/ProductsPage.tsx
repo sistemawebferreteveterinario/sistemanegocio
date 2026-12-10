@@ -1,7 +1,7 @@
-import { useDeferredValue, useMemo } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { AlertTriangle, ChevronLeft, ChevronRight, Package, Plus, Search } from 'lucide-react'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, Package, Pencil, Plus, Search } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -15,12 +15,16 @@ import { useAuth, useStore } from '@/features/auth/useAuth'
 import { useListState } from '@/lib/useListState'
 import { toUserMessage } from '@/lib/errors'
 import { formatMoney, formatQty } from '@/lib/format'
-import { fetchAllProducts, fetchProducts, flattenCategories, type ProductFilters } from './catalog.service'
+import { changeProductBaseUnit, fetchAllProducts, fetchProducts, flattenCategories, type ProductFilters, type ProductListRow, type UnitRow } from './catalog.service'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { useToast } from '@/components/ui/toastContext'
+import { useSafeMutation } from '@/lib/useSafeMutation'
+import { ProfitCells, QuickEditRow } from './QuickEditRow'
 import { ExportButtons } from '@/features/reports/export/ExportButtons'
 import { useDocContext } from '@/features/reports/export/useDocContext'
 import { catalogDoc } from '@/features/reports/export/catalogDocs'
 import { todayIn } from '@/features/customers/shared'
-import { catalogKeys, useCategories, useProductThumbs } from './hooks'
+import { catalogKeys, useCategories, useProductThumbs, useUnits } from './hooks'
 import { ProductThumb } from './ProductThumb'
 import { CatalogTabs } from './CatalogTabs'
 
@@ -38,6 +42,25 @@ export function ProductsPage() {
   const [page, setPage] = useListState('productos.pagina', 0)
   const deferredSearch = useDeferredValue(search)
   const showCost = can('products.view_cost')
+  const canManage = can('products.manage')
+  const [editMode, setEditMode] = useListState('productos.editar', false)
+  const quick = editMode && canManage
+  const units = useUnits(store.store_id)
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [unitChange, setUnitChange] = useState<{ row: ProductListRow; unit: UnitRow } | null>(null)
+  const changeUnit = useSafeMutation({
+    mutationFn: (c: { row: ProductListRow; unit: UnitRow }) => changeProductBaseUnit(store.store_id, c.row.id as string, c.unit.id, c.unit.allows_fraction),
+    onSuccess: (_d, c) => {
+      toast.success(`«${c.row.name}» ahora se vende por ${c.unit.name.toLowerCase()}.`)
+      setUnitChange(null)
+      void qc.invalidateQueries({ queryKey: catalogKeys.products(store.store_id) })
+      void qc.invalidateQueries({ queryKey: catalogKeys.product(store.store_id, c.row.id as string) })
+      void qc.invalidateQueries({ queryKey: catalogKeys.presentations(c.row.id as string) })
+      void qc.invalidateQueries({ queryKey: ['pos-products', store.store_id] })
+    },
+    onError: (e) => { toast.error(toUserMessage(e)); setUnitChange(null) },
+  })
 
   const categoryIds = useMemo(() => {
     if (!categoryId) return null
@@ -103,7 +126,21 @@ export function ProductsPage() {
             Solo bajo mínimo
           </label>
         </div>
-        <div className="mt-3 flex justify-end" data-testid="products-export"><ExportButtons build={exportDoc} /></div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          {canManage ? (
+            <Button size="sm" variant={quick ? 'dark' : 'secondary'} data-testid="quick-edit-toggle"
+              icon={quick ? <Check className="size-4" /> : <Pencil className="size-4" />} onClick={() => setEditMode(!quick)}>
+              {quick ? 'Terminar edición' : 'Editar precios en la lista'}
+            </Button>
+          ) : <span />}
+          <div data-testid="products-export"><ExportButtons build={exportDoc} /></div>
+        </div>
+        {quick && (
+          <p className="mt-3 rounded-md bg-mist px-3 py-2 text-xs text-graphite">
+            Escriba el costo o el precio y pulse Enter (o cambie de casilla): se guarda solo y queda en la bitácora. Esc deshace.
+            Los precios son por unidad base; las demás presentaciones se cambian en la ficha del producto.
+          </p>
+        )}
       </Card>
 
       <Card>
@@ -122,6 +159,27 @@ export function ProductsPage() {
           <>
             <TableWrap>
               <Table>
+                {quick ? (
+                  <>
+                    <thead>
+                      <tr>
+                        <Th>Producto</Th>
+                        <Th>Unidad</Th>
+                        <Th className="text-right">Existencia</Th>
+                        {showCost && <Th className="text-right">Costo</Th>}
+                        <Th className="text-right">Precio</Th>
+                        {showCost && <Th className="text-right">Ganancia</Th>}
+                        {showCost && <Th className="text-right">%</Th>}
+                      </tr>
+                    </thead>
+                    <tbody className={products.isFetching ? 'opacity-80' : undefined}>
+                      {products.data?.rows.map((p) => (
+                        <QuickEditRow key={p.id} storeId={store.store_id} row={p} units={units.data ?? []} showCost={showCost} currency={store.currency_symbol}
+                          thumb={p.image_path ? thumbs[p.image_path] : undefined} onUnitChange={(row, unit) => setUnitChange({ row, unit })} />
+                      ))}
+                    </tbody>
+                  </>
+                ) : (<>
                 <thead>
                   <tr>
                     <Th>Producto</Th>
@@ -129,6 +187,8 @@ export function ProductsPage() {
                     <Th className="text-right">Existencia</Th>
                     <Th className="text-right">Precio</Th>
                     {showCost && <Th className="hidden text-right md:table-cell">Costo prom.</Th>}
+                    {showCost && <Th className="hidden text-right xl:table-cell">Ganancia</Th>}
+                    {showCost && <Th className="hidden text-right xl:table-cell">%</Th>}
                     <Th className="hidden sm:table-cell">Estado</Th>
                   </tr>
                 </thead>
@@ -162,10 +222,12 @@ export function ProductsPage() {
                         <span className="text-xs text-gray-500"> /{p.base_unit_symbol}</span>
                       </Td>
                       {showCost && <Td className="hidden text-right tabular text-gray-600 md:table-cell">{formatMoney(p.avg_cost, store.currency_symbol)}</Td>}
+                      {showCost && <ProfitCells price={p.base_price === null ? null : Number(p.base_price)} cost={p.avg_cost === null ? null : Number(p.avg_cost)} currency={store.currency_symbol} className="hidden xl:table-cell" />}
                       <Td className="hidden sm:table-cell">{p.active ? <Badge tone="success">Activo</Badge> : <Badge tone="danger">Inactivo</Badge>}</Td>
                     </Tr>
                   ))}
                 </tbody>
+                </>)}
               </Table>
             </TableWrap>
             <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 text-sm text-gray-600">
@@ -179,6 +241,15 @@ export function ProductsPage() {
           </>
         )}
       </Card>
+      <ConfirmDialog
+        open={!!unitChange}
+        title={`¿Vender «${unitChange?.row.name ?? ''}» por ${unitChange?.unit.name.toLowerCase() ?? ''}?`}
+        message={unitChange ? `La existencia se queda con el mismo número: ${formatQty(unitChange.row.quantity)} ${unitChange.row.base_unit_symbol} pasan a ser ${formatQty(unitChange.row.quantity)} ${unitChange.unit.symbol}. ${unitChange.unit.allows_fraction ? 'Se podrá vender con decimales.' : 'Solo cantidades enteras.'} El precio no cambia.` : ''}
+        confirmLabel="Cambiar unidad"
+        loading={changeUnit.isPending}
+        onConfirm={() => unitChange && changeUnit.mutate(unitChange)}
+        onCancel={() => setUnitChange(null)}
+      />
     </>
   )
 }

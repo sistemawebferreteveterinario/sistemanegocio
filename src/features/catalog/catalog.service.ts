@@ -295,6 +295,13 @@ export async function changeProductBaseUnit(storeId: string, productId: string, 
   if (error) throw error
 }
 
+/** Cambia solo el precio de una presentación (queda en el historial de precios). */
+export async function setPresentationPrice(productUnitId: string, price: number): Promise<void> {
+  const { data, error } = await getSupabase().from('product_units').update({ price }).eq('id', productUnitId).select('id')
+  if (error) throw error
+  if (!data?.length) throw new AppError('No tiene permiso para cambiar precios.')
+}
+
 export async function addPresentation(storeId: string, productId: string, p: NewPresentation & { factor: number }): Promise<void> {
   const { error } = await getSupabase().from('product_units').insert({
     store_id: storeId,
