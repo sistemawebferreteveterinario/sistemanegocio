@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
 import { Boxes, Camera, History, ImagePlus, Package, Pencil, Plus, Power, Save, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react'
@@ -26,7 +26,7 @@ import { ChangeCostDialog } from './ChangeCostDialog'
 import { KardexTable } from '@/features/inventory/KardexTable'
 import {
   fetchKardex, fetchPresentations, fetchPriceHistory, fetchProduct, flattenCategories, productImageUrl, removeProductImage,
-  setProductActive, updateProduct, uploadProductImage, type PresentationRow,
+  changeProductBaseUnit, deleteProduct, deleteProductUnit, setProductActive, updateProduct, uploadProductImage, type PresentationRow,
 } from './catalog.service'
 import { catalogKeys, useCategories, useSupplierOptions, useUnits } from './hooks'
 import { PresentationDialog } from './PresentationDialog'
@@ -34,6 +34,7 @@ import { breakdown, inPresentation, pricePerBase } from './unitMath'
 import { useScanHandler } from '@/features/scanner/scanContext'
 import { beep } from '@/features/scanner/feedback'
 import { BackLink } from '@/components/ui/BackLink'
+import { canGoBack } from '@/lib/history'
 
 type ProductData = Awaited<ReturnType<typeof fetchProduct>>
 
@@ -57,7 +58,22 @@ export function ProductDetailPage() {
   const [adjusting, setAdjusting] = useState<false | 'quick' | 'full'>(false)
   const [confirmToggle, setConfirmToggle] = useState(false)
   const [changingCost, setChangingCost] = useState(false)
+  const [deletingPres, setDeletingPres] = useState<PresentationRow | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const canManage = can('products.manage')
+
+  const removePres = useSafeMutation({
+    mutationFn: (pu: PresentationRow) => deleteProductUnit(store.store_id, pu.id),
+    onSuccess: () => {
+      toast.success('Presentación eliminada.')
+      setDeletingPres(null)
+      void qc.invalidateQueries({ queryKey: catalogKeys.presentations(id) })
+      void qc.invalidateQueries({ queryKey: catalogKeys.product(store.store_id, id) })
+      void qc.invalidateQueries({ queryKey: catalogKeys.products(store.store_id) })
+      void qc.invalidateQueries({ queryKey: ['pos-products', store.store_id] })
+    },
+    onError: (e) => { toast.error(toUserMessage(e)); setDeletingPres(null) },
+  })
 
   const toggle = useSafeMutation({
     mutationFn: () => setProductActive(id, !product.data?.active),
@@ -175,6 +191,7 @@ export function ProductDetailPage() {
                         {p.track_inventory && <Td className="hidden text-right tabular text-gray-600 sm:table-cell">{formatQty(inPresentation(qty, Number(x.factor)), 2)}</Td>}
                         <Td className="text-right">
                           {canManage && baseUnit && <Button size="sm" variant="ghost" aria-label={`Editar ${x.name}`} icon={<Pencil className="size-3.5" />} onClick={() => setPresDialog({ p: x })} />}
+                          {canManage && !x.is_base && <Button size="sm" variant="ghost" aria-label={`Eliminar ${x.name}`} data-testid="delete-presentation" icon={<Trash2 className="size-3.5 text-red-600" />} onClick={() => setDeletingPres(x)} />}
                         </Td>
                       </Tr>
                     ))}
@@ -232,6 +249,11 @@ export function ProductDetailPage() {
               {p.active ? 'Desactivar producto' : 'Activar producto'}
             </Button>
           )}
+          {canManage && (
+            <Button variant="ghost" className="w-full text-red-700 hover:bg-red-50" icon={<Trash2 className="size-4" />} data-testid="delete-product" onClick={() => setDeleting(true)}>
+              Eliminar producto
+            </Button>
+          )}
         </div>
       </div>
 
@@ -248,13 +270,28 @@ export function ProductDetailPage() {
           onClose={() => setPresDialog(null)}
         />
       )}
-      {editing && <ProductEditDialog product={p} storeId={store.store_id} onClose={() => setEditing(false)} />}
+      {editing && <ProductEditDialog product={p} storeId={store.store_id} baseAllowsFraction={!!basePres?.allows_fraction} onClose={() => setEditing(false)} />}
       {changingCost && p.avg_cost !== null && (
         <ChangeCostDialog storeId={store.store_id} productId={id} name={p.name ?? ''} currentCost={Number(p.avg_cost)} basePrice={Number(p.base_price)}
           baseSymbol={p.base_unit_symbol ?? ''} presentations={activePres} currency={sym} onClose={() => setChangingCost(false)} />
       )}
       {adjusting && (
         <AdjustStockDialog storeId={store.store_id} quick={adjusting === 'quick'} product={{ id, name: p.name ?? '', quantity: qty, base_unit_symbol: p.base_unit_symbol ?? '' }} onClose={() => setAdjusting(false)} />
+      )}
+      <ConfirmDialog
+        open={!!deletingPres}
+        title={`¿Eliminar la presentación «${deletingPres?.name ?? ''}»?`}
+        message="Ya no se podrá vender ni comprar en esta presentación. Las ventas pasadas no cambian y el inventario sigue igual."
+        tone="danger"
+        confirmLabel="Eliminar presentación"
+        loading={removePres.isPending}
+        onConfirm={() => deletingPres && removePres.mutate(deletingPres)}
+        onCancel={() => setDeletingPres(null)}
+      />
+      {deleting && (
+        <DeleteProductDialog storeId={store.store_id} productId={id} name={p.name ?? ''}
+          stock={p.track_inventory && qty !== 0 ? `${formatQty(qty)} ${p.base_unit_symbol ?? ''}` : null}
+          onClose={() => setDeleting(false)} />
       )}
       <ConfirmDialog
         open={confirmToggle}
@@ -351,10 +388,18 @@ function ProductImage({ storeId, product, canManage }: { storeId: string; produc
   )
 }
 
-function ProductEditDialog({ product, storeId, onClose }: { product: ProductData; storeId: string; onClose: () => void }) {
+function ProductEditDialog({ product, storeId, baseAllowsFraction, onClose }: {
+  product: ProductData; storeId: string; baseAllowsFraction: boolean; onClose: () => void
+}) {
   const toast = useToast()
   const qc = useQueryClient()
   const { can } = useAuth()
+  const units = useUnits(storeId)
+  const [unitId, setUnitId] = useState(product.base_unit_id ?? '')
+  const [fraction, setFraction] = useState(baseAllowsFraction)
+  const unit = units.data?.find((u) => u.id === unitId)
+  const unitChanged = unitId !== product.base_unit_id
+  const baseChanged = unitChanged || fraction !== baseAllowsFraction
   const categories = useCategories(storeId)
   const suppliers = useSupplierOptions(storeId, can('suppliers.view'))
   const [name, setName] = useState(product.name ?? '')
@@ -373,11 +418,11 @@ function ProductEditDialog({ product, storeId, onClose }: { product: ProductData
     mutationFn: () => updateProduct(product.id as string, {
       name, sku, barcode, description, category_id: categoryId, supplier_id: supplierId,
       base_unit_id: product.base_unit_id as string, min_stock: parseDecimal(minStock) ?? 0, track_inventory: track, active: product.active ?? true,
-    }),
+    }).then(() => baseChanged ? changeProductBaseUnit(storeId, product.id as string, unitId, fraction) : undefined),
     onSuccess: () => {
       toast.success('Producto actualizado.')
-      void qc.invalidateQueries({ queryKey: catalogKeys.product(storeId, product.id as string) })
-      void qc.invalidateQueries({ queryKey: catalogKeys.products(storeId) })
+      // La unidad base afecta al producto, sus presentaciones, el punto de venta y el kardex.
+      void qc.invalidateQueries()
       onClose()
     },
   })
@@ -387,6 +432,8 @@ function ProductEditDialog({ product, storeId, onClose }: { product: ProductData
     if (!/^[A-Za-z0-9._-]{1,40}$/.test(sku.trim())) return setError('Código (SKU) no válido.')
     if (barcode.trim() && !/^[A-Za-z0-9-]{4,64}$/.test(barcode.trim())) return setError('Código de barras no válido.')
     if (!isValidAmount(parseDecimal(minStock) ?? 0, 4)) return setError('Existencia mínima no válida.')
+    if (!unit) return setError('Elija la unidad base.')
+    if (fraction && !unit.allows_fraction) return setError(`La unidad ${unit.name} no admite decimales.`)
     setError(null)
     save.mutate()
   }
@@ -419,12 +466,81 @@ function ProductEditDialog({ product, storeId, onClose }: { product: ProductData
           {suppliers.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </SelectField>
         <TextField label={`Existencia mínima (${product.base_unit_symbol})`} inputMode="decimal" value={minStock} onChange={(e) => setMinStock(e.target.value)} />
-        <TextField label="Unidad base" value={`${product.base_unit_name} (${product.base_unit_symbol})`} disabled hint="No se cambia: el inventario y las presentaciones dependen de ella." />
+        <div className="space-y-2">
+          <SelectField label="Unidad base (cómo se vende y se cuenta)" value={unitId} data-testid="base-unit"
+            onChange={(e) => {
+              setUnitId(e.target.value)
+              const u = units.data?.find((x) => x.id === e.target.value)
+              setFraction(!!u?.allows_fraction)
+            }}>
+            {(units.data ?? []).filter((u) => u.active || u.id === product.base_unit_id).map((u) => (
+              <option key={u.id} value={u.id}>{u.name} ({u.symbol})</option>
+            ))}
+          </SelectField>
+          <label className={`flex items-center gap-2 text-sm ${unit?.allows_fraction ? '' : 'text-gray-400'}`}>
+            <input type="checkbox" className="size-4 accent-ink" data-testid="base-fraction" checked={fraction}
+              disabled={!unit?.allows_fraction} onChange={(e) => setFraction(e.target.checked)} />
+            Permite decimales (ej. 1.5 {unit?.symbol ?? ''})
+          </label>
+        </div>
+        {baseChanged && (
+          <Alert tone="warning" className="sm:col-span-2">
+            {unitChanged
+              ? <>La existencia se queda con el mismo número: {formatQty(Number(product.quantity ?? 0))} {product.base_unit_symbol} pasan a ser {formatQty(Number(product.quantity ?? 0))} {unit?.symbol}. La presentación base se llamará «{unit?.name}». Revise el precio después de guardar.</>
+              : fraction ? <>Desde ahora se podrá vender con decimales (por ejemplo 1.5 {unit?.symbol}).</> : <>Desde ahora solo se venderán cantidades enteras.</>}
+          </Alert>
+        )}
         <TextAreaField label="Descripción" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} containerClassName="sm:col-span-2" />
         <label className="flex items-center gap-2 text-sm sm:col-span-2">
           <input type="checkbox" className="size-4 accent-ink" checked={track} onChange={(e) => setTrack(e.target.checked)} />
           Controlar inventario
         </label>
+      </div>
+    </Dialog>
+  )
+}
+
+function DeleteProductDialog({ storeId, productId, name, stock, onClose }: {
+  storeId: string; productId: string; name: string; stock: string | null; onClose: () => void
+}) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const navigate = useNavigate()
+  const [reason, setReason] = useState('')
+  const del = useSafeMutation({
+    mutationFn: () => deleteProduct(storeId, productId, reason),
+    onSuccess: () => {
+      toast.success(`«${name}» eliminado.`)
+      void qc.invalidateQueries()
+      // Vuelve a la lista como «Volver» (conserva búsqueda y posición).
+      if (canGoBack()) navigate(-1)
+      else navigate('/productos', { replace: true })
+    },
+  })
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      busy={del.isPending}
+      title="¿Eliminar este producto?"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+          <Button variant="danger" loading={del.isPending} icon={<Trash2 className="size-4" />} data-testid="delete-product-confirm" onClick={() => del.mutate()}>Eliminar</Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {del.error && <Alert tone="error">{toUserMessage(del.error)}</Alert>}
+        <p className="text-sm text-graphite">
+          <span className="font-semibold">{name}</span> desaparecerá de Productos y del punto de venta. Las ventas, compras y el kardex
+          de este producto se conservan.
+        </p>
+        {stock && (
+          <Alert tone="warning">Tiene {stock} en existencia: el inventario quedará en 0 y se anotará en el kardex.</Alert>
+        )}
+        <p className="text-xs text-gray-500">Si solo quiere dejar de venderlo por un tiempo, use «Desactivar producto».</p>
+        <TextField label="Motivo (opcional)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Ej.: producto repetido" />
       </div>
     </Dialog>
   )

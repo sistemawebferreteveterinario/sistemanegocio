@@ -167,6 +167,7 @@ export async function fetchPresentations(productId: string) {
       .from('product_units')
       .select('id, unit_id, name, factor, price, allows_fraction, is_base, barcode, active, sort_order')
       .eq('product_id', productId)
+      .is('deleted_at', null)
       .order('is_base', { ascending: false })
       .order('sort_order'),
   )
@@ -272,6 +273,26 @@ export async function setProductActive(id: string, active: boolean): Promise<voi
   const { data, error } = await getSupabase().from('products').update({ active }).eq('id', id).select('id')
   if (error) throw error
   if (!data?.length) throw new AppError('No tiene permiso para modificar el producto.')
+}
+
+/** Elimina el producto (queda en ventas y kardex; su existencia pasa a 0). */
+export async function deleteProduct(storeId: string, productId: string, reason: string): Promise<void> {
+  const { error } = await getSupabase().rpc('delete_product', { p_store_id: storeId, p_product_id: productId, p_reason: reason.trim() })
+  if (error) throw error
+}
+
+/** Elimina una presentación que no sea la base. */
+export async function deleteProductUnit(storeId: string, productUnitId: string): Promise<void> {
+  const { error } = await getSupabase().rpc('delete_product_unit', { p_store_id: storeId, p_product_unit_id: productUnitId })
+  if (error) throw error
+}
+
+/** Cambia la unidad base y si admite decimales; la cantidad en existencia no cambia. */
+export async function changeProductBaseUnit(storeId: string, productId: string, unitId: string, allowsFraction: boolean): Promise<void> {
+  const { error } = await getSupabase().rpc('change_product_base_unit', {
+    p_store_id: storeId, p_product_id: productId, p_unit_id: unitId, p_allows_fraction: allowsFraction,
+  })
+  if (error) throw error
 }
 
 export async function addPresentation(storeId: string, productId: string, p: NewPresentation & { factor: number }): Promise<void> {

@@ -25,7 +25,7 @@ export async function resolveCode(storeId: string, code: string): Promise<CodeMa
   const supa = getSupabase()
   const [units, products] = await Promise.all([
     supa.from('product_units').select('id, product_id, active, products(name, active)').eq('store_id', storeId).eq('barcode', c).limit(1),
-    supa.from('products').select('id, name, barcode, sku, active').eq('store_id', storeId).or(`barcode.eq.${c},sku.eq.${c}`).limit(5),
+    supa.from('products').select('id, name, barcode, sku, active').eq('store_id', storeId).is('deleted_at', null).or(`barcode.eq.${c},sku.eq.${c}`).limit(5),
   ])
   const u = unwrap(units)[0]
   if (u) {

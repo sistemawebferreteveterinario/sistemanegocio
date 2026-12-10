@@ -1432,6 +1432,7 @@ export type Database = {
           created_by: string | null
           updated_at: string
           updated_by: string | null
+          deleted_at: string | null
         }
         Insert: {
           id?: string
@@ -1450,6 +1451,7 @@ export type Database = {
           created_by?: string | null
           updated_at?: string
           updated_by?: string | null
+          deleted_at?: string | null
         }
         Update: {
           id?: string
@@ -1468,6 +1470,7 @@ export type Database = {
           created_by?: string | null
           updated_at?: string
           updated_by?: string | null
+          deleted_at?: string | null
         }
         Relationships: [
           {
@@ -1506,6 +1509,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
           client_op_id: string | null
+          deleted_at: string | null
         }
         Insert: {
           id?: string
@@ -1526,6 +1530,7 @@ export type Database = {
           updated_at?: string
           updated_by?: string | null
           client_op_id?: string | null
+          deleted_at?: string | null
         }
         Update: {
           id?: string
@@ -1546,6 +1551,7 @@ export type Database = {
           updated_at?: string
           updated_by?: string | null
           client_op_id?: string | null
+          deleted_at?: string | null
         }
         Relationships: [
           {
@@ -2550,6 +2556,7 @@ export type Database = {
       cash_open_permits_overview: { Args: { p_store_id: string }; Returns: Json }
       cash_open_status: { Args: { p_store_id: string }; Returns: Json }
       cash_withdrawals: { Args: { p_store_id: string; p_from: string; p_to: string }; Returns: Json }
+      change_product_base_unit: { Args: { p_store_id: string; p_product_id: string; p_unit_id: string; p_allows_fraction: boolean }; Returns: undefined }
       close_cash_session: { Args: { p_session_id: string; p_counted_amount: number; p_notes?: string }; Returns: Json }
       configure_pos_device: { Args: { p_store_id: string; p_device_id: string; p_name: string; p_register_id: string; p_series: string }; Returns: undefined }
       correct_customer_payment: { Args: { p_store_id: string; p_payment_id: string; p_client_op_id: string; p_amount: number; p_method: string; p_reason: string; p_bank_account_id?: string; p_reference?: string }; Returns: Json }
@@ -2558,6 +2565,8 @@ export type Database = {
       create_sale: { Args: { p_store_id: string; p_client_op_id: string; p_items: Json; p_payments?: Json; p_customer_id?: string; p_global_discount?: number; p_cash_received?: number; p_due_date?: string; p_notes?: string; p_credit_override?: boolean; p_customer_label?: string }; Returns: Json }
       customer_sales_items: { Args: { p_store_id: string; p_customer_id: string; p_sale_ids?: string[]; p_only_credit?: boolean }; Returns: Json }
       dashboard_summary: { Args: { p_store_id: string; p_date?: string }; Returns: Json }
+      delete_product: { Args: { p_store_id: string; p_product_id: string; p_reason?: string }; Returns: undefined }
+      delete_product_unit: { Args: { p_store_id: string; p_product_unit_id: string }; Returns: undefined }
       deposit_cash_to_bank: { Args: { p_store_id: string; p_account_id: string; p_amount: number; p_description: string; p_client_op_id: string }; Returns: number }
       device_snapshot: { Args: { p_store_id: string; p_device_token: string }; Returns: Json }
       edit_sale: { Args: { p_store_id: string; p_sale_id: string; p_client_op_id: string; p_reason: string; p_items: Json; p_payments?: Json; p_customer_id?: string; p_sale_date?: string; p_due_date?: string; p_notes?: string; p_credit_override?: boolean }; Returns: Json }
