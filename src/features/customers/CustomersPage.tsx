@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from 'react'
+import { useDeferredValue } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Search, UserPlus, Users } from 'lucide-react'
@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { SelectField, TextField } from '@/components/ui/Field'
 import { Table, TableWrap, Td, Th, Tr } from '@/components/ui/Table'
 import { useAuth, useStore } from '@/features/auth/useAuth'
+import { useListState } from '@/lib/useListState'
 import { toUserMessage } from '@/lib/errors'
 import { formatMoney } from '@/lib/format'
 import { customerKeys, fetchCustomers, type CustomerFilters } from './customers.service'
@@ -24,10 +25,10 @@ export function CustomersPage() {
   const { can } = useAuth()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const [search, setSearch] = useState('')
-  const [status, setStatus] = useState<CustomerFilters['status']>('active')
-  const [debt, setDebt] = useState<CustomerFilters['debt']>('all')
-  const [page, setPage] = useState(0)
+  const [search, setSearch] = useListState('clientes.buscar', '')
+  const [status, setStatus] = useListState<CustomerFilters['status']>('clientes.estado', 'active')
+  const [debt, setDebt] = useListState<CustomerFilters['debt']>('clientes.deuda', 'all')
+  const [page, setPage] = useListState('clientes.pagina', 0)
   const deferred = useDeferredValue(search)
   const creating = params.get('nuevo') === '1' && can('customers.manage')
   const filters: CustomerFilters = { search: deferred, status, debt, page, pageSize: PAGE_SIZE }

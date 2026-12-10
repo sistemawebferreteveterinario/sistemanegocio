@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { ArrowLeft, Boxes, Camera, History, ImagePlus, Package, Pencil, Plus, Power, Save, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react'
+import { Boxes, Camera, History, ImagePlus, Package, Pencil, Plus, Power, Save, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react'
 import { PhotoDialog } from './photo/PhotoDialog'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
@@ -33,6 +33,7 @@ import { PresentationDialog } from './PresentationDialog'
 import { breakdown, inPresentation, pricePerBase } from './unitMath'
 import { useScanHandler } from '@/features/scanner/scanContext'
 import { beep } from '@/features/scanner/feedback'
+import { BackLink } from '@/components/ui/BackLink'
 
 type ProductData = Awaited<ReturnType<typeof fetchProduct>>
 
@@ -83,12 +84,12 @@ export function ProductDetailPage() {
 
   return (
     <>
+      <BackLink fallback="/productos" label="Volver a Productos" />
       <PageHeader
         title={p.name ?? ''}
         description={<>{p.sku}{p.barcode ? ` · ${p.barcode}` : ''}{p.category_name ? ` · ${p.parent_category_name ? `${p.parent_category_name} › ` : ''}${p.category_name}` : ''}</>}
         actions={
           <>
-            <Link to="/productos"><Button variant="secondary" icon={<ArrowLeft className="size-4" />}>Catálogo</Button></Link>
             {canManage && <Button variant="secondary" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Editar</Button>}
             {can('inventory.adjust') && p.track_inventory && <Button icon={<SlidersHorizontal className="size-4" />} onClick={() => setAdjusting('full')}>Ajustar inventario</Button>}
           </>

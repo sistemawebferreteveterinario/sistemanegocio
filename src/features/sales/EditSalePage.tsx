@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, CalendarClock, Lock, Minus, PackagePlus, Plus, Search, ShieldCheck, Trash2, Undo2 } from 'lucide-react'
+import { ArrowRight, CalendarClock, Lock, Minus, PackagePlus, Plus, Search, ShieldCheck, Trash2, Undo2 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -22,6 +22,7 @@ import { cashKey } from '@/features/pos/shared'
 import { round2, round4, type PayMode } from '@/features/pos/cart'
 import { fetchMyCashSession, fetchPosCustomer, searchPosProducts, type PosCustomer, type PosProduct } from '@/features/pos/pos.service'
 import { editSale, fetchSale, fetchUnitFlags, PAYMENT_LABEL, type SaleDetail } from './sales.service'
+import { BackLink } from '@/components/ui/BackLink'
 import {
   EDIT_WINDOW_DAYS, editLineTotal, editTotal, hasChanges, isoToLocalInput, keptDiscount, lineProblem, localInputToIso, toRpcItems, withinEditWindow,
   type EditLine,
@@ -52,7 +53,7 @@ export function EditSalePage() {
   if (sale.error || !s) return <Alert tone="error">{toUserMessage(sale.error)}</Alert>
   if (extra.error || !extra.data) return <Alert tone="error">{toUserMessage(extra.error)}</Alert>
 
-  const back = <Link to={`/ventas/${s.id}`} className="mb-3 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-ink"><ArrowLeft className="size-4" /> Venta {s.invoice_code}</Link>
+  const back = <BackLink fallback={`/ventas/${s.id}`} label={`Volver a la venta ${s.invoice_code}`} />
   const block = s.status !== 'completed'
     ? (s.replaced_by_sale_id
       ? { title: 'Esta venta ya fue editada', text: `La versión vigente es ${s.replaced_by_invoice}. Edite esa.`, to: `/ventas/${s.replaced_by_sale_id}` }

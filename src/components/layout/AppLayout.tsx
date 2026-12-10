@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, ScrollRestoration } from 'react-router-dom'
 import { useAuth } from '@/features/auth/useAuth'
 import { useIdleLogout } from '@/features/auth/useIdleLogout'
 import { getDevice } from '@/features/auth/device'
@@ -42,6 +42,8 @@ export function AppLayout() {
         <Topbar onOpenMenu={() => setMobileOpen(true)} />
         <main id="contenido" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <Outlet />
+          {/* Al volver a una pantalla, regresa a la misma posición (p. ej. la fila del producto). */}
+          <ScrollRestoration />
         </main>
       </div>
     </div>

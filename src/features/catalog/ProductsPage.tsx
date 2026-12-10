@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useDeferredValue, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ChevronLeft, ChevronRight, Package, Plus, Search } from 'lucide-react'
@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { SelectField, TextField } from '@/components/ui/Field'
 import { Table, TableWrap, Td, Th, Tr } from '@/components/ui/Table'
 import { useAuth, useStore } from '@/features/auth/useAuth'
+import { useListState } from '@/lib/useListState'
 import { toUserMessage } from '@/lib/errors'
 import { formatMoney, formatQty } from '@/lib/format'
 import { fetchAllProducts, fetchProducts, flattenCategories, type ProductFilters } from './catalog.service'
@@ -30,11 +31,11 @@ export function ProductsPage() {
   const { can } = useAuth()
   const navigate = useNavigate()
   const categories = useCategories(store.store_id)
-  const [search, setSearch] = useState('')
-  const [categoryId, setCategoryId] = useState('')
-  const [status, setStatus] = useState<ProductFilters['status']>('active')
-  const [lowOnly, setLowOnly] = useState(false)
-  const [page, setPage] = useState(0)
+  const [search, setSearch] = useListState('productos.buscar', '')
+  const [categoryId, setCategoryId] = useListState('productos.categoria', '')
+  const [status, setStatus] = useListState<ProductFilters['status']>('productos.estado', 'active')
+  const [lowOnly, setLowOnly] = useListState('productos.bajos', false)
+  const [page, setPage] = useListState('productos.pagina', 0)
   const deferredSearch = useDeferredValue(search)
   const showCost = can('products.view_cost')
 

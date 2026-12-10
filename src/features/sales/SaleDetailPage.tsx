@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { ArrowLeft, Ban, Boxes, CreditCard, History, Landmark, Pencil, Printer, RotateCcw, Wallet } from 'lucide-react'
+import { Ban, Boxes, CreditCard, History, Landmark, Pencil, Printer, RotateCcw, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -20,6 +20,7 @@ import { cashKey, openTicket } from '@/features/pos/shared'
 import { withinEditWindow } from './editSale'
 import { buildResellCart, posCartHasLines, savePosCart } from './resell'
 import { fetchSale, fetchSaleCosts, PAYMENT_LABEL, TYPE_LABEL, voidSale, type SaleDetail } from './sales.service'
+import { BackLink } from '@/components/ui/BackLink'
 
 export function SaleDetailPage() {
   const { id = '' } = useParams()
@@ -59,7 +60,7 @@ export function SaleDetailPage() {
 
   return (
     <>
-      <Link to="/ventas" className="mb-3 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-ink"><ArrowLeft className="size-4" /> Ventas</Link>
+      <BackLink fallback="/ventas" />
       <PageHeader
         title={`Venta ${s.invoice_code}`}
         description={`${formatDateTime(s.created_at, store.timezone)} · ${s.seller_name}`}

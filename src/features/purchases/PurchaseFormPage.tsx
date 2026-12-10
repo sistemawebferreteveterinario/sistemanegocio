@@ -1,8 +1,8 @@
 import { useDeferredValue, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { AlertTriangle, ArrowLeft, Plus, Save, Search, Trash2 } from 'lucide-react'
+import { AlertTriangle, Plus, Save, Search, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -26,6 +26,7 @@ import { SupplierDialog } from './SuppliersPage'
 import { useScanHandler } from '@/features/scanner/scanContext'
 import { resolveCode } from '@/features/scanner/scanner.service'
 import { beep } from '@/features/scanner/feedback'
+import { BackLink } from '@/components/ui/BackLink'
 
 const presOf = (l: PurchaseLine) => l.presentations.find((p) => p.id === l.presentationId) ?? l.presentations[0]!
 
@@ -133,7 +134,7 @@ export function PurchaseFormPage() {
 
   return (
     <>
-      <Link to="/compras" className="mb-3 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-ink"><ArrowLeft className="size-4" /> Compras</Link>
+      <BackLink fallback="/compras" />
       <PageHeader title="Nueva compra" description="La mercadería entra al inventario y el costo promedio se recalcula al guardar." />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">

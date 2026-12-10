@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, Ban, ChevronDown, ChevronRight, Package, CheckCircle2, CreditCard, FileText, HandCoins, Pencil, PencilLine, Printer, ReceiptText, RotateCcw, Wallet } from 'lucide-react'
+import { AlertTriangle, Ban, ChevronDown, ChevronRight, Package, CheckCircle2, CreditCard, FileText, HandCoins, Pencil, PencilLine, Printer, ReceiptText, RotateCcw, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -14,6 +14,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { TextField } from '@/components/ui/Field'
 import { Table, TableWrap, Td, Th, Tr } from '@/components/ui/Table'
 import { useAuth, useStore } from '@/features/auth/useAuth'
+import { useListState } from '@/lib/useListState'
 import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { offlineStoreId } from '@/desktop/offlineContext'
@@ -25,6 +26,7 @@ import {
 import { CorrectPaymentDialog, CustomerFormDialog, RegisterAgainDialog, RegisterPaymentDialog, VoidPaymentDialog, type CorrectTarget } from './CustomerDialogs'
 import { openReceipt, openStatement, monthStart, todayIn } from './shared'
 import { printVerb } from '@/desktop/platform'
+import { BackLink } from '@/components/ui/BackLink'
 
 type Tab = 'pendientes' | 'productos' | 'abonos' | 'estado'
 
@@ -34,7 +36,7 @@ export function CustomerDetailPage() {
   const { can } = useAuth()
   const sym = store.currency_symbol
   const customer = useQuery({ queryKey: customerKeys.one(id), queryFn: () => fetchCustomer(id), enabled: !!id })
-  const [tab, setTab] = useState<Tab>('pendientes')
+  const [tab, setTab] = useListState<Tab>(`cliente.${id}.pestana`, 'pendientes')
   const [editing, setEditing] = useState(false)
   const [paying, setPaying] = useState(false)
   const [paid, setPaid] = useState<PaymentResult | null>(null)
@@ -46,7 +48,7 @@ export function CustomerDetailPage() {
 
   return (
     <>
-      <Link to="/clientes" className="mb-3 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-ink"><ArrowLeft className="size-4" /> Clientes</Link>
+      <BackLink fallback="/clientes" />
       <PageHeader
         title={c.full_name}
         description={[c.phone, c.id_number, c.address].filter(Boolean).join(' · ') || 'Sin datos de contacto'}

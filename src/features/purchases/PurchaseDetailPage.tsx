@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { ArrowLeft, Ban } from 'lucide-react'
+import { Ban } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -18,6 +18,7 @@ import { cashKey } from '@/features/pos/shared'
 import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { fetchPurchase, purchaseCode, voidPurchase } from './purchases.service'
+import { BackLink } from '@/components/ui/BackLink'
 
 export function PurchaseDetailPage() {
   const { id = '' } = useParams()
@@ -34,7 +35,7 @@ export function PurchaseDetailPage() {
 
   return (
     <>
-      <Link to="/compras" className="mb-3 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-ink"><ArrowLeft className="size-4" /> Compras</Link>
+      <BackLink fallback="/compras" />
       <PageHeader title={`Compra ${code}`} description={`${formatDate(`${p.purchase_date}T12:00:00Z`, store.timezone)} · registrada por ${p.user_name} el ${formatDateTime(p.created_at, store.timezone)}`}
         actions={!voided && can('purchases.manage') && <Button variant="danger" icon={<Ban className="size-4" />} onClick={() => setVoiding(true)}>Anular</Button>} />
       {voided && (

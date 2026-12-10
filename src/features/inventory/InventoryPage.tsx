@@ -26,6 +26,7 @@ import { AdjustStockDialog, type AdjustTarget } from './AdjustStockDialog'
 import { KardexTable } from './KardexTable'
 import { StatCard } from '@/components/ui/StatCard'
 import { fetchInventorySummary } from '@/features/reports/reports.service'
+import { useListState } from '@/lib/useListState'
 
 const PAGE_SIZE = 25
 
@@ -59,9 +60,9 @@ export function InventoryPage() {
 function StockView() {
   const store = useStore()
   const { can } = useAuth()
-  const [search, setSearch] = useState('')
-  const [lowOnly, setLowOnly] = useState(false)
-  const [page, setPage] = useState(0)
+  const [search, setSearch] = useListState('inventario.buscar', '')
+  const [lowOnly, setLowOnly] = useListState('inventario.bajos', false)
+  const [page, setPage] = useListState('inventario.pagina', 0)
   const [adjusting, setAdjusting] = useState<AdjustTarget | null>(null)
   const q = useDeferredValue(search)
   const showCost = can('products.view_cost')
@@ -153,10 +154,10 @@ function StockView() {
 
 function KardexView({ productId, onClearProduct }: { productId: string | null; onClearProduct: () => void }) {
   const store = useStore()
-  const [type, setType] = useState('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const [page, setPage] = useState(0)
+  const [type, setType] = useListState('kardex.tipo', '')
+  const [from, setFrom] = useListState('kardex.desde', '')
+  const [to, setTo] = useListState('kardex.hasta', '')
+  const [page, setPage] = useListState('kardex.pagina', 0)
   const filters = { productId, type, from, to, page, pageSize: PAGE_SIZE }
   const kardex = useQuery({
     queryKey: [...catalogKeys.kardex(store.store_id), filters],

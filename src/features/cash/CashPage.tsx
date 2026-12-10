@@ -27,6 +27,7 @@ import { BankAccountSelect } from '@/features/banks/BankAccountSelect'
 import { offlineSelling } from '@/desktop/offlineContext'
 import { useConnection } from '@/desktop/connection'
 import { fetchAllRegisters, fetchPermitsOverview, fetchSessions, permitCashOpen, permitsKey, registerCashMovement, revokeCashPermit, saveRegister, setMemberRegister, type SessionFilters } from './cash.service'
+import { useListState } from '@/lib/useListState'
 
 export function CashPage() {
   const store = useStore()
@@ -221,11 +222,11 @@ function SessionsHistory() {
   const store = useStore()
   const navigate = useNavigate()
   const sym = store.currency_symbol
-  const [status, setStatus] = useState<SessionFilters['status']>('all')
-  const [registerId, setRegisterId] = useState('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const [page, setPage] = useState(0)
+  const [status, setStatus] = useListState<SessionFilters['status']>('caja.estado', 'all')
+  const [registerId, setRegisterId] = useListState('caja.registro', '')
+  const [from, setFrom] = useListState('caja.desde', '')
+  const [to, setTo] = useListState('caja.hasta', '')
+  const [page, setPage] = useListState('caja.pagina', 0)
   const regs = useQuery({ queryKey: ['cash-registers-all', store.store_id], queryFn: () => fetchAllRegisters(store.store_id) })
   const filters: SessionFilters = { status, registerId, from, to, page, pageSize: 20 }
   const list = useQuery({ queryKey: ['cash-sessions', store.store_id, filters], queryFn: () => fetchSessions(store.store_id, filters, store.timezone), placeholderData: keepPreviousData })

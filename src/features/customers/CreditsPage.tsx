@@ -14,6 +14,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { SelectField, TextField } from '@/components/ui/Field'
 import { Table, TableWrap, Td, Th, Tr } from '@/components/ui/Table'
 import { useAuth, useStore } from '@/features/auth/useAuth'
+import { useListState } from '@/lib/useListState'
 import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/cn'
@@ -27,9 +28,9 @@ export function CreditsPage() {
   const store = useStore()
   const { can } = useAuth()
   const sym = store.currency_symbol
-  const [tab, setTab] = useState<'cartera' | 'abonos'>('cartera')
-  const [search, setSearch] = useState('')
-  const [debt, setDebt] = useState<CustomerFilters['debt']>('with_balance')
+  const [tab, setTab] = useListState<'cartera' | 'abonos'>('creditos.pestana', 'cartera')
+  const [search, setSearch] = useListState('creditos.buscar', '')
+  const [debt, setDebt] = useListState<CustomerFilters['debt']>('creditos.deuda', 'with_balance')
   const [paying, setPaying] = useState<Customer | null>(null)
   const [paid, setPaid] = useState<PaymentResult | null>(null)
   const deferred = useDeferredValue(search)

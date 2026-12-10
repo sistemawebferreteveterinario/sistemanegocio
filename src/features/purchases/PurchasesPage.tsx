@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { SelectField, TextField } from '@/components/ui/Field'
 import { Table, TableWrap, Td, Th, Tr } from '@/components/ui/Table'
 import { useAuth, useStore } from '@/features/auth/useAuth'
+import { useListState } from '@/lib/useListState'
 import { toUserMessage } from '@/lib/errors'
 import { formatDate, formatMoney } from '@/lib/format'
 import { fetchPurchases, fetchSuppliers, purchaseCode, type PurchaseFilters } from './purchases.service'
@@ -23,12 +24,12 @@ export function PurchasesPage() {
   const { can } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useListState('compras.buscar', '')
   const [supplierId, setSupplierId] = useState(params.get('proveedor') ?? '')
-  const [status, setStatus] = useState<PurchaseFilters['status']>('all')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const [page, setPage] = useState(0)
+  const [status, setStatus] = useListState<PurchaseFilters['status']>('compras.estado', 'all')
+  const [from, setFrom] = useListState('compras.desde', '')
+  const [to, setTo] = useListState('compras.hasta', '')
+  const [page, setPage] = useListState('compras.pagina', 0)
   const deferred = useDeferredValue(search)
   const suppliers = useQuery({ queryKey: ['supplier-options', store.store_id], queryFn: () => fetchSuppliers(store.store_id, '', 'all'), enabled: can('suppliers.view') })
   const filters: PurchaseFilters = { search: deferred, supplierId, status, from, to, page, pageSize: PAGE_SIZE }

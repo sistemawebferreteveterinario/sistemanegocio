@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { ArrowLeft, Camera, ImageIcon, ImagePlus, Plus, Save, Sparkles, Trash2 } from 'lucide-react'
+import { Camera, ImageIcon, ImagePlus, Plus, Save, Sparkles, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -22,6 +22,7 @@ import { beep } from '@/features/scanner/feedback'
 import { BarcodeAssist } from './BarcodeAssist'
 import { useBarcodeAssist } from './useBarcodeAssist'
 import { PhotoDialog } from './photo/PhotoDialog'
+import { BackLink } from '@/components/ui/BackLink'
 
 interface PresRow { key: string; unit_id: string; name: string; factor: string; price: string; allows_fraction: boolean }
 
@@ -165,10 +166,10 @@ export function ProductFormPage() {
 
   return (
     <form onSubmit={submit} noValidate>
+      <BackLink fallback="/productos" />
       <PageHeader
         title="Nuevo producto"
         description="La existencia se guarda en la unidad base; las presentaciones se convierten automáticamente."
-        actions={<Link to="/productos"><Button variant="secondary" icon={<ArrowLeft className="size-4" />}>Volver</Button></Link>}
       />
       {save.error && <Alert tone="error" className="mb-4">{toUserMessage(save.error)}</Alert>}
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Printer, Undo2 } from 'lucide-react'
+import { Printer, Undo2 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -17,6 +17,7 @@ import { fetchMovements, fetchSession, isReturnable, MOVEMENT_LABEL, type CashMo
 import { ReturnWithdrawalDialog } from './ReturnWithdrawalDialog'
 import { openCashReport, refLink } from './shared'
 import { printVerb } from '@/desktop/platform'
+import { BackLink } from '@/components/ui/BackLink'
 
 export function CashSessionPage() {
   const { id = '' } = useParams()
@@ -33,7 +34,7 @@ export function CashSessionPage() {
 
   return (
     <>
-      <Link to="/caja" className="mb-3 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-ink"><ArrowLeft className="size-4" /> Caja</Link>
+      <BackLink fallback="/caja" label="Volver a Caja" />
       <PageHeader title={`${d.register_name} · ${d.opened_by_name ?? ''}`}
         description={`Abierta ${formatDateTime(d.opened_at, store.timezone)}${d.closed_at ? ` · cerrada ${formatDateTime(d.closed_at, store.timezone)} por ${d.closed_by_name ?? ''}` : ''}`}
         actions={<Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => openCashReport(d.session_id)}>{printVerb()} {d.status === 'closed' ? 'arqueo' : 'corte parcial'}</Button>} />

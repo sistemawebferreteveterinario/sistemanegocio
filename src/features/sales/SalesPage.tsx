@@ -26,6 +26,7 @@ import { withinEditWindow } from './editSale'
 import { openTicket } from '@/features/pos/shared'
 import { useToast } from '@/components/ui/toastContext'
 import { CorrectPaymentDialog, RegisterAgainDialog, VoidPaymentDialog, type CorrectTarget } from '@/features/customers/CustomerDialogs'
+import { useListState } from '@/lib/useListState'
 
 /** Botones de la fila: no abren la venta al tocarlos. */
 function RowActions({ children }: { children: React.ReactNode }) {
@@ -48,12 +49,14 @@ export function SalesPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const today = todayIn(store.timezone)
-  const [range, setRange] = useState<DateRange>({ key: 'today', ...rangeFor('today', today) })
-  const [search, setSearch] = useState('')
-  const [status, setStatus] = useState<SaleFilters['status']>('all')
-  const [view, setView] = useState<View>('all')
+  // «Hoy», «Este mes»…: se recalculan al volver (el programa puede quedar abierto de un día a otro).
+  const [range, setRange] = useListState<DateRange>('ventas.periodo', () => ({ key: 'today', ...rangeFor('today', today) }),
+    (r) => (r.key === 'custom' ? r : { key: r.key, ...rangeFor(r.key, today) }))
+  const [search, setSearch] = useListState('ventas.buscar', '')
+  const [status, setStatus] = useListState<SaleFilters['status']>('ventas.estado', 'all')
+  const [view, setView] = useListState<View>('ventas.vista', 'all')
   const type: SaleFilters['type'] = view === 'payments' ? 'all' : view
-  const [page, setPage] = useState(0)
+  const [page, setPage] = useListState('ventas.pagina', 0)
   const deferred = useDeferredValue(search)
   const filters: SaleFilters = { search: deferred, status, type, from: range.from, to: range.to, page, pageSize: PAGE_SIZE }
   const sales = useQuery({
@@ -165,7 +168,7 @@ function PaymentsList({ range }: { range: DateRange }) {
   const [voiding, setVoiding] = useState<{ id: string; label: string; cash: boolean } | null>(null)
   const [correcting, setCorrecting] = useState<CorrectTarget | null>(null)
   const [again, setAgain] = useState<PaymentRow | null>(null)
-  const [page, setPage] = useState(0)
+  const [page, setPage] = useListState('ventas.abonos.pagina', 0)
   const q = useQuery({
     queryKey: ['payments', store.store_id, 'sales-view', range.from, range.to, page],
     queryFn: () => fetchPayments(store.store_id, { status: 'all', from: range.from, to: range.to, page, pageSize: PAGE_SIZE }, store.timezone),
