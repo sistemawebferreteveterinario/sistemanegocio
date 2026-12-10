@@ -2528,6 +2528,7 @@ export type Database = {
           is_low: boolean | null
           avg_cost: number | null
           presentations_count: number | null
+          base_allows_fraction: boolean | null
         }
         Relationships: []
       }

@@ -433,7 +433,6 @@ function ProductEditDialog({ product, storeId, baseAllowsFraction, onClose }: {
     if (barcode.trim() && !/^[A-Za-z0-9-]{4,64}$/.test(barcode.trim())) return setError('Código de barras no válido.')
     if (!isValidAmount(parseDecimal(minStock) ?? 0, 4)) return setError('Existencia mínima no válida.')
     if (!unit) return setError('Elija la unidad base.')
-    if (fraction && !unit.allows_fraction) return setError(`La unidad ${unit.name} no admite decimales.`)
     setError(null)
     save.mutate()
   }
@@ -477,9 +476,9 @@ function ProductEditDialog({ product, storeId, baseAllowsFraction, onClose }: {
               <option key={u.id} value={u.id}>{u.name} ({u.symbol})</option>
             ))}
           </SelectField>
-          <label className={`flex items-center gap-2 text-sm ${unit?.allows_fraction ? '' : 'text-gray-400'}`}>
+          <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="size-4 accent-ink" data-testid="base-fraction" checked={fraction}
-              disabled={!unit?.allows_fraction} onChange={(e) => setFraction(e.target.checked)} />
+              onChange={(e) => setFraction(e.target.checked)} />
             Permite decimales (ej. 1.5 {unit?.symbol ?? ''})
           </label>
         </div>

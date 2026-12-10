@@ -212,10 +212,10 @@ export function ProductFormPage() {
                   <input type="checkbox" className="size-4 accent-ink" checked={track} onChange={(e) => setTrack(e.target.checked)} />
                   Controlar inventario
                 </label>
-                <label className={`flex items-center gap-2 ${baseUnit?.allows_fraction ? '' : 'opacity-50'}`}>
-                  <input type="checkbox" className="size-4 accent-ink" checked={effectiveBaseFraction} disabled={!baseUnit?.allows_fraction}
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" className="size-4 accent-ink" checked={effectiveBaseFraction}
                     onChange={(e) => setBaseFraction(e.target.checked)} />
-                  Vender fracciones de {baseUnit?.symbol ?? 'la unidad base'}
+                  Permite decimales (ej. 1.5 {baseUnit?.symbol ?? ''})
                 </label>
               </div>
             </CardBody>

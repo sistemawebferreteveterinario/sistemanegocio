@@ -42,7 +42,6 @@ export function PresentationDialog({ storeId, productId, baseUnit, units, existi
   const [active, setActive] = useState(presentation?.active ?? true)
   const [error, setError] = useState<string | null>(null)
 
-  const unit = units.find((u) => u.id === unitId)
   const conv = !presentation && unitId ? conversionFactor(units, unitId, baseUnit.id) : null
   const f = presentation ? presentation.factor : conv ?? parseDecimal(factor)
   const p = parseDecimal(price)
@@ -118,12 +117,10 @@ export function PresentationDialog({ storeId, productId, baseUnit, units, existi
             hint={f && p !== null && !Number.isNaN(p) && f > 0 ? `≈ ${formatMoney(pricePerBase(p, f), currency)} por ${baseUnit.symbol}` : undefined} />
         </div>
         <TextField label="Código de barras de la presentación" value={barcode} onChange={(e) => setBarcode(e.target.value)} maxLength={64} data-barcode-field="" hint="Ej.: el código del saco o de la caja. Escanéelo con el lector." />
-        {(presentation ? units.find((u) => u.id === presentation.unit_id)?.allows_fraction : unit?.allows_fraction) && (
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="size-4 accent-ink" checked={fraction} onChange={(e) => setFraction(e.target.checked)} />
-            Admite cantidades fraccionadas
-          </label>
-        )}
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" className="size-4 accent-ink" checked={fraction} onChange={(e) => setFraction(e.target.checked)} />
+          Permite decimales (ej. 1.5)
+        </label>
         {presentation && !presentation.is_base && (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="size-4 accent-ink" checked={active} onChange={(e) => setActive(e.target.checked)} />

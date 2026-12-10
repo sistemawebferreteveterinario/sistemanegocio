@@ -295,6 +295,17 @@ export async function changeProductBaseUnit(storeId: string, productId: string, 
   if (error) throw error
 }
 
+/** Cambia solo el código de barras / QR del producto (vacío = sin código). */
+export async function setProductBarcode(productId: string, barcode: string): Promise<void> {
+  const code = barcode.trim() || null
+  const { data, error } = await getSupabase().from('products').update({ barcode: code }).eq('id', productId).select('id')
+  if (error) {
+    if (error.code === '23505') throw new AppError(`El código ${code} ya lo tiene otro producto.`)
+    throw error
+  }
+  if (!data?.length) throw new AppError('No tiene permiso para modificar el producto.')
+}
+
 /** Cambia solo el precio de una presentación (queda en el historial de precios). */
 export async function setPresentationPrice(productUnitId: string, price: number): Promise<void> {
   const { data, error } = await getSupabase().from('product_units').update({ price }).eq('id', productUnitId).select('id')

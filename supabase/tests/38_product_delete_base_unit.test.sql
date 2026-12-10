@@ -43,7 +43,14 @@ select tests.throws(format('select public.change_product_base_unit(%L, %L, %L, t
 
 select tests.login('a3810000-0000-0000-0000-00000000000a');
 -- Decimales en una unidad que no los admite.
-select tests.throws(format('select public.change_product_base_unit(%L, %L, %L, true)', :'st', :'p1', :'und'), '23514', 'und no admite decimales');
+-- Decimales sin cambiar de unidad (la unidad «Unidad» es entera, el producto decide).
+select public.change_product_base_unit(:'st', :'p1', :'und', true);
+select tests.eq((select allows_fraction from public.product_units where id = :'pu_base'), true, 'und con decimales: permitido');
+select tests.eq((select name from public.product_units where id = :'pu_base'), 'Unidad', 'mismo nombre si no cambia la unidad');
+select public.create_sale(:'st', gen_random_uuid(),
+  jsonb_build_array(jsonb_build_object('product_unit_id', :'pu_base', 'quantity', 0.5)),
+  jsonb_build_array(jsonb_build_object('method', 'cash', 'amount', 22.5))) ->> 'sale_id' as sale0 \gset
+select tests.eq((select quantity from public.v_product_list where id = :'p1'), 7.5::numeric, 'vende 0.5 und: quedan 7.5');
 select tests.throws(format('select public.change_product_base_unit(%L, %L, %L, true)', :'st', :'p1', 'a3810000-0000-0000-0000-00000000000a'), '23514', 'unidad inexistente');
 
 -- Cambio a libra con decimales: la existencia no cambia.
@@ -52,14 +59,14 @@ select tests.eq((select base_unit_id from public.products where id = :'p1'), :'l
 select tests.eq((select unit_id from public.product_units where id = :'pu_base'), :'lb'::uuid, 'presentación base: libra');
 select tests.eq((select name from public.product_units where id = :'pu_base'), 'Libra', 'nombre de la presentación base: Libra');
 select tests.eq((select allows_fraction from public.product_units where id = :'pu_base'), true, 'permite decimales');
-select tests.eq((select quantity from public.v_product_list where id = :'p1'), 8::numeric, 'existencia igual: 8');
+select tests.eq((select quantity from public.v_product_list where id = :'p1'), 7.5::numeric, 'existencia igual: 7.5');
 select tests.ok(exists (select 1 from public.audit_logs where entity_id = :'p1' and action = 'product.base_unit_change'), 'bitácora: cambio de unidad');
 
 -- Ya se vende por media libra.
 select public.create_sale(:'st', gen_random_uuid(),
   jsonb_build_array(jsonb_build_object('product_unit_id', :'pu_base', 'quantity', 1.5)),
   jsonb_build_array(jsonb_build_object('method', 'cash', 'amount', 67.5))) ->> 'sale_id' as sale2 \gset
-select tests.eq((select quantity from public.v_product_list where id = :'p1'), 6.5::numeric, 'vende 1.5 lb: quedan 6.5');
+select tests.eq((select quantity from public.v_product_list where id = :'p1'), 6::numeric, 'vende 1.5 lb: quedan 6');
 
 -- Quitar decimales en la misma unidad.
 select public.change_product_base_unit(:'st', :'p1', :'lb', false);
@@ -91,7 +98,7 @@ select tests.eq((select quantity from public.inventory_balances where product_id
 select tests.ok(exists (select 1 from public.inventory_movements where product_id = :'p1' and reason like '%Producto eliminado'), 'kardex: ajuste por eliminación', (select string_agg(movement_type||' '||quantity||' '||coalesce(reason,'-'), '; ') from public.inventory_movements where product_id = :'p1'));
 select tests.ok((select deleted_at is not null and not active and barcode is null from public.products where id = :'p1'), 'producto eliminado');
 select tests.eq((select count(*) from public.product_units where product_id = :'p1' and deleted_at is null), 0::bigint, 'presentaciones eliminadas');
-select tests.eq((select count(*) from public.sale_items where sale_id in (:'sale', :'sale2')), 2::bigint, 'ventas viejas intactas');
+select tests.eq((select count(*) from public.sale_items where sale_id in (:'sale', :'sale0', :'sale2')), 3::bigint, 'ventas viejas intactas');
 select tests.eq((select reason from public.audit_logs where entity_id = :'p1' and action = 'product.delete'), 'Duplicado', 'bitácora: producto eliminado con motivo');
 set role authenticated;
 select tests.login('a3810000-0000-0000-0000-00000000000a');
@@ -101,4 +108,8 @@ select tests.throws(format('select public.delete_product(%L, %L)', :'st', :'p1')
 select tests.throws(format('select public.change_product_base_unit(%L, %L, %L, true)', :'st', :'p1', :'lb'), 'P0002', 'eliminado: no cambia unidad');
 -- No se vende.
 select tests.throws(format($$select public.create_sale(%L, gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_unit_id', %L, 'quantity', 1)), jsonb_build_array(jsonb_build_object('method', 'cash', 'amount', 45)))$$, :'st', :'pu_base'), null, 'eliminado: no se vende');
+reset role;
+set role authenticated;
+select tests.login('a3810000-0000-0000-0000-00000000000a');
+select tests.eq((select base_allows_fraction from public.v_product_list where id = :'p2'), true, 'listado: indica decimales de la base');
 reset role;

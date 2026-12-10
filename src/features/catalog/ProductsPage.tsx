@@ -137,7 +137,8 @@ export function ProductsPage() {
         </div>
         {quick && (
           <p className="mt-3 rounded-md bg-mist px-3 py-2 text-xs text-graphite">
-            Escriba el costo o el precio y pulse Enter (o cambie de casilla): se guarda solo y queda en la bitácora. Esc deshace.
+            Escriba el código, el costo o el precio y pulse Enter (o cambie de casilla): se guarda solo y queda en la bitácora. Esc deshace.
+            «Decimales» permite vender por ejemplo 1.5.
             Los precios son por unidad base; las demás presentaciones se cambian en la ficha del producto.
           </p>
         )}
@@ -163,19 +164,18 @@ export function ProductsPage() {
                   <>
                     <thead>
                       <tr>
-                        <Th>Producto</Th>
-                        <Th>Unidad</Th>
-                        <Th className="text-right">Existencia</Th>
-                        {showCost && <Th className="text-right">Costo</Th>}
-                        <Th className="text-right">Precio</Th>
-                        {showCost && <Th className="text-right">Ganancia</Th>}
-                        {showCost && <Th className="text-right">%</Th>}
+                        <Th className="px-3">Producto y código</Th>
+                        <Th className="px-2">Unidad</Th>
+                        <Th className="px-2 text-right">Existencia</Th>
+                        {showCost && <Th className="px-2 text-right">Costo</Th>}
+                        <Th className="px-2 text-right">Precio</Th>
+                        {showCost && <Th className="px-2 text-right">Ganancia</Th>}
                       </tr>
                     </thead>
                     <tbody className={products.isFetching ? 'opacity-80' : undefined}>
                       {products.data?.rows.map((p) => (
                         <QuickEditRow key={p.id} storeId={store.store_id} row={p} units={units.data ?? []} showCost={showCost} currency={store.currency_symbol}
-                          thumb={p.image_path ? thumbs[p.image_path] : undefined} onUnitChange={(row, unit) => setUnitChange({ row, unit })} />
+                          onUnitChange={(row, unit) => setUnitChange({ row, unit })} />
                       ))}
                     </tbody>
                   </>
@@ -244,7 +244,7 @@ export function ProductsPage() {
       <ConfirmDialog
         open={!!unitChange}
         title={`¿Vender «${unitChange?.row.name ?? ''}» por ${unitChange?.unit.name.toLowerCase() ?? ''}?`}
-        message={unitChange ? `La existencia se queda con el mismo número: ${formatQty(unitChange.row.quantity)} ${unitChange.row.base_unit_symbol} pasan a ser ${formatQty(unitChange.row.quantity)} ${unitChange.unit.symbol}. ${unitChange.unit.allows_fraction ? 'Se podrá vender con decimales.' : 'Solo cantidades enteras.'} El precio no cambia.` : ''}
+        message={unitChange ? `La existencia se queda con el mismo número: ${formatQty(unitChange.row.quantity)} ${unitChange.row.base_unit_symbol} pasan a ser ${formatQty(unitChange.row.quantity)} ${unitChange.unit.symbol}. ${unitChange.unit.allows_fraction ? 'Quedará con decimales.' : 'Quedará solo en enteros (puede marcar «Decimales» después).'} El precio no cambia.` : ''}
         confirmLabel="Cambiar unidad"
         loading={changeUnit.isPending}
         onConfirm={() => unitChange && changeUnit.mutate(unitChange)}
