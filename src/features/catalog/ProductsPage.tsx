@@ -138,7 +138,7 @@ export function ProductsPage() {
         {quick && (
           <p className="mt-3 rounded-md bg-mist px-3 py-2 text-xs text-graphite">
             Escriba el código, el costo o el precio y pulse Enter (o cambie de casilla): se guarda solo y queda en la bitácora. Esc deshace.
-            «Decimales» permite vender por ejemplo 1.5.
+            «Decimales» permite vender por ejemplo 1.5. Cambiar la existencia la deja en ese número (como un conteo) y queda en el kardex.
             Los precios son por unidad base; las demás presentaciones se cambian en la ficha del producto.
           </p>
         )}
@@ -174,7 +174,7 @@ export function ProductsPage() {
                     </thead>
                     <tbody className={products.isFetching ? 'opacity-80' : undefined}>
                       {products.data?.rows.map((p) => (
-                        <QuickEditRow key={p.id} storeId={store.store_id} row={p} units={units.data ?? []} showCost={showCost} currency={store.currency_symbol}
+                        <QuickEditRow key={p.id} storeId={store.store_id} row={p} units={units.data ?? []} showCost={showCost} canAdjust={can('inventory.adjust')} currency={store.currency_symbol}
                           onUnitChange={(row, unit) => setUnitChange({ row, unit })} />
                       ))}
                     </tbody>

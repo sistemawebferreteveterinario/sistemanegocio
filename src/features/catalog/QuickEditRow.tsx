@@ -11,7 +11,7 @@ import { formatMoney, formatQty } from '@/lib/format'
 import { isValidAmount, parseDecimal } from '@/lib/numbers'
 import { cn } from '@/lib/cn'
 import { profitOf } from './profit'
-import { changeProductBaseUnit, setPresentationPrice, setProductBarcode, setProductCost, type ProductListRow, type UnitRow } from './catalog.service'
+import { adjustInventory, changeProductBaseUnit, setPresentationPrice, setProductBarcode, setProductCost, type ProductListRow, type UnitRow } from './catalog.service'
 import { catalogKeys } from './hooks'
 
 /** Ganancia y % en una sola celda (edición rápida, para que quepa en laptops). */
@@ -93,7 +93,7 @@ function InlineCell<T>({ shown, label, prefix, width, inputMode, placeholder, pa
         disabled={state === 'saving'}
         title={state === 'error' ? 'Valor no válido' : undefined}
         className={cn('h-9 w-full rounded-md border bg-white pr-6 text-sm outline-none focus:border-ink focus:ring-2 focus:ring-brand/40',
-          prefix ? 'pl-7 text-right tabular' : 'pl-2', state === 'error' ? 'border-red-500 bg-red-50' : 'border-line')}
+          prefix ? 'pl-7 text-right tabular' : inputMode === 'decimal' ? 'pl-2 text-right tabular' : 'pl-2', state === 'error' ? 'border-red-500 bg-red-50' : 'border-line')}
       />
       <span className="absolute right-1.5 top-1/2 -translate-y-1/2">
         {state === 'saving' ? <Spinner className="size-3.5" /> : state === 'saved' ? <Check className="size-4 text-emerald-600" aria-label="Guardado" /> : null}
@@ -105,12 +105,14 @@ function InlineCell<T>({ shown, label, prefix, width, inputMode, placeholder, pa
 const parseMoney = (t: string) => { const n = parseDecimal(t); return isValidAmount(n, 2) ? n : undefined }
 const parseCode = (t: string) => { const c = t.trim(); return c === '' || /^[A-Za-z0-9-]{4,64}$/.test(c) ? c : undefined }
 const money = (v: number | string | null) => (v === null ? '' : Number(v).toFixed(2))
+const qtyText = (v: number | string | null) => (v === null ? '' : String(Number(v)))
 
-export function QuickEditRow({ storeId, row, units, showCost, currency, onUnitChange }: {
+export function QuickEditRow({ storeId, row, units, showCost, canAdjust, currency, onUnitChange }: {
   storeId: string
   row: ProductListRow
   units: UnitRow[]
   showCost: boolean
+  canAdjust: boolean
   currency: string
   onUnitChange: (row: ProductListRow, unit: UnitRow) => void
 }) {
@@ -146,6 +148,21 @@ export function QuickEditRow({ storeId, row, units, showCost, currency, onUnitCh
       refresh()
     } catch (e) { toast.error(toUserMessage(e)) } finally { setFracSaving(false) }
   }
+  const stock = useSafeMutation({
+    // Conteo físico: deja la existencia en el número escrito; queda en el kardex.
+    mutationFn: (n: number) => adjustInventory(storeId, {
+      productId: row.id as string, mode: 'set', quantity: n, reason: 'Conteo desde la lista de productos',
+      productUnitId: null, unitCost: null, clientOpId: crypto.randomUUID(),
+    }),
+    onSuccess: () => { refresh(); void qc.invalidateQueries({ queryKey: catalogKeys.kardex(storeId) }) },
+    onError: (e) => toast.error(toUserMessage(e)),
+  })
+  const parseStock = (t: string) => {
+    const n = parseDecimal(t)
+    if (!isValidAmount(n, 4)) return undefined
+    if (!row.base_allows_fraction && !Number.isInteger(n)) { toast.error('Este producto no admite decimales. Marque «Decimales» primero.'); return undefined }
+    return n
+  }
   const name = row.name ?? ''
   return (
     <Tr data-testid="quick-row">
@@ -175,7 +192,12 @@ export function QuickEditRow({ storeId, row, units, showCost, currency, onUnitCh
         </label>
       </Td>
       <Td className="whitespace-nowrap px-2 text-right tabular">
-        {row.track_inventory ? <>{formatQty(row.quantity)} {row.base_unit_symbol}</> : <span className="text-gray-400">No controla</span>}
+        {!row.track_inventory ? <span className="text-gray-400">No controla</span> : canAdjust ? (
+          <div className="flex items-center justify-end gap-1.5">
+            <InlineCell shown={qtyText(row.quantity)} label={`Existencia de ${name}`} width="w-24" inputMode="decimal" parse={parseStock} onSave={(n) => stock.mutateAsync(n)} />
+            <span className="w-8 text-left text-xs text-gray-500">{row.base_unit_symbol}</span>
+          </div>
+        ) : <>{formatQty(row.quantity)} {row.base_unit_symbol}</>}
       </Td>
       {showCost && (
         <Td className="px-2 text-right">
