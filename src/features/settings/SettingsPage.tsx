@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { Building2, Download, ImagePlus, MonitorDown, Receipt, Smartphone, Save, ShieldCheck, ShoppingCart, Trash2 } from 'lucide-react'
+import { Building2, Download, ImagePlus, MonitorDown, Receipt, RefreshCw, Smartphone, Save, ShieldCheck, ShoppingCart, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -14,6 +14,7 @@ import { toUserMessage } from '@/lib/errors'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { parseDecimal } from '@/lib/numbers'
 import { APP_VERSION, isAndroid, isDesktop } from '@/desktop/platform'
+import { checkForUpdate, type AvailableUpdate } from '@/desktop/updates'
 import { ShareAppSection } from './ShareAppSection'
 import { fetchAndroidManifest, fetchDesktopManifest, formatSize, installerUrl, WEB_URL, type DesktopManifest } from './desktopDownload'
 import {
@@ -283,6 +284,7 @@ function DesktopSection({ timeZone }: { timeZone: string }) {
       {desktop ? (
         <div className="space-y-2 text-sm" data-testid="desktop-installed">
           <p>Está usando el programa de escritorio{APP_VERSION ? <>, versión <strong>{APP_VERSION}</strong></> : null}.</p>
+          <CheckUpdateNow />
           <p className="text-gray-600">
             Para instalarlo en otra computadora, abra el sistema web en el navegador de esa computadora
             {WEB_URL ? <> (<span className="break-all font-medium">{WEB_URL}</span>)</> : null} y entre a Configuración.
@@ -332,6 +334,7 @@ function AndroidSection({ timeZone }: { timeZone: string }) {
       {android ? (
         <div className="space-y-2 text-sm" data-testid="android-installed">
           <p>Está usando la app de Android{APP_VERSION ? <>, versión <strong>{APP_VERSION}</strong></> : null}.</p>
+          <CheckUpdateNow />
           <p className="text-gray-600">
             Para instalarla en otro teléfono, abra el sistema web en Chrome de ese teléfono
             {WEB_URL ? <> (<span className="break-all font-medium">{WEB_URL}</span>)</> : null} y entre a Configuración.
@@ -359,5 +362,42 @@ function AndroidSection({ timeZone }: { timeZone: string }) {
         </div>
       )}
     </Section>
+  )
+}
+
+/** Buscar a mano una versión nueva del programa e instalarla. */
+function CheckUpdateNow() {
+  const [state, setState] = useState<{ kind: 'idle' | 'checking' | 'none' | 'error' | 'installing'; msg?: string; pct?: number | null }>({ kind: 'idle' })
+  const [found, setFound] = useState<AvailableUpdate | null>(null)
+  const search = async () => {
+    setState({ kind: 'checking' }); setFound(null)
+    try {
+      const u = await checkForUpdate()
+      if (u) { setFound(u); setState({ kind: 'idle' }) } else setState({ kind: 'none' })
+    } catch (e) { setState({ kind: 'error', msg: toUserMessage(e) }) }
+  }
+  const install = async () => {
+    if (!found) return
+    setState({ kind: 'installing', pct: null })
+    try {
+      if (found.kind === 'windows') await found.install((pct) => setState({ kind: 'installing', pct }))
+      else { await found.open(); setState({ kind: 'idle' }) }
+    } catch (e) { setState({ kind: 'error', msg: toUserMessage(e) }) }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-3 py-1" data-testid="check-update">
+      {found ? (
+        <Button onClick={() => void install()} loading={state.kind === 'installing'} icon={<Download className="size-4" />} data-testid="check-update-install">
+          {state.kind === 'installing' ? `Instalando${state.pct != null ? ` ${state.pct} %` : '…'}` : `Instalar versión ${found.version}`}
+        </Button>
+      ) : (
+        <Button variant="secondary" onClick={() => void search()} loading={state.kind === 'checking'} icon={<RefreshCw className="size-4" />} data-testid="check-update-btn">
+          Buscar actualización
+        </Button>
+      )}
+      {state.kind === 'none' && <span className="text-sm text-emerald-700">Ya tiene la versión más nueva.</span>}
+      {state.kind === 'error' && <span className="text-sm text-red-700">No se pudo revisar: {state.msg}. Revise el internet.</span>}
+      {found && state.kind !== 'installing' && <span className="text-sm text-gray-600">El programa se reinicia solo; lo guardado no se pierde.</span>}
+    </div>
   )
 }
