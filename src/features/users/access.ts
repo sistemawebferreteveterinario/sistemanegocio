@@ -76,7 +76,7 @@ export const AREAS: AccessArea[] = [
 ]
 
 /** Lo que solo tiene un administrador (no se marca a mano). */
-export const ADMIN_ONLY = ['users.manage']
+export const ADMIN_ONLY = ['users.manage', 'owner.takes']
 
 export const TEMPLATES: Array<{ key: string; label: string; description: string; permissions: string[] }> = [
   {

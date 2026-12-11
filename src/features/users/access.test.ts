@@ -6,7 +6,7 @@ const CATALOG = ['dashboard.view', 'products.view', 'products.manage', 'products
   'sales.create', 'sales.view_all', 'sales.discount', 'sales.discount_override', 'sales.void', 'sales.edit', 'sales.edit_date', 'offline.review',
   'customers.view', 'customers.view_items', 'customers.manage', 'credit.sell', 'credit.manage', 'credit.override_limit', 'payments.create', 'payments.void',
   'suppliers.view', 'suppliers.manage', 'purchases.view', 'purchases.manage', 'cash.operate', 'cash.manage', 'banks.view', 'banks.manage',
-  'reports.view', 'audit.view', 'employees.manage', 'employees.self', 'users.manage', 'settings.manage']
+  'reports.view', 'audit.view', 'employees.manage', 'employees.self', 'owner.takes', 'users.manage', 'settings.manage']
 
 const area = (k: string) => AREAS.find((a) => a.key === k)!
 

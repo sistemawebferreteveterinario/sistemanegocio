@@ -119,14 +119,14 @@ export function DashboardPage() {
                 value={formatMoney(cutDay, sym)} hint={`${pctLabel} de la ganancia de ${dayName} (${formatMoney(s.profit_today, sym)}), apartado primero. Otros días: calendario de arriba o Reportes.`} />
             )}
             {fin && wDay.data ? (
-              <StatCard label={`Ganancia final ${dayName}`} icon={Wallet} loading={summary.isLoading} tone={(s.profit_today ?? 0) - cutDay - wDay.data.profit_total - wDay.data.payroll_total < 0 ? 'warning' : 'default'}
-                value={formatMoney((s.profit_today ?? 0) - cutDay - wDay.data.profit_total - wDay.data.payroll_total, sym)}
-                hint={`Ganancia ${formatMoney(s.profit_today, sym)}${cutDay > 0 ? ` − su ${pctLabel} ${formatMoney(cutDay, sym)}` : ''} − sacado ${formatMoney(wDay.data.profit_total, sym)}${wDay.data.payroll_total > 0 ? ` − salarios ${formatMoney(wDay.data.payroll_total, sym)}` : ''}`} />
+              <StatCard label={`Ganancia final ${dayName}`} icon={Wallet} loading={summary.isLoading} tone={(s.profit_today ?? 0) - cutDay - wDay.data.profit_total - wDay.data.payroll_total - wDay.data.owner_total < 0 ? 'warning' : 'default'}
+                value={formatMoney((s.profit_today ?? 0) - cutDay - wDay.data.profit_total - wDay.data.payroll_total - wDay.data.owner_total, sym)}
+                hint={`Ganancia ${formatMoney(s.profit_today, sym)}${cutDay > 0 ? ` − su ${pctLabel} ${formatMoney(cutDay, sym)}` : ''} − sacado ${formatMoney(wDay.data.profit_total, sym)}${wDay.data.payroll_total > 0 ? ` − salarios ${formatMoney(wDay.data.payroll_total, sym)}` : ''}${wDay.data.owner_total > 0 ? ` − abonos del dueño ${formatMoney(wDay.data.owner_total, sym)}` : ''}`} />
             ) : null}
             <StatCard label={fin && wMonth.data ? 'Ganancia final del mes' : 'Ganancia cobrada (mes)'} icon={Wallet} loading={summary.isLoading}
-              value={formatMoney(fin && wMonth.data && s?.profit_month_estimate != null ? s.profit_month_estimate - cutMonth - wMonth.data.profit_total - wMonth.data.payroll_total : s?.profit_month_estimate, sym)}
+              value={formatMoney(fin && wMonth.data && s?.profit_month_estimate != null ? s.profit_month_estimate - cutMonth - wMonth.data.profit_total - wMonth.data.payroll_total - wMonth.data.owner_total : s?.profit_month_estimate, sym)}
               hint={fin && wMonth.data && s?.profit_month_estimate != null
-                ? `Ganancia ${formatMoney(s.profit_month_estimate, sym)}${cutMonth > 0 ? ` − su ${pctLabel} ${formatMoney(cutMonth, sym)}` : ''} − sacado ${formatMoney(wMonth.data.profit_total, sym)}${wMonth.data.payroll_total > 0 ? ` − salarios ${formatMoney(wMonth.data.payroll_total, sym)}` : ''}`
+                ? `Ganancia ${formatMoney(s.profit_month_estimate, sym)}${cutMonth > 0 ? ` − su ${pctLabel} ${formatMoney(cutMonth, sym)}` : ''} − sacado ${formatMoney(wMonth.data.profit_total, sym)}${wMonth.data.payroll_total > 0 ? ` − salarios ${formatMoney(wMonth.data.payroll_total, sym)}` : ''}${wMonth.data.owner_total > 0 ? ` − abonos del dueño ${formatMoney(wMonth.data.owner_total, sym)}` : ''}`
                 : s?.profit_today != null ? `${isToday ? 'Hoy' : `El día elegido`} ${formatMoney(s.profit_today, sym)} · el crédito suma al abonar` : 'El crédito suma cuando el cliente abona'} />
             <StatCard label="Compras del mes" icon={Truck} loading={summary.isLoading} value={formatMoney(s?.purchases_month_total, sym)} />
           </>

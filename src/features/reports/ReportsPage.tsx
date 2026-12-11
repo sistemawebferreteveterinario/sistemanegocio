@@ -129,9 +129,10 @@ function SalesReportView({ range }: { range: DateRange }) {
         {w && <Metric label="Sacado de caja" value={formatMoney(w.total, sym)} tone={w.total > 0 ? 'warn' : undefined}
           hint={`De la ganancia ${formatMoney(w.profit_total, sym)} · de lo vendido ${formatMoney(w.sales_total, sym)}`} />}
         {w && w.payroll_total > 0 && <Metric label="Salarios pagados" value={formatMoney(w.payroll_total, sym)} tone="warn" hint={`${w.payroll.length} ${w.payroll.length === 1 ? 'pago' : 'pagos'} a empleados`} />}
+        {w && w.owner_total > 0 && <Metric label="Abonos del dueño" value={formatMoney(w.owner_total, sym)} tone="warn" hint={`${w.owner.length} ${w.owner.length === 1 ? 'abono' : 'abonos'} por lo que se llevó`} />}
         {cut > 0 && <Metric label={`Su parte (${pctLabel})`} value={formatMoney(cut, sym)} hint={`${pctLabel} de la ganancia de cada día del periodo, apartado primero`} />}
-        {d.cost_visible && w && <Metric tone="dark" label="Ganancia final" value={formatMoney((t.profit ?? 0) - cut - w.profit_total - w.payroll_total, sym)}
-          hint={`Ganancia cobrada ${formatMoney(t.profit, sym)}${cut > 0 ? ` − su ${pctLabel} ${formatMoney(cut, sym)}` : ''} − sacado de la ganancia ${formatMoney(w.profit_total, sym)}${w.payroll_total > 0 ? ` − salarios ${formatMoney(w.payroll_total, sym)}` : ''}`} />}
+        {d.cost_visible && w && <Metric tone="dark" label="Ganancia final" value={formatMoney((t.profit ?? 0) - cut - w.profit_total - w.payroll_total - w.owner_total, sym)}
+          hint={`Ganancia cobrada ${formatMoney(t.profit, sym)}${cut > 0 ? ` − su ${pctLabel} ${formatMoney(cut, sym)}` : ''} − sacado de la ganancia ${formatMoney(w.profit_total, sym)}${w.payroll_total > 0 ? ` − salarios ${formatMoney(w.payroll_total, sym)}` : ''}${w.owner_total > 0 ? ` − abonos del dueño ${formatMoney(w.owner_total, sym)}` : ''}`} />}
         <Metric label="Descuentos" value={formatMoney(t.discounts, sym)} />
       </div>
       {d.cost_visible && (

@@ -1,6 +1,6 @@
 import {
   BarChart3, Boxes, Building2, ClipboardCheck, ClipboardList, Landmark, CreditCard, LayoutDashboard, Package, ScrollText,
-  Settings, ShoppingCart, Truck, Users, UserCog, Wallet, Contact, HandCoins, type LucideIcon,
+  Settings, ShoppingCart, Truck, Users, UserCog, Wallet, Contact, Crown, HandCoins, type LucideIcon,
 } from 'lucide-react'
 import type { PermissionRequirement } from '@/features/auth/permissions'
 
@@ -54,6 +54,7 @@ export const NAVIGATION: NavSection[] = [
       { label: 'Auditoría', to: '/auditoria', icon: ScrollText, need: 'audit.view', availableInPhase: 6 },
       { label: 'Revisión sin internet', to: '/revision-sin-internet', icon: ClipboardCheck, need: { anyOf: ['offline.review', 'audit.view'] }, badge: 'offlineReview' },
       { label: 'Empleados', to: '/empleados', icon: Contact, need: 'employees.manage' },
+      { label: 'Lo del dueño', to: '/lo-del-dueno', icon: Crown, need: 'owner.takes' },
       { label: 'Usuarios', to: '/usuarios', icon: UserCog, need: 'users.manage' },
       { label: 'Configuración', to: '/configuracion', icon: Settings, need: 'settings.manage', availableInPhase: 6 },
     ],

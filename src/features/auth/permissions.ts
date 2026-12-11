@@ -35,6 +35,7 @@ export const PERMISSIONS = [
   'audit.view',
   'employees.manage',
   'employees.self',
+  'owner.takes',
   'users.manage',
   'settings.manage',
 ] as const

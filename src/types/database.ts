@@ -1227,6 +1227,138 @@ export type Database = {
           },
         ]
       }
+      owner_payments: {
+        Row: {
+          id: string
+          store_id: string
+          client_op_id: string
+          amount: number
+          notes: string | null
+          voided_at: string | null
+          voided_by: string | null
+          void_reason: string | null
+          created_at: string
+          created_by: string | null
+        }
+        Insert: {
+          id?: string
+          store_id: string
+          client_op_id: string
+          amount: number
+          notes?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+          void_reason?: string | null
+          created_at?: string
+          created_by?: string | null
+        }
+        Update: {
+          id?: string
+          store_id?: string
+          client_op_id?: string
+          amount?: number
+          notes?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+          void_reason?: string | null
+          created_at?: string
+          created_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "owner_payments_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      owner_takes: {
+        Row: {
+          id: string
+          store_id: string
+          client_op_id: string
+          line_no: number
+          product_id: string
+          product_unit_id: string
+          product_name: string
+          unit_name: string
+          quantity: number
+          base_quantity: number
+          unit_cost: number
+          amount: number
+          movement_id: number | null
+          voided_at: string | null
+          voided_by: string | null
+          void_reason: string | null
+          created_at: string
+          created_by: string | null
+        }
+        Insert: {
+          id?: string
+          store_id: string
+          client_op_id: string
+          line_no: number
+          product_id: string
+          product_unit_id: string
+          product_name: string
+          unit_name: string
+          quantity: number
+          base_quantity: number
+          unit_cost: number
+          amount: number
+          movement_id?: number | null
+          voided_at?: string | null
+          voided_by?: string | null
+          void_reason?: string | null
+          created_at?: string
+          created_by?: string | null
+        }
+        Update: {
+          id?: string
+          store_id?: string
+          client_op_id?: string
+          line_no?: number
+          product_id?: string
+          product_unit_id?: string
+          product_name?: string
+          unit_name?: string
+          quantity?: number
+          base_quantity?: number
+          unit_cost?: number
+          amount?: number
+          movement_id?: number | null
+          voided_at?: string | null
+          voided_by?: string | null
+          void_reason?: string | null
+          created_at?: string
+          created_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "owner_takes_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "owner_takes_store_id_product_id_fkey"
+            columns: ["store_id", "product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["store_id", "id"]
+          },
+          {
+            foreignKeyName: "owner_takes_store_id_product_unit_id_fkey"
+            columns: ["store_id", "product_unit_id"]
+            isOneToOne: false
+            referencedRelation: "product_units"
+            referencedColumns: ["store_id", "id"]
+          },
+        ]
+      }
       payment_allocations: {
         Row: {
           id: string
@@ -2588,6 +2720,11 @@ export type Database = {
       my_employee_charges: { Args: { p_store_id: string }; Returns: Json }
       offline_review_count: { Args: { p_store_id: string }; Returns: number }
       open_cash_session: { Args: { p_store_id: string; p_register_id: string; p_opening_amount: number; p_notes?: string }; Returns: string }
+      owner_overview: { Args: { p_store_id: string }; Returns: Json }
+      owner_pay: { Args: { p_store_id: string; p_client_op_id: string; p_amount: number; p_notes?: string }; Returns: string }
+      owner_take_products: { Args: { p_store_id: string; p_client_op_id: string; p_items: Json }; Returns: Json }
+      owner_void_payment: { Args: { p_store_id: string; p_payment_id: string; p_reason?: string }; Returns: undefined }
+      owner_void_take: { Args: { p_store_id: string; p_take_id: string; p_reason?: string }; Returns: undefined }
       pay_employee: { Args: { p_store_id: string; p_employee_id: string; p_client_op_id: string; p_gross: number; p_notes?: string }; Returns: Json }
       permit_cash_open: { Args: { p_store_id: string; p_user_id: string; p_date: string; p_opening_amount?: number }; Returns: string }
       provision_store: { Args: { p_store_name: string; p_admin_user_id: string; p_admin_full_name?: string }; Returns: string }
