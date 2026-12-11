@@ -25,6 +25,11 @@ const isEditable = (t: EventTarget | null): t is Editable =>
 /** Campo marcado para recibir códigos (formulario de producto, presentación). */
 const isBarcodeField = (t: EventTarget | null): t is Editable => isEditable(t) && t.dataset.barcodeField !== undefined
 
+/** Campos que guardan solos al recibir el código (lista de productos). */
+const commitAfterScan = (el: Editable) => {
+  if (el.dataset.barcodeCommit !== undefined) setTimeout(() => el.blur(), 0)
+}
+
 /** Cambia el valor de un campo controlado por React y avisa del cambio. */
 function setFieldValue(el: Editable, value: string) {
   if (el.value === value) return
@@ -74,6 +79,7 @@ export function ScannerProvider({ children }: { children: ReactNode }) {
       if (field && isBarcodeField(field) && field.isConnected) {
         setFieldValue(field, c)
         beep('ok')
+        commitAfterScan(field)
         return
       }
       deliver.current({ code: c, field: field && field.isConnected && isEditable(field) ? field : null, before: '' })
@@ -104,6 +110,7 @@ export function ScannerProvider({ children }: { children: ReactNode }) {
       if (isBarcodeField(target)) {
         setFieldValue(target, scan.code)
         beep('ok')
+        commitAfterScan(target)
         return
       }
       const before = snap && snap.el === target ? snap.value : ''

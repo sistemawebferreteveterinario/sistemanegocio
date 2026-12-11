@@ -50,8 +50,10 @@ export function ProfitCells({ price, cost, currency, className }: { price: numbe
 }
 
 /** Campo que guarda al salir o con Enter; Esc deshace. */
-function InlineCell<T>({ shown, label, prefix, width, inputMode, placeholder, parse, onSave }: {
+function InlineCell<T>({ shown, label, prefix, width, inputMode, placeholder, barcode, parse, onSave }: {
   shown: string
+  /** Recibe lo que lee el lector de código de barras y lo guarda al instante. */
+  barcode?: boolean
   label: string
   prefix?: string
   width: string
@@ -86,6 +88,7 @@ function InlineCell<T>({ shown, label, prefix, width, inputMode, placeholder, pa
         inputMode={inputMode}
         value={text}
         placeholder={placeholder}
+        {...(barcode ? { 'data-barcode-field': '', 'data-barcode-commit': '' } : {})}
         onChange={(e) => { setText(e.target.value); if (state === 'error') setState('idle') }}
         onFocus={(e) => e.currentTarget.select()}
         onBlur={() => void commit()}
@@ -171,7 +174,7 @@ export function QuickEditRow({ storeId, row, units, showCost, canAdjust, currenc
           <div className="min-w-0">
             <Link to={`/productos/${row.id}`} className="font-medium hover:underline">{name}</Link>
             <p className="mb-1 text-xs text-gray-500">{row.sku} · {row.presentations_count} present.</p>
-            <InlineCell shown={row.barcode ?? ''} label={`Código de barras o QR de ${name}`} width="w-40" inputMode="text" placeholder="Código / QR"
+            <InlineCell shown={row.barcode ?? ''} label={`Código de barras o QR de ${name}`} width="w-40" inputMode="text" placeholder="Código / QR" barcode
               parse={parseCode} onSave={(c) => barcode.mutateAsync(c)} />
           </div>
         </div>
