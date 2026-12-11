@@ -28,6 +28,17 @@ export function useScanner(): ScannerApi | null {
   return useContext(ScannerContext)
 }
 
+/**
+ * Casilla de código de barras donde está el cursor (p. ej. «Código / QR» de la
+ * lista de productos), o null. El teléfono conectado escribe ahí lo que escanea.
+ */
+export function focusedBarcodeField(doc: Document = document): HTMLInputElement | HTMLTextAreaElement | null {
+  const a = doc.activeElement
+  if (!(a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement)) return null
+  if (a.dataset.barcodeField === undefined || a.disabled || a.readOnly) return null
+  return a
+}
+
 export const ScannerContext = createContext<ScannerApi | null>(null)
 
 /**

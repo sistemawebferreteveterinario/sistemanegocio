@@ -15,7 +15,7 @@ import { CameraScanner, type ScanFeedback } from './CameraScanner'
 import { cameraKind, isPhoneLike } from './camera'
 import { linkQrText, linkTopic, parseLinkQr, realtimeTransport, startGuest, startHost, type Guest, type Host } from './link'
 import { PhoneScanContext, usePhoneScan, type HostState } from './phoneScanContext'
-import { useScanner } from './scanContext'
+import { focusedBarcodeField, useScanner } from './scanContext'
 import { beep } from './feedback'
 import {
   deviceLinkId, forgetGuestLink, hostAuto, hostLinkCode, hostWasPaired, retryDelay,
@@ -74,7 +74,8 @@ export function PhoneScanProvider({ children }: { children: ReactNode }) {
       let known = new Set<string>()
       hostRef.current = startHost(t, {
         name: `${userName} · computadora`,
-        onScan: (c) => scanner?.inject(c, null),
+        // Si el cursor está en una casilla de código, el código se escribe ahí.
+        onScan: (c) => scanner?.inject(c, focusedBarcodeField()),
         onPeers: (peers) => {
           for (const p of peers) if (!known.has(p.id)) toast.success(`Teléfono conectado: ${p.name}. Lo que escanee aparecerá aquí.`)
           for (const id of known) if (!peers.some((p) => p.id === id)) toast.info('Un teléfono se desconectó.')
