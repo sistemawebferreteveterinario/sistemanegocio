@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
 import { AlertTriangle, Barcode, Coins, CheckCircle2, PackagePlus, ScanLine, XCircle, LockKeyhole, Minus, Plus, Printer, Ruler, Search, ShoppingCart, Trash2, Unlock, Wallet } from 'lucide-react'
@@ -179,6 +179,17 @@ export function PosPage() {
     }
   }
   useScanHandler((e) => { void onScan(e); return true })
+
+  // «Ir a vender» desde la ficha rápida de un código leído: entra ya en el carrito.
+  const location = useLocation()
+  const pendingCode = (location.state as { scanCode?: unknown } | null)?.scanCode
+  const pendingDone = useRef(false)
+  useEffect(() => {
+    if (typeof pendingCode !== 'string' || pendingDone.current || !settings.data) return
+    pendingDone.current = true
+    navigate(location.pathname + location.search, { replace: true, state: null })
+    void onScan({ code: pendingCode, field: null, before: '' })
+  })
 
   // La línea recién escaneada se resalta y se hace visible en el carrito.
   useEffect(() => {

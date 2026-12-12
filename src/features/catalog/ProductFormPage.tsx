@@ -14,7 +14,7 @@ import { useAuth, useStore } from '@/features/auth/useAuth'
 import { toUserMessage } from '@/lib/errors'
 import { formatMoney, formatQty } from '@/lib/format'
 import { isValidAmount, newOpId, parseDecimal } from '@/lib/numbers'
-import { createProduct, flattenCategories, uploadProductImage, type NewPresentation } from './catalog.service'
+import { createProduct, flattenCategories, setProductCost, uploadProductImage, type NewPresentation } from './catalog.service'
 import { catalogKeys, useCategories, useSupplierOptions, useUnits } from './hooks'
 import { conversionFactor, pricePerBase } from './unitMath'
 import { useScanHandler } from '@/features/scanner/scanContext'
@@ -90,8 +90,10 @@ export function ProductFormPage() {
 
   const save = useSafeMutation({
     // Primero el producto (idempotente); luego la foto. Si la foto falla, el producto ya quedó guardado.
-    mutationFn: async (input: Parameters<typeof createProduct>[1]) => {
+    mutationFn: async ({ input, cost }: { input: Parameters<typeof createProduct>[1]; cost: number | null }) => {
       const id = await createProduct(store.store_id, input)
+      // Sin existencia inicial, el costo se guarda aparte (con existencia va en el kardex).
+      if (cost !== null && cost > 0 && input.initial_cost == null) await setProductCost(store.store_id, id, cost, 'Costo al crear el producto')
       let imageError: string | null = null
       if (image) {
         try { await uploadProductImage(store.store_id, id, image, null) } catch (e) { imageError = toUserMessage(e) }
@@ -152,7 +154,7 @@ export function ProductFormPage() {
     })
     setErrors(errs)
     if (Object.keys(errs).length > 0) return
-    save.mutate({
+    save.mutate({ cost: canCost ? cost : null, input: {
       name: name.trim(), sku: sku.trim(), barcode: barcode.trim(), description: description.trim(),
       category_id: categoryId, supplier_id: supplierId, base_unit_id: baseUnitId,
       min_stock: min, track_inventory: track, active: true,
@@ -161,7 +163,7 @@ export function ProductFormPage() {
       initial_qty: track && canStock && qty ? qty : null,
       initial_cost: track && canStock && canCost && qty ? cost : null,
       client_op_id: opId,
-    })
+    } })
   }
 
   return (
@@ -205,6 +207,11 @@ export function ProductFormPage() {
               </SelectField>
               <TextField label={`Precio por ${baseUnit?.name.toLowerCase() ?? 'unidad base'}`} required inputMode="decimal" value={basePrice}
                 onChange={(e) => setBasePrice(e.target.value)} error={errors.basePrice} placeholder="0.00" />
+              {canCost && (
+                <TextField label={`Costo por ${baseUnit?.name.toLowerCase() ?? 'unidad base'} (lo que le costó)`} inputMode="decimal" value={initialCost}
+                  onChange={(e) => setInitialCost(e.target.value)} error={errors.initialCost} placeholder="0.00" data-testid="new-product-cost"
+                  hint="Sirve para calcular la ganancia." />
+              )}
               <TextField label={`Existencia mínima (${baseUnit?.symbol ?? 'unidad base'})`} inputMode="decimal" value={minStock}
                 onChange={(e) => setMinStock(e.target.value)} error={errors.minStock} hint="Se alerta cuando la existencia llega a este valor." />
               <div className="space-y-2 pt-6 text-sm">
@@ -295,10 +302,6 @@ export function ProductFormPage() {
               <CardHeader title="Existencia inicial" description="Opcional. Queda registrada en el kardex como «Existencia inicial»." />
               <CardBody className="space-y-4">
                 <TextField label={`Cantidad (${baseUnit?.symbol ?? 'unidad base'})`} inputMode="decimal" value={initialQty} onChange={(e) => setInitialQty(e.target.value)} error={errors.initialQty} placeholder="0" />
-                {canCost && (
-                  <TextField label={`Costo por ${baseUnit?.symbol ?? 'unidad base'}`} inputMode="decimal" value={initialCost} onChange={(e) => setInitialCost(e.target.value)} error={errors.initialCost}
-                    hint="Base del costo promedio y de la ganancia estimada." placeholder="0.00" />
-                )}
               </CardBody>
             </Card>
           )}

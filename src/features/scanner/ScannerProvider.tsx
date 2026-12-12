@@ -144,7 +144,7 @@ function ScanLookupDialog({ code, onClose }: { code: string; onClose: () => void
     if (r) beep(r.status === 'found' ? 'ok' : 'error')
   }, [r])
 
-  const go = (to: string) => { onClose(); navigate(to) }
+  const go = (to: string, state?: unknown) => { onClose(); navigate(to, state ? { state } : undefined) }
 
   return (
     <Dialog open onClose={onClose} size="sm" title={<span className="inline-flex items-center gap-2"><ScanLine className="size-5" aria-hidden="true" /> Código leído</span>}
@@ -152,7 +152,7 @@ function ScanLookupDialog({ code, onClose }: { code: string; onClose: () => void
       footer={(
         <>
           <Button variant="secondary" onClick={onClose}>Cerrar</Button>
-          {r?.status === 'found' && can('sales.create') && <Button variant="secondary" onClick={() => go('/pos')}>Ir a vender</Button>}
+          {r?.status === 'found' && can('sales.create') && <Button variant="secondary" onClick={() => go('/pos', { scanCode: code })} data-testid="scan-go-sell">Ir a vender</Button>}
           {r?.status === 'found' && <Button onClick={() => go(`/productos/${r.product.id}`)}>Ver ficha</Button>}
           {r?.status === 'inactive' && <Button onClick={() => go(`/productos/${r.match.productId}`)}>Ver ficha</Button>}
           {r?.status === 'missing' && can('products.manage') && (
