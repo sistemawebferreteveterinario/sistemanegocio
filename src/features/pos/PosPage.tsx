@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useRef, useState, type FormEvent } from 'r
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSafeMutation } from '@/lib/useSafeMutation'
-import { AlertTriangle, Barcode, Coins, CheckCircle2, PackagePlus, ScanLine, XCircle, LockKeyhole, Minus, Plus, Printer, Ruler, Search, ShoppingCart, Trash2, Unlock, Wallet } from 'lucide-react'
+import { AlertTriangle, Barcode, Coins, CheckCircle2, PackagePlus, ScanLine, XCircle, LockKeyhole, Minus, Pencil, Plus, Printer, Ruler, Search, ShoppingCart, Trash2, Unlock, Wallet } from 'lucide-react'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Alert } from '@/components/ui/Alert'
@@ -14,13 +14,14 @@ import { useToast } from '@/components/ui/toastContext'
 import { useAuth, useStore } from '@/features/auth/useAuth'
 import { toUserMessage } from '@/lib/errors'
 import { formatDateTime, formatMoney, formatQty } from '@/lib/format'
-import { newOpId, parseDecimal } from '@/lib/numbers'
+import { isValidAmount, newOpId, parseDecimal } from '@/lib/numbers'
 import { cn } from '@/lib/cn'
 import { cartTotals, lineBaseQty, lineNet, presentationOf, round2, validateLines, type CartLine } from './cart'
 import { amountShortcut, isPoundSymbol, poundsAndOunces, solveForAmount } from '@/lib/amountMath'
 import { CloseCashDialog, OpenCashDialog } from './CashDialogs'
 import { cashKey, openTicket, posCartKey } from './shared'
 import { useScanHandler, type ScanEvent } from '@/features/scanner/scanContext'
+import { setPresentationPrice } from '@/features/catalog/catalog.service'
 import { useProductThumbs } from '@/features/catalog/hooks'
 import { ProductThumb } from '@/features/catalog/ProductThumb'
 import { beep } from '@/features/scanner/feedback'
@@ -82,6 +83,7 @@ export function PosPage() {
   // La caja que se está cerrando: el resultado se sigue viendo aunque la caja ya no esté abierta.
   const [closing, setClosing] = useState<CashSummary | null>(null)
   const [amountFor, setAmountFor] = useState<{ key: string; seed: string } | null>(null)
+  const [priceFor, setPriceFor] = useState<{ productName: string; presentationId: string; name: string; price: number } | null>(null)
   /** Cambio manual de una línea: cierra «vender por monto» para que no quede un monto viejo en pantalla. */
   const editLine = (key: string, f: (l: CartLine) => CartLine) => {
     setAmountFor((a) => (a?.key === key ? null : a))
@@ -389,6 +391,11 @@ export function PosPage() {
                         <button type="button" title="Vender por monto: escriba cuánto dinero quiere llevar el cliente" aria-label={`Vender ${l.productName} por monto`}
                           className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-md border border-line px-2 text-xs font-semibold hover:bg-mist" onClick={() => setAmountFor({ key: l.key, seed: '' })}><Coins className="size-3.5" aria-hidden="true" />Por monto</button>
                       )}
+                      {can('products.manage') && (
+                        <button type="button" title="Cambiar el precio de este producto (queda guardado para las siguientes ventas)" aria-label={`Cambiar precio de ${l.productName}`} data-testid="pos-change-price"
+                          className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-md border border-line px-2 text-xs font-semibold hover:bg-mist"
+                          onClick={() => setPriceFor({ productName: l.productName, presentationId: p.id, name: p.name, price: p.price })}><Pencil className="size-3.5" aria-hidden="true" />Precio</button>
+                      )}
                       <span className="ml-auto text-sm font-semibold tabular">{formatMoney(lineNet(l), sym)}</span>
                     </div>
                     {amountFor?.key === l.key && p.allowsFraction && p.price > 0 && (
@@ -478,6 +485,15 @@ export function PosPage() {
           </div>
         </Dialog>
       )}
+      {priceFor && (
+        <ChangePriceDialog target={priceFor} currency={sym} onClose={() => setPriceFor(null)}
+          onSaved={(price) => {
+            // Todas las líneas con esa presentación toman el precio nuevo; las búsquedas se vuelven a pedir.
+            setLines((ls) => ls.map((x) => ({ ...x, presentations: x.presentations.map((pr) => (pr.id === priceFor.presentationId ? { ...pr, price } : pr)) })))
+            scanCache.current.clear()
+            void qc.invalidateQueries()
+          }} />
+      )}
       {converter && <UnitConverterDialog onClose={() => { setConverter(false); searchRef.current?.focus() }} />}
       {cashDialog === 'open' && <OpenCashDialog storeId={store.store_id} onClose={() => setCashDialog(null)} />}
       {cashDialog === 'close' && closing && (
@@ -551,6 +567,42 @@ function AmountRow({ seed, price, unitName, factor, baseSymbol, currency, onQuan
         </>
       )}
     </div>
+  )
+}
+
+/** Cambia el precio guardado de la presentación (opción B): vale para esta venta y las siguientes. */
+function ChangePriceDialog({ target, currency, onClose, onSaved }: {
+  target: { productName: string; presentationId: string; name: string; price: number }
+  currency: string
+  onClose: () => void
+  onSaved: (price: number) => void
+}) {
+  const toast = useToast()
+  const [text, setText] = useState(target.price.toFixed(2))
+  const [error, setError] = useState<string | null>(null)
+  const v = parseDecimal(text)
+  const m = useSafeMutation({
+    mutationFn: () => setPresentationPrice(target.presentationId, v as number),
+    onSuccess: () => { onSaved(v as number); toast.success(`Precio de ${target.productName} (${target.name}): ${formatMoney(v, currency)}.`); onClose() },
+  })
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault()
+    if (v === null || Number.isNaN(v) || !isValidAmount(v, 2)) return setError('Escriba un precio válido.')
+    setError(null); m.mutate()
+  }
+  return (
+    <Dialog open onClose={onClose} busy={m.isPending} size="sm" title="Cambiar precio"
+      description={`${target.productName} · ${target.name}. Queda guardado: se usa en esta venta y en las siguientes.`}
+      footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={() => submit()} loading={m.isPending} data-testid="pos-price-save">Guardar precio</Button></>}>
+      <form onSubmit={submit} className="space-y-3">
+        {(error || m.error) && <Alert tone="error">{error ?? toUserMessage(m.error)}</Alert>}
+        <p className="text-sm text-gray-600">Precio actual: <span className="font-semibold">{formatMoney(target.price, currency)}</span></p>
+        <label className="block text-sm font-medium">Precio nuevo
+          <input autoFocus inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} onFocus={(e) => e.currentTarget.select()} data-testid="pos-price-input"
+            className="mt-1 h-10 w-full rounded-md border border-line px-3 text-right text-lg tabular outline-none focus:border-ink focus:ring-2 focus:ring-brand/40" />
+        </label>
+      </form>
+    </Dialog>
   )
 }
 
